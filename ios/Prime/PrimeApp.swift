@@ -4,14 +4,16 @@ import SwiftUI
 struct PrimeApp: App {
     @State private var isLaunching = true
     @State private var usesRedHeader = false
-    @State private var dimmedHeader = false
+    @State private var headerDimOpacity = 0.0
     var body: some Scene {
         WindowGroup {
-            PrimeWebView(isLaunching: $isLaunching, usesRedHeader: $usesRedHeader, dimmedHeader: $dimmedHeader)
+            PrimeWebView(isLaunching: $isLaunching, usesRedHeader: $usesRedHeader, headerDimOpacity: $headerDimOpacity)
                 .background {
-                    Color(uiColor: isLaunching || usesRedHeader ? PrimeSurface.redHeader : PrimeSurface.header)
-                        .overlay(Color.black.opacity(dimmedHeader ? 0.4 : 0))
-                        .ignoresSafeArea(.container, edges: .top)
+                    ZStack {
+                        Color(uiColor: isLaunching || usesRedHeader ? PrimeSurface.redHeader : PrimeSurface.header)
+                        Color.black.opacity(headerDimOpacity)
+                    }
+                    .ignoresSafeArea(.container, edges: .top)
                 }
                 .background {
                     Color(uiColor: isLaunching ? PrimeSurface.redHeader : PrimeSurface.header)

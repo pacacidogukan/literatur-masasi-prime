@@ -37,8 +37,8 @@ final class PrimeWebContainer: UIView {
 struct PrimeWebView: UIViewRepresentable {
     @Binding var isLaunching: Bool
     @Binding var usesRedHeader: Bool
-    @Binding var dimmedHeader: Bool
-    func makeCoordinator() -> Coordinator { Coordinator(isLaunching: $isLaunching, usesRedHeader: $usesRedHeader, dimmedHeader: $dimmedHeader) }
+    @Binding var headerDimOpacity: Double
+    func makeCoordinator() -> Coordinator { Coordinator(isLaunching: $isLaunching, usesRedHeader: $usesRedHeader, headerDimOpacity: $headerDimOpacity) }
     func makeUIView(context: Context) -> PrimeWebContainer {
         let configuration = WKWebViewConfiguration()
         configuration.ignoresViewportScaleLimits = false
@@ -87,7 +87,7 @@ struct PrimeWebView: UIViewRepresentable {
         let view = container.webView
         context.coordinator.isLaunching = $isLaunching
         context.coordinator.usesRedHeader = $usesRedHeader
-        context.coordinator.dimmedHeader = $dimmedHeader
+        context.coordinator.headerDimOpacity = $headerDimOpacity
         view.backgroundColor = isLaunching ? PrimeSurface.redHeader : PrimeSurface.header
         view.scrollView.backgroundColor = view.backgroundColor
         container.backgroundColor = view.backgroundColor
@@ -104,11 +104,11 @@ struct PrimeWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
         var isLaunching: Binding<Bool>
         var usesRedHeader: Binding<Bool>
-        var dimmedHeader: Binding<Bool>
-        init(isLaunching: Binding<Bool>, usesRedHeader: Binding<Bool>, dimmedHeader: Binding<Bool>) {
+        var headerDimOpacity: Binding<Double>
+        init(isLaunching: Binding<Bool>, usesRedHeader: Binding<Bool>, headerDimOpacity: Binding<Double>) {
             self.isLaunching = isLaunching
             self.usesRedHeader = usesRedHeader
-            self.dimmedHeader = dimmedHeader
+            self.headerDimOpacity = headerDimOpacity
             super.init()
         }
         private weak var foregroundWebView: WKWebView?
@@ -160,10 +160,11 @@ struct PrimeWebView: UIViewRepresentable {
                     replyHandler(nil, "Geçersiz ekran durumu."); return
                 }
                 let redHeader = body["redHeader"] as? Bool ?? false
+                let dimOpacity = body["dimOpacity"] as? Double ?? ((body["dimmed"] as? Bool == true) ? 0.4 : 0)
                 Task { @MainActor in
                     self.isLaunching.wrappedValue = visible
                     self.usesRedHeader.wrappedValue = redHeader
-                    self.dimmedHeader.wrappedValue = body["dimmed"] as? Bool ?? false
+                    self.headerDimOpacity.wrappedValue = min(1, max(0, dimOpacity))
                     replyHandler(["status":200, "data":["ok":true]], nil)
                 }
                 return

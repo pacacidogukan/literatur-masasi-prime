@@ -299,6 +299,7 @@ const polishedIconBoxes={'Kampanya Kodu':[28,235,405,335],'Son Gün':[449,195,37
 const categoryDisplayNames=['Kampanya Kodu','Son Gün',...categoryAtlasNames.filter(n=>n!=='Kampanya Kodu'&&n!=='Son Gün')];
 const approvedCategoryArt={
  'Kampanya Kodu':'category-approved-coupon.webp',
+ 'İlk Alışveriş':'category-approved-first-shopping.webp',
  'Üyelere Özel':'category-approved-members.webp',
  'Ödeme Avantajları':'category-approved-payment.webp'
 };
@@ -694,12 +695,14 @@ function openCampaignFilters(group='all'){
  if(filterOpen)return;filterFocus=document.activeElement;filterDraft=cloneCampaignFilters(campaignFilters);filterDraftCategory=selectedCategory;filterOpen=true;filterGroup=group==='sort'||Object.hasOwn(filterTitles,group)?group:'all';filterAllBrands=false;
  const host=document.createElement('div');host.className='ps-filteroverlay'+(filterGroup==='all'?'':' ps-filteroverlay-bottom');host.innerHTML=campaignFilterSheetHTML();root.append(host);installFilterTouchGuard(host);
  screen.inert=true;const nav=root.querySelector('.ps-nav');if(nav)nav.inert=true;
+ syncLaunchSurface();
  host.querySelector('#ps-filter-title')?.focus();
 }
 function closeCampaignFilters(apply=false){
  if(!filterOpen)return;if(apply){campaignFilters=cloneCampaignFilters(filterDraft);selectedCategory=filterDraftCategory??selectedCategory;}
  root.querySelector('.ps-filteroverlay')?.remove();filterDragStart=null;filterOpen=false;filterDraft=null;filterDraftCategory=null;screen.inert=false;const nav=root.querySelector('.ps-nav');if(nav)nav.inert=false;
- if(apply){const y=screen.scrollTop;render();screen.scrollTop=y;root.querySelector('[data-filter-open="all"]')?.focus({preventScroll:true});}else filterFocus?.focus({preventScroll:true});
+ if(apply){const y=screen.scrollTop;render();screen.scrollTop=y;root.querySelector('[data-filter-open="all"]')?.focus({preventScroll:true});}
+ else {syncLaunchSurface();filterFocus?.focus({preventScroll:true});}
 }
 function handleCampaignFilterClick(d){
  if(d.filterOpen){openCampaignFilters(d.filterOpen);return true;}
@@ -728,11 +731,12 @@ function syncLaunchSurface(){
  const redHeader=loaded&&(view==='home'
   ? screen.scrollTop<(screen.querySelector('.ps-homeheader')?.offsetHeight??Infinity)
   : ['brands','brand','campaigns','campaignGroup','category','newest',...marketplaceViews,'discount','favorites','detail','settings','personal','notifications','privacy','terms','deleteAccount','feedback','contact'].includes(view));
- const dimmed=loaded&&view==='detail'&&copyNotice;
- const state=dimmed?'dimmed':visible?'launch':redHeader?'red':'page';
+ const dimOpacity=loaded&&filterOpen?0.2:loaded&&view==='detail'&&copyNotice?0.4:0;
+ const dimmed=dimOpacity>0;
+ const state=JSON.stringify([visible,redHeader,dimOpacity]);
  if(lastLaunchSurface===state)return;
  lastLaunchSurface=state;
- server('ui/launch-state',{visible,redHeader,dimmed}).catch(()=>{if(lastLaunchSurface===state)lastLaunchSurface=undefined;});
+ server('ui/launch-state',{visible,redHeader,dimmed,dimOpacity}).catch(()=>{if(lastLaunchSurface===state)lastLaunchSurface=undefined;});
 }
 screen.addEventListener('scroll',syncLaunchSurface,{passive:true});
 function render(){screen.style.overflowY=loaded&&view==='detail'?'hidden':'auto';const loadingNav=root.querySelector('.ps-nav');if(loadingNav)loadingNav.style.display=!loaded?'none':'';if(!loaded){screen.innerHTML=loadError?'<div class="ps-nativeempty" role="alert"><h2>Kampanyalar yüklenemedi</h2><p>Bağlantını kontrol ederek tekrar dene.</p><button data-retry="1">Tekrar dene</button></div>':`<div class="launch-splash"><span class="launch-brand">Prime</span></div>`;syncLaunchSurface();return;}const nav=root.querySelector('.ps-nav');if(nav)nav.style.display=(view==='detail'||settingsViews.includes(view))?'none':'';const detailScroll=view==='detail'&&screen.querySelector('.ps-realdetail')?.dataset.detailId===current?.id?screen.querySelector('.ps-detail-scroll')?.scrollTop:0;screen.innerHTML=view==='home'?home():view==='brands'?brands():view==='brand'?brandpage():view==='category'?categorypage():['newest',...marketplaceViews,'discount'].includes(view)?campaignBrowsePage(view):view==='detail'?detail():view==='filter'?filter():view==='campaigns'?nativeCampaigns():view==='campaignGroup'?nativeCampaignGroup():view==='favorites'?nativeFavorites():view==='settings'?settingsPage():settingsViews.includes(view)?settingsSubpage():home();root.querySelectorAll('.ps-previewnav [data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));root.querySelectorAll('.ps-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===(view==='campaignGroup'||(view==='detail'&&returnView==='campaignGroup')?(campaignOrigin==='favorites'?'favorites':'campaigns'):view==='detail'?returnView:view)));screen.querySelectorAll('img').forEach(img=>{img.decoding='async';if(!img.closest('.ps-nativehero')&&!img.closest('.ps-carousel.large'))img.loading='lazy';});syncArtworkFrames();if(detailScroll)screen.querySelector('.ps-detail-scroll').scrollTop=detailScroll;if(filterOpen)redrawCampaignFilterSheet();syncLaunchSurface();if(typeof lucide!=='undefined')lucide.createIcons();}

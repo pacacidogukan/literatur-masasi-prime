@@ -94,6 +94,8 @@ run('view="campaigns";campaignBrand="Tümü";query="";selectedCategory="Tümü";
 assert.match(screen.innerHTML,/data-filter-open="platforms"[^>]*>Alışveriş Platformları/);
 assert(run('filteredCampaigns().some(o=>o.id==="live")'),'No selection must retain direct-brand campaigns');
 run('openCampaignFilters("platforms")');
+const lastHeaderState=()=>requests.filter(r=>r.path==='ui/launch-state').at(-1).body;
+assert.equal(lastHeaderState().dimOpacity,0.2,'Opening a facet shades the native status-bar background');
 const platformSheet=run('campaignFilterSheetHTML()');
 assert.match(platformSheet,/Alışveriş Platformları/);assert.match(platformSheet,/ps-filterhandle/);assert.doesNotMatch(platformSheet,/ps-filterclose/);
 assert.equal((platformSheet.match(/data-filter-group="platforms"/g)||[]).length,3);
@@ -101,6 +103,7 @@ assert.doesNotMatch(platformSheet,/id="ps-filter-brands"|data-filter-clear="plat
 run('handleCampaignFilterClick({filterGroup:"platforms",filterValue:"trendyol"});handleCampaignFilterClick({filterGroup:"platforms",filterValue:"hepsiburada"})');
 assert.equal(run('campaignFilters.platforms.length'),0);
 run('closeCampaignFilters(true)');
+assert.equal(lastHeaderState().dimOpacity,0,'Applying restores the native status-bar background');
 assert.equal(run('campaignFilterCount()'),2);
 assert.deepEqual(Array.from(run('filteredCampaigns().map(o=>o.id)')).sort(),['hepsiburada-one','hepsiburada-other','hepsiburada-two','trendyol-reviewed'].sort());
 run('campaignFilters.brands=["SOVITAL"]');
@@ -390,7 +393,10 @@ run('handleCampaignFilterClick({filterSort:"newest"});closeCampaignFilters(true)
 assert.equal(run('campaignFilters.sort'),'newest');
 assert.deepEqual(Array.from(run('campaignFilters.brands')),['Solgar']);
 assert.deepEqual(Array.from(run('campaignFilters.rates')),['10']);
-run('openCampaignFilters("sort");handleCampaignFilterClick({filterSort:"discount"});closeCampaignFilters(false)');
+run('openCampaignFilters("sort")');
+assert.equal(lastHeaderState().dimOpacity,0.2,'Sort uses the same native dimming as facets');
+run('handleCampaignFilterClick({filterSort:"discount"});closeCampaignFilters(false)');
+assert.equal(lastHeaderState().dimOpacity,0,'Dismissing sort restores the status bar');
 assert.equal(run('campaignFilters.sort'),'newest','Dismissed sort draft must not apply');
 run('openCampaignFilters("sort");handleCampaignFilterClick({filterClean:"1"});closeCampaignFilters(true)');
 assert.equal(run('campaignFilters.sort'),'discover');
