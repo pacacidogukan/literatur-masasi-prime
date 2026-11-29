@@ -16,6 +16,26 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
   await page.addInitScript(rows=>{window.webkit={messageHandlers:{primeAPI:{postMessage:async({path,body})=>{if(path==='ui/launch-state')window.primeHeaderIsRed=body.redHeader;if(path==='open-external')window.lastExternalURL=body.url;if(path==='feedback'){(window.feedbackRequests??=[]).push(body);return window.feedbackFail?{status:503,data:{error:'Geçici hata'}}:{status:201,data:{ok:true,id:body.id}};}return {status:200,data:path==='campaigns'?{campaigns:rows}:path==='reveal'?{code:'TEST'}:{authorized:true,ok:true}}}}}};},rows);
   await page.goto(url);await page.getByRole('button',{name:'Ana Sayfa',exact:true}).waitFor();await page.locator('.ps-poster.large').first().waitFor();
   await page.waitForFunction(()=>[...document.querySelectorAll('.ps-poster.large img')].every(i=>i.complete&&i.naturalWidth));
+  if(width===390){
+   const geometry=await page.evaluate(()=>{
+    const html=document.documentElement;
+    const screen=document.querySelector('#ps-screen');
+    html.classList.add('prime-native-edge');
+    html.style.setProperty('--prime-native-top','47px');
+    const y=screen.getBoundingClientRect().top;
+    document.querySelector('[data-view="campaigns"]').click();
+    document.querySelector('[data-filter-open="sort"]').click();
+    const overlay=document.querySelector('.ps-filteroverlay');
+    const result=[y,overlay.getBoundingClientRect().top,getComputedStyle(overlay).backgroundColor];
+    document.querySelector('[data-filter-close]').click();
+    if(document.querySelector('.ps-filteroverlay'))throw Error('Filter backdrop survived dismissal');
+    document.querySelector('.ps-nav [data-view="home"]').click();
+    html.classList.remove('prime-native-edge');
+    html.style.removeProperty('--prime-native-top');
+    return result;
+   });
+   assert.deepEqual(geometry,[47,0,'rgba(0, 0, 0, 0.2)']);
+  }
   const outfit=await page.evaluate(async()=>{
    const faces=await document.fonts.load('700 13px Outfit','İıŞşĞğÇçÖöÜü');
    await document.fonts.ready;
@@ -120,7 +140,7 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
   assert.equal(new Set(layout.cards.map(c=>Math.round(c.y))).size,3);
   const atlas=await page.evaluate(()=>new Promise(resolve=>{const i=new Image();i.onload=()=>resolve([i.naturalWidth,i.naturalHeight]);i.onerror=()=>resolve(null);i.src='assets/category-prime-light-red.webp';}));
   assert.deepEqual(atlas,[1024,768]);
-  for(const [category,asset] of [['Kampanya Kodu','coupon'],['İlk Alışveriş','first-shopping'],['Üyelere Özel','members'],['Ödeme Avantajları','payment']]){
+  for(const [category,asset] of [['Kampanya Kodu','coupon'],['İlk Alışveriş','first-shopping'],['Hediyeli Alışveriş','gift-shopping'],['Üyelere Özel','members'],['Ödeme Avantajları','payment']]){
    const artwork=await grid.locator(`[data-type="${category}"] .ps-atlasicon`).evaluate(async el=>{
    const url=getComputedStyle(el).backgroundImage.slice(5,-2);
    const img=new Image();

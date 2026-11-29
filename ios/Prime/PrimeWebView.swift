@@ -13,24 +13,35 @@ enum PrimeSurface {
 // a corner region on iPad. Keep the custom web header below that region.
 final class PrimeWebContainer: UIView {
     let webView: WKWebView
+    private var previousTopInset: CGFloat?
+    private var contentTopGuide: UILayoutGuide {
+        if #available(iOS 26.0, *) { return layoutGuide(for: .safeArea(cornerAdaptation: .vertical)) }
+        return safeAreaLayoutGuide
+    }
     init(webView: WKWebView) {
         self.webView = webView
         super.init(frame: .zero)
         addSubview(webView)
         webView.translatesAutoresizingMaskIntoConstraints = false
-        let topGuide: UILayoutGuide
-        if #available(iOS 26.0, *) {
-            topGuide = layoutGuide(for: .safeArea(cornerAdaptation: .vertical))
-        } else {
-            topGuide = safeAreaLayoutGuide
-        }
         NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: topGuide.topAnchor),
+            webView.topAnchor.constraint(equalTo: topAnchor),
             webView.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor),
             webView.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor)
         ])
     }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        syncWebTopInset()
+    }
+
+    func syncWebTopInset(force: Bool = false) {
+        let inset = max(0, contentTopGuide.layoutFrame.minY - bounds.minY)
+        guard force || previousTopInset != inset else { return }
+        previousTopInset = inset
+        webView.evaluateJavaScript("document.documentElement.style.setProperty('--prime-native-top', '\(inset)px')", completionHandler: nil)
+    }
+
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }
 
@@ -61,14 +72,18 @@ struct PrimeWebView: UIViewRepresentable {
             }
         }
         #endif
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: "document.documentElement.classList.add('prime-native-edge')",
+            injectionTime: .atDocumentEnd, forMainFrameOnly: true
+        ))
         configuration.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "primeAPI")
         let view = WKWebView(frame: .zero, configuration: configuration)
         context.coordinator.observeForeground(view)
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
         view.isOpaque = false
-        view.backgroundColor = isLaunching ? PrimeSurface.redHeader : PrimeSurface.header
-        view.scrollView.backgroundColor = isLaunching ? PrimeSurface.redHeader : PrimeSurface.header
+        view.backgroundColor = .clear
+        view.scrollView.backgroundColor = .clear
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.bounces = false
         view.scrollView.pinchGestureRecognizer?.isEnabled = false
@@ -84,13 +99,9 @@ struct PrimeWebView: UIViewRepresentable {
         return container
     }
     func updateUIView(_ container: PrimeWebContainer, context: Context) {
-        let view = container.webView
         context.coordinator.isLaunching = $isLaunching
         context.coordinator.usesRedHeader = $usesRedHeader
         context.coordinator.headerDimOpacity = $headerDimOpacity
-        view.backgroundColor = isLaunching ? PrimeSurface.redHeader : PrimeSurface.header
-        view.scrollView.backgroundColor = view.backgroundColor
-        container.backgroundColor = view.backgroundColor
     }
     static func dismantleUIView(_ container: PrimeWebContainer, coordinator: Coordinator) {
         let view = container.webView
@@ -336,6 +347,10 @@ struct PrimeWebView: UIViewRepresentable {
             guard url.isFileURL, let root = webRoot else { return false }
             return url.standardizedFileURL.path.hasPrefix(root.path + "/")
         }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            (webView.superview as? PrimeWebContainer)?.syncWebTopInset(force: true)
+        }
+
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }

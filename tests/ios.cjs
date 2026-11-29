@@ -95,7 +95,7 @@ assert.match(screen.innerHTML,/data-filter-open="platforms"[^>]*>Alışveriş Pl
 assert(run('filteredCampaigns().some(o=>o.id==="live")'),'No selection must retain direct-brand campaigns');
 run('openCampaignFilters("platforms")');
 const lastHeaderState=()=>requests.filter(r=>r.path==='ui/launch-state').at(-1).body;
-assert.equal(lastHeaderState().dimOpacity,0.2,'Opening a facet shades the native status-bar background');
+assert.equal(lastHeaderState().dimOpacity,0,'The single web backdrop owns facet dimming');
 const platformSheet=run('campaignFilterSheetHTML()');
 assert.match(platformSheet,/Alışveriş Platformları/);assert.match(platformSheet,/ps-filterhandle/);assert.doesNotMatch(platformSheet,/ps-filterclose/);
 assert.equal((platformSheet.match(/data-filter-group="platforms"/g)||[]).length,3);
@@ -394,7 +394,7 @@ assert.equal(run('campaignFilters.sort'),'newest');
 assert.deepEqual(Array.from(run('campaignFilters.brands')),['Solgar']);
 assert.deepEqual(Array.from(run('campaignFilters.rates')),['10']);
 run('openCampaignFilters("sort")');
-assert.equal(lastHeaderState().dimOpacity,0.2,'Sort uses the same native dimming as facets');
+assert.equal(lastHeaderState().dimOpacity,0,'Sort uses the same web backdrop as facets');
 run('handleCampaignFilterClick({filterSort:"discount"});closeCampaignFilters(false)');
 assert.equal(lastHeaderState().dimOpacity,0,'Dismissing sort restores the status bar');
 assert.equal(run('campaignFilters.sort'),'newest','Dismissed sort draft must not apply');

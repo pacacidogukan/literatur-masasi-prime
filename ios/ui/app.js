@@ -300,6 +300,7 @@ const categoryDisplayNames=['Kampanya Kodu','Son Gün',...categoryAtlasNames.fil
 const approvedCategoryArt={
  'Kampanya Kodu':'category-approved-coupon.webp',
  'İlk Alışveriş':'category-approved-first-shopping.webp',
+ 'Hediyeli Alışveriş':'category-approved-gift-shopping.webp',
  'Üyelere Özel':'category-approved-members.webp',
  'Ödeme Avantajları':'category-approved-payment.webp'
 };
@@ -695,14 +696,13 @@ function openCampaignFilters(group='all'){
  if(filterOpen)return;filterFocus=document.activeElement;filterDraft=cloneCampaignFilters(campaignFilters);filterDraftCategory=selectedCategory;filterOpen=true;filterGroup=group==='sort'||Object.hasOwn(filterTitles,group)?group:'all';filterAllBrands=false;
  const host=document.createElement('div');host.className='ps-filteroverlay'+(filterGroup==='all'?'':' ps-filteroverlay-bottom');host.innerHTML=campaignFilterSheetHTML();root.append(host);installFilterTouchGuard(host);
  screen.inert=true;const nav=root.querySelector('.ps-nav');if(nav)nav.inert=true;
- syncLaunchSurface();
  host.querySelector('#ps-filter-title')?.focus();
 }
 function closeCampaignFilters(apply=false){
  if(!filterOpen)return;if(apply){campaignFilters=cloneCampaignFilters(filterDraft);selectedCategory=filterDraftCategory??selectedCategory;}
  root.querySelector('.ps-filteroverlay')?.remove();filterDragStart=null;filterOpen=false;filterDraft=null;filterDraftCategory=null;screen.inert=false;const nav=root.querySelector('.ps-nav');if(nav)nav.inert=false;
  if(apply){const y=screen.scrollTop;render();screen.scrollTop=y;root.querySelector('[data-filter-open="all"]')?.focus({preventScroll:true});}
- else {syncLaunchSurface();filterFocus?.focus({preventScroll:true});}
+ else filterFocus?.focus({preventScroll:true});
 }
 function handleCampaignFilterClick(d){
  if(d.filterOpen){openCampaignFilters(d.filterOpen);return true;}
@@ -731,7 +731,7 @@ function syncLaunchSurface(){
  const redHeader=loaded&&(view==='home'
   ? screen.scrollTop<(screen.querySelector('.ps-homeheader')?.offsetHeight??Infinity)
   : ['brands','brand','campaigns','campaignGroup','category','newest',...marketplaceViews,'discount','favorites','detail','settings','personal','notifications','privacy','terms','deleteAccount','feedback','contact'].includes(view));
- const dimOpacity=loaded&&filterOpen?0.2:loaded&&view==='detail'&&copyNotice?0.4:0;
+ const dimOpacity=loaded&&view==='detail'&&copyNotice?0.4:0;
  const dimmed=dimOpacity>0;
  const state=JSON.stringify([visible,redHeader,dimOpacity]);
  if(lastLaunchSurface===state)return;
