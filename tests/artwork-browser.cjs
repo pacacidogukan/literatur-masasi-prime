@@ -584,8 +584,12 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
    const section=page.locator('[data-marketplace="'+scope+'"]');
    assert.equal(await section.locator('.ps-marketplace-card').count(),2);
    assert.deepEqual(await section.locator('.ps-codecount').allTextContents(),['1/2','2/2']);
-   const banner=await section.locator('.ps-marketplace-card').first().elementHandle();
-   await page.waitForFunction(el=>Math.abs(el.clientWidth/el.clientHeight-3)<.03,banner);
+   await page.waitForFunction(scope=>{
+    const banner=document.querySelector(`[data-marketplace="${scope}"] .ps-marketplace-card`);
+    if(!banner)return false;
+    const {width,height}=banner.getBoundingClientRect();
+    return height>0&&Math.abs(width/height-3)<.03;
+   },scope);
    await section.locator('[data-view="'+scope+'"]').tap();
    assert.equal(await page.locator('.ps-nativegroup').count(),2);
    const group=page.locator('.ps-nativegroup').filter({has:page.locator('[data-offer-id="'+scope+'-trend-1"]')});
