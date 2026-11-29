@@ -140,7 +140,7 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
   assert.equal(new Set(layout.cards.map(c=>Math.round(c.y))).size,3);
   const atlas=await page.evaluate(()=>new Promise(resolve=>{const i=new Image();i.onload=()=>resolve([i.naturalWidth,i.naturalHeight]);i.onerror=()=>resolve(null);i.src='assets/category-prime-light-red.webp';}));
   assert.deepEqual(atlas,[1024,768]);
-  for(const [category,asset] of [['Kampanya Kodu','coupon'],['İlk Alışveriş','first-shopping'],['Hediyeli Alışveriş','gift-shopping'],['Üyelere Özel','members'],['Ödeme Avantajları','payment']]){
+  for(const [category,asset] of [['Kampanya Kodu','coupon'],['İlk Alışveriş','first-shopping'],['Hediyeli Alışveriş','gift-shopping'],['Çoklu Alım ve Setler','multi-buy'],['Üyelere Özel','members'],['Ödeme Avantajları','payment']]){
    const artwork=await grid.locator(`[data-type="${category}"] .ps-atlasicon`).evaluate(async el=>{
    const url=getComputedStyle(el).backgroundImage.slice(5,-2);
    const img=new Image();
