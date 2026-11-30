@@ -310,6 +310,7 @@ const approvedCategoryArt={
  'Kampanya Kodu':'category-approved-coupon.webp',
  'İlk Alışveriş':'category-approved-first-shopping.webp',
  'Hediyeli Alışveriş':'category-approved-gift-shopping.webp',
+ 'Ürün İndirimleri':'category-approved-product-discounts.webp',
  'İkinci Ürüne İndirim':'category-approved-second-item.webp',
  'Çoklu Alım ve Setler':'category-approved-multi-buy.webp',
  'Üyelere Özel':'category-approved-members.webp',
