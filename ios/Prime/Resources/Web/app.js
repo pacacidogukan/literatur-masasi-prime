@@ -173,7 +173,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refre
 document.addEventListener('prime-foreground',()=>void refreshCampaigns(true));
 setInterval(()=>void refreshCampaigns(),60000);
 async function start(){campaignEpoch++;loaded=false;loadError=false;render();try{let me=await server('me');if(!me.authorized)await server('access',{});const r=await server('campaigns');if(!Array.isArray(r.campaigns))throw Error('Geçersiz kampanya yanıtı.');hydrate(r.campaigns);campaignSignature=JSON.stringify(r.campaigns);lastCampaignAttempt=Date.now();loaded=true;view='home';navigation.length=0;render();}catch(e){loadError=true;render();}}
-async function deleteData(){if(deleteBusy)return;deleteBusy=true;campaignEpoch++;try{await sessionRenewal?.catch(()=>{});const result=await server('delete-account',{});if(result.deleted!==true)throw Error('Silme işlemi doğrulanamadı.');resetAnalytics();favorites.clear();persistFavorites();profilePhotoEpoch++;profilePhotoBusy=false;settingsPhoto=null;settingsName='';profileNameDraft='';feedbackDraft={type:feedbackTypes[0],message:'',email:''};feedbackRequest=null;feedbackSuccess=false;profileMessage='';profileError='';writeLocal('lmprime-photo',null);writeLocal('lmprime-name','');campaignFilters=emptyCampaignFilters();selectedCategory='Tümü';navigation.length=0;await start();}catch(e){showError('Veriler silinemedi. Tekrar dene.');}finally{deleteBusy=false;}}
+async function deleteData(){if(deleteBusy)return;deleteBusy=true;campaignEpoch++;try{await sessionRenewal?.catch(()=>{});const result=await server('delete-account',{});if(result.deleted!==true)throw Error('Silme işlemi doğrulanamadı.');resetAnalytics();favorites.clear();persistFavorites();profilePhotoEpoch++;profilePhotoBusy=false;settingsPhoto=null;settingsName='';profileNameDraft='';feedbackDraft={type:feedbackTypes[0],message:'',email:''};feedbackRequest=null;feedbackSuccess=false;profileMessage='';profileError='';writeLocal('lmprime-photo',null);writeLocal('lmprime-name','');campaignFilters=emptyCampaignFilters();selectedCategories=[];navigation.length=0;await start();}catch(e){showError('Veriler silinemedi. Tekrar dene.');}finally{deleteBusy=false;}}
 root.addEventListener('click',async e=>{const a=e.target.closest('a[href]');if(!a)return;e.preventDefault();const url=website(a.getAttribute('href'));if(!url){showError('Mağaza bağlantısı bulunmuyor.');return;}const id=view==='detail'&&current&&a.closest('[data-detail-id]')?current.id:null;if(id)trackAnalytics('store_click',id);try{await server('open-external',{url});if(id)trackAnalytics('store_open',id);}catch(e){if(id)trackAnalytics('store_error',id);showError(e.message);}},true);
 setInterval(()=>{if(!loaded||document.hidden)return;const active=offers.filter(o=>!expired(o));if(active.length===offers.length)return;applyCampaignRows(active.map(o=>o.raw));},1000);
 
@@ -293,7 +293,8 @@ function campaignImage(o,slot,extra=''){
 function poster(o,size){if(!o.artworkReady)return '';const slot=size==='large'?'large':size==='square'?'square':size==='detail'?'detail':'compact';return `<button type="button" class="ps-poster ${size} cursor-interaction" data-offer="${esc(o.id)}" data-card-brand="${esc(o.brand)}" aria-label="${esc(o.brand+': '+o.title)}">${campaignImage(o,slot)}</button>`}
 function carousel(arr,size){return `<div class="ps-carousel ${size}" aria-label="${size==='large'?'Öne çıkan kampanyalar':'Diğer kampanyalar'}">${arr.map(o=>poster(o,size)).join('')}</div>`}
 let categoryScroll=0;
-let selectedCategory='Tümü';
+let selectedCategories=[];
+const selectedCategoryTitle=()=>selectedCategories.length===1?selectedCategories[0]:'Kampanyalar';
 const categoryIconBoxes=[[12,28,86,61],[110,19,87,75],[213,14,65,86],[305,18,85,77],[14,116,83,72],[111,112,78,77],[212,112,76,77],[309,112,79,78],[7,211,93,69],[100,211,93,66],[205,207,84,75],[305,203,86,78]];
 const polishedIconBoxes={'Kampanya Kodu':[28,235,405,335],'Son Gün':[449,195,376,390],'Sepette İndirim':[820,200,420,390],'Hediyeli Alışveriş':[32,635,393,410],'Üyelere Özel':[442,679,380,360],'Kargo Avantajı':[827,681,412,365]};
 const categoryDisplayNames=['Kampanya Kodu','Son Gün',...categoryAtlasNames.filter(n=>n!=='Kampanya Kodu'&&n!=='Son Gün')];
@@ -316,7 +317,7 @@ function categoryIconStyle(name){
 function clockAngles(now=new Date()){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(now).map(p=>[p.type,p.value]));const seconds=Number(p.second)+now.getMilliseconds()/1000;const minutes=Number(p.minute)+seconds/60;return {hour:(Number(p.hour)%12+minutes/60)*30,minute:minutes*6};}
 function liveClock(){const a=clockAngles();return `<span class="ps-liveclock" aria-hidden="true"><span class="ps-clockhand ps-clockhour" style="--clock-angle:${a.hour}deg"></span><span class="ps-clockhand ps-clockminute" style="--clock-angle:${a.minute}deg"></span><span class="ps-clockpin"></span></span>`;}
 function categoryArtwork(n){return `<span class="ps-iconart"><span class="ps-atlasicon" aria-hidden="true" style="${categoryIconStyle(n)}"></span></span>`;}
-function categoryRounds(){return `<section class="ps-categorysection" aria-label="Kategoriler"><div class="ps-sectionheading"><h2 tabindex="-1">Kategoriler</h2><button type="button" class="ps-seeall cursor-interaction" data-view="campaigns" aria-label="Kampanya kategorilerini keşfet">Keşfet${icon('chevron-right')}</button></div><div class="ps-rounds ps-categorygrid" aria-label="Kampanya türleri" ${query.trim()?'hidden':''}>${categoryDisplayNames.map(n=>`<button data-type="${n}" aria-pressed="${selectedCategory===n}" class="cursor-interaction ${selectedCategory===n?'active':''}"><b>${categoryArtwork(n)}</b><span class="ps-categorylabel">${n}</span></button>`).join('')}</div></section>`}
+function categoryRounds(){return `<section class="ps-categorysection" aria-label="Kategoriler"><div class="ps-sectionheading"><h2 tabindex="-1">Kategoriler</h2><button type="button" class="ps-seeall cursor-interaction" data-view="campaigns" aria-label="Kampanya kategorilerini keşfet">Keşfet${icon('chevron-right')}</button></div><div class="ps-rounds ps-categorygrid" aria-label="Kampanya türleri" ${query.trim()?'hidden':''}>${categoryDisplayNames.map(n=>`<button data-type="${n}" aria-pressed="${selectedCategories.includes(n)}" class="cursor-interaction ${selectedCategories.includes(n)?'active':''}"><b>${categoryArtwork(n)}</b><span class="ps-categorylabel">${n}</span></button>`).join('')}</div></section>`}
 function home(){return `${header()}<main class="ps-main ps-home"><div id="ps-discovery">${discovery()}</div></main>`}
 const codeBannerArt={};
 let codeBannerIndex=0;
@@ -480,7 +481,7 @@ function nativeCampaignGroup(){
  }
  const key=isMarketplace(campaignOrigin)?trendyolBrandKey:name=>name;
  const arr=filteredCampaigns(campaignFilters,campaignOrigin).filter(o=>key(o.brand)===key(campaignGroup));
- const category=campaignOrigin==='category'?selectedCategory:isMarketplace(campaignOrigin)?marketplaceConfig[campaignOrigin].name:'';
+ const category=campaignOrigin==='category'&&selectedCategories.length===1?selectedCategories[0]:isMarketplace(campaignOrigin)?marketplaceConfig[campaignOrigin].name:'';
  return brandCampaignPage(campaignGroup,arr,category);
 }
 
@@ -603,7 +604,7 @@ function syncArtworkFrames(){
 const productCategoryOptions=[['supplements','Gıda Takviyeleri'],['care','Dermokozmetik ve Kişisel Bakım'],['sports','Sporcu Beslenmesi'],['makeup','Makyaj ve Kozmetik']];
 const emptyCampaignFilters=()=>({products:[],brands:[],platforms:[],rates:[],published:[],ending:[],codes:[],saved:[],sort:'discover'});
 const cloneCampaignFilters=f=>JSON.parse(JSON.stringify({...emptyCampaignFilters(),...f}));
-let campaignFilters=emptyCampaignFilters(),filterDraft=null,filterDraftCategory=null,filterOpen=false,filterGroup='all',filterAllBrands=false,filterFocus=null,filterDragStart=null;
+let campaignFilters=emptyCampaignFilters(),filterDraft=null,filterDraftCategories=null,filterOpen=false,filterGroup='all',filterAllBrands=false,filterFocus=null,filterDragStart=null;
 const filterOptions={products:productCategoryOptions,platforms:[['trendyol','Trendyol'],['hepsiburada','Hepsiburada'],['amazon','Amazon']],rates:[['10','%10 ve üzeri'],['25','%25 ve üzeri'],['50','%50 ve üzeri']],published:[['1','Son 24 saat'],['7','Son 7 gün'],['30','Son 30 gün']],ending:[['1','Son 24 saat'],['3','3 gün içinde'],['7','7 gün içinde']],codes:[['yes','Kodlu'],['no','Kodsuz']],saved:[['yes','Favorilerim']]};
 const filterTitles={products:'Ürün Kategorisi',brands:'Markalar',platforms:'Alışveriş Platformları',rates:'İndirim Oranı',published:'Yayınlanma Tarihi',ending:'Bitiş Zamanı',codes:'Kod Kullanımı',saved:'Favorilerim'};
 const campaignSortOptions=[
@@ -618,12 +619,12 @@ function campaignFilterMatches(o,f=campaignFilters,skip='',now=Date.now(),scope=
  const tests={products:()=>f.products.some(id=>o.productCategories.includes(id)),brands:()=>isMarketplace(scope)?f.brands.some(name=>trendyolBrandKey(name)===trendyolBrandKey(o.brand)):f.brands.includes(o.brand),platforms:()=>f.platforms.some(platform=>marketplaceOffers(platform,[o]).length>0),rates:()=>rate>0&&f.rates.some(v=>rate>=Number(v)),published:()=>o.publishedAt>0&&o.publishedAt*1000<=now&&f.published.some(v=>now-o.publishedAt*1000<=Number(v)*days),ending:()=>o.expires*1000>now&&f.ending.some(v=>o.expires*1000-now<=Number(v)*days),codes:()=>f.codes.includes(o.hasCode?'yes':'no'),saved:()=>f.saved.includes('yes')&&favorites.has(o.id)};
  return !expired(o)&&Object.keys(tests).every(k=>k===skip||!f[k].length||tests[k]());
 }
-function campaignFilterSource(scope=view,category=selectedCategory){
+function campaignFilterSource(scope=view,categories=selectedCategories){
  const source=isMarketplace(scope)?marketplaceOffers(scope):scope==='newest'?newestOffers():scope==='discount'?discountOffers():offers;
- return source.filter(o=>matchesSearch(o)&&(category==='Tümü'||categoriesFor(o).includes(category))&&(scope!=='campaigns'||campaignBrand==='Tümü'||o.brand===campaignBrand));
+ return source.filter(o=>matchesSearch(o)&&(!categories.length||categoriesFor(o).some(category=>categories.includes(category)))&&(scope!=='campaigns'||campaignBrand==='Tümü'||o.brand===campaignBrand));
 }
 function filteredCampaigns(f=campaignFilters,scope=view){
- const arr=campaignFilterSource(scope,f===filterDraft?(filterDraftCategory??selectedCategory):selectedCategory).filter(o=>campaignFilterMatches(o,f,'',Date.now(),scope));
+ const arr=campaignFilterSource(scope,f===filterDraft?(filterDraftCategories??selectedCategories):selectedCategories).filter(o=>campaignFilterMatches(o,f,'',Date.now(),scope));
  return sortCampaigns(arr,f.sort);
 }
 function sortCampaigns(arr,sort){
@@ -634,8 +635,8 @@ function sortCampaigns(arr,sort){
  return arr;
 }
 function campaignFilterToolbar(scope=view){
- const active=selectedCategory,count=campaignFilterCount();
- return `<div class="ps-discoverytools"><div class="ps-categorytabs" role="group" aria-label="Kampanya kategorileri">${['Tümü',...categoryDisplayNames].map(n=>`<button type="button" data-filter-category="${esc(n)}" aria-pressed="${n===active}">${esc(n)}</button>`).join('')}</div><div class="ps-quickfilters"><button type="button" class="ps-allfilters" data-filter-open="all" aria-label="Tüm filtreleri aç${count?', '+count+' seçim':''}" aria-haspopup="dialog">${icon('sliders-horizontal')}${count?`<span>${count}</span>`:''}</button><div class="ps-quickrail" aria-label="Hızlı filtreler">${Object.keys(filterTitles).map(k=>{const values=campaignFilters[k],label=values.length===1?(k==='brands'?values[0]:filterOptions[k].find(([v])=>v===values[0])?.[1]||filterTitles[k]):filterTitles[k]+(values.length?' ('+values.length+')':'');return `<button type="button" data-filter-open="${k}" aria-haspopup="dialog" class="${values.length?'selected':''}">${esc(label)}</button>`;}).join('')}</div></div></div>`;
+ const count=campaignFilterCount();
+ return `<div class="ps-discoverytools"><div class="ps-categorytabs" role="group" aria-label="Kampanya kategorileri">${['Tümü',...categoryDisplayNames].map(n=>`<button type="button" data-filter-category="${esc(n)}" aria-pressed="${n==='Tümü'?!selectedCategories.length:selectedCategories.includes(n)}">${esc(n)}</button>`).join('')}</div><div class="ps-quickfilters"><button type="button" class="ps-allfilters" data-filter-open="all" aria-label="Tüm filtreleri aç${count?', '+count+' seçim':''}" aria-haspopup="dialog">${icon('sliders-horizontal')}${count?`<span>${count}</span>`:''}</button><div class="ps-quickrail" aria-label="Hızlı filtreler">${Object.keys(filterTitles).map(k=>{const values=campaignFilters[k],label=values.length===1?(k==='brands'?values[0]:filterOptions[k].find(([v])=>v===values[0])?.[1]||filterTitles[k]):filterTitles[k]+(values.length?' ('+values.length+')':'');return `<button type="button" data-filter-open="${k}" aria-haspopup="dialog" class="${values.length?'selected':''}">${esc(label)}</button>`;}).join('')}</div></div></div>`;
 }
 function browseResultHeading(title,summary){
  const sortLabel=campaignSortOptions.find(([value])=>value===campaignFilters.sort)?.[1]||'Keşfet';
@@ -643,9 +644,9 @@ function browseResultHeading(title,summary){
 }
 function campaignFilterResults(scope=view){
  const arr=filteredCampaigns(campaignFilters,scope),filtered=campaignFilterCount()>0||campaignFilters.sort!=='discover'||query.trim();
- const headings={category:selectedCategory,...Object.fromEntries(marketplaceViews.map(k=>[k,marketplaceConfig[k].name])),newest:'En Yeniler',discount:'%'+discountThreshold+' ve üzeri'};
+ const headings={category:selectedCategoryTitle(),...Object.fromEntries(marketplaceViews.map(k=>[k,marketplaceConfig[k].name])),newest:'En Yeniler',discount:'%'+discountThreshold+' ve üzeri'};
  const heading=browseResultHeading(headings[scope]||'Kampanyalar',arr.length+' kampanya');
- if(!arr.length)return heading+`<div class="ps-empty">Seçimlerine uygun kampanya bulunamadı.${campaignFilterCount()||selectedCategory!=='Tümü'||campaignFilters.sort!=='discover'?'<button type="button" data-filter-reset="1">Filtreleri temizle</button>':''}</div>`;
+ if(!arr.length)return heading+`<div class="ps-empty">Seçimlerine uygun kampanya bulunamadı.${campaignFilterCount()||selectedCategories.length||campaignFilters.sort!=='discover'?'<button type="button" data-filter-reset="1">Filtreleri temizle</button>':''}</div>`;
  if(filtered&&!isMarketplace(scope))return heading+campaignRows(arr);
  const key=isMarketplace(scope)?trendyolBrandKey:name=>name;
  const names=new Map();
@@ -659,7 +660,7 @@ function campaignFilterSheetHTML(){
  const f=filterDraft,counts=new Map();
  const brandKey=isMarketplace(view)?trendyolBrandKey:name=>name;
  const labels=new Map(f.brands.map(name=>[brandKey(name),name]));
- for(const o of campaignFilterSource(view,filterDraftCategory??selectedCategory).filter(o=>campaignFilterMatches(o,f,'brands'))){
+ for(const o of campaignFilterSource(view,filterDraftCategories??selectedCategories).filter(o=>campaignFilterMatches(o,f,'brands'))){
   const key=brandKey(o.brand);
   if(!labels.has(key))labels.set(key,o.brand);
   counts.set(key,(counts.get(key)||0)+1);
@@ -695,14 +696,14 @@ function redrawCampaignFilterSheet(){
  if(focusKey&&!focused?.isConnected)[...host.querySelectorAll('[data-filter-group]')].find(b=>b.dataset.filterGroup===focusKey.group&&b.dataset.filterValue===focusKey.value)?.focus({preventScroll:true});
 }
 function openCampaignFilters(group='all'){
- if(filterOpen)return;filterFocus=document.activeElement;filterDraft=cloneCampaignFilters(campaignFilters);filterDraftCategory=selectedCategory;filterOpen=true;filterGroup=group==='sort'||Object.hasOwn(filterTitles,group)?group:'all';filterAllBrands=false;
+ if(filterOpen)return;filterFocus=document.activeElement;filterDraft=cloneCampaignFilters(campaignFilters);filterDraftCategories=selectedCategories;filterOpen=true;filterGroup=group==='sort'||Object.hasOwn(filterTitles,group)?group:'all';filterAllBrands=false;
  const host=document.createElement('div');host.className='ps-filteroverlay'+(filterGroup==='all'?'':' ps-filteroverlay-bottom');host.innerHTML=campaignFilterSheetHTML();root.append(host);installFilterTouchGuard(host);
  screen.inert=true;const nav=root.querySelector('.ps-nav');if(nav)nav.inert=true;
  host.querySelector('#ps-filter-title')?.focus();
 }
 function closeCampaignFilters(apply=false){
- if(!filterOpen)return;if(apply){campaignFilters=cloneCampaignFilters(filterDraft);selectedCategory=filterDraftCategory??selectedCategory;}
- root.querySelector('.ps-filteroverlay')?.remove();filterDragStart=null;filterOpen=false;filterDraft=null;filterDraftCategory=null;screen.inert=false;const nav=root.querySelector('.ps-nav');if(nav)nav.inert=false;
+ if(!filterOpen)return;if(apply){campaignFilters=cloneCampaignFilters(filterDraft);selectedCategories=filterDraftCategories??selectedCategories;}
+ root.querySelector('.ps-filteroverlay')?.remove();filterDragStart=null;filterOpen=false;filterDraft=null;filterDraftCategories=null;screen.inert=false;const nav=root.querySelector('.ps-nav');if(nav)nav.inert=false;
  if(apply){const y=screen.scrollTop;render();screen.scrollTop=y;root.querySelector('[data-filter-open="all"]')?.focus({preventScroll:true});}
  else filterFocus?.focus({preventScroll:true});
 }
@@ -710,14 +711,25 @@ function handleCampaignFilterClick(d){
  if(d.filterOpen){openCampaignFilters(d.filterOpen);return true;}
  if(d.filterClose){closeCampaignFilters();return true;}
  if(d.filterApply){closeCampaignFilters(true);return true;}
- if(d.filterCategory){const y=root.querySelector('.ps-categorytabs')?.scrollLeft||0;if(!['brands',...marketplaceViews,'newest','discount'].includes(view))view=d.filterCategory==='Tümü'?'campaigns':'category';selectedCategory=d.filterCategory;campaignBrand='Tümü';render();screen.scrollTop=0;const rail=root.querySelector('.ps-categorytabs');if(rail)rail.scrollLeft=y;return true;}
- if(d.filterReset){campaignFilters=emptyCampaignFilters();selectedCategory='Tümü';render();return true;}
+ if(d.filterCategory){
+  const category=d.filterCategory;
+  const x=root.querySelector('.ps-categorytabs')?.scrollLeft||0;
+  selectedCategories=category==='Tümü'?[]:selectedCategories.includes(category)
+   ?selectedCategories.filter(value=>value!==category):[...selectedCategories,category];
+  if(view==='category'&&!selectedCategories.length)view='campaigns';
+  campaignBrand='Tümü';
+  render();screen.scrollTop=0;
+  const rail=root.querySelector('.ps-categorytabs');
+  if(rail)rail.scrollLeft=x;
+  return true;
+ }
+ if(d.filterReset){campaignFilters=emptyCampaignFilters();selectedCategories=[];render();return true;}
  if(!filterOpen)return false;
  if(d.filterGroup){const k=d.filterGroup,v=d.filterValue;if(!Object.hasOwn(filterTitles,k))return true;filterDraft[k]=filterDraft[k].includes(v)?filterDraft[k].filter(x=>x!==v):[...filterDraft[k],v];}
  else if(d.filterClear){filterDraft[d.filterClear]=[];}
  else if(d.filterSort){filterDraft.sort=d.filterSort;}
  else if(d.filterMore){filterAllBrands=!filterAllBrands;}
- else if(d.filterClean){if(filterGroup==='all'){filterDraft=emptyCampaignFilters();filterDraftCategory='Tümü';}else if(filterGroup==='sort')filterDraft.sort='discover';else filterDraft[filterGroup]=[];}
+ else if(d.filterClean){if(filterGroup==='all'){filterDraft=emptyCampaignFilters();filterDraftCategories=[];}else if(filterGroup==='sort')filterDraft.sort='discover';else filterDraft[filterGroup]=[];}
  else return false;
  redrawCampaignFilterSheet();return true;
 }
@@ -784,7 +796,7 @@ else if(d.brand){brand=d.brand;type='Tümü';query='';view='brand';}
 else if(d.offer){returnView=view;current=offers.find(o=>o.id===d.offer);if(!current)return;view='detail';revealed=false;copyNotice=false;}
 else if(d.closeCopy){closeCopySheet();return;}
 else if(d.reveal){revealCode();return;}
-else if(d.type){categoryScroll=root.querySelector('.ps-rounds')?.scrollLeft||0;selectedCategory=d.type;type='Tümü';query='';view='category';}
+else if(d.type){categoryScroll=root.querySelector('.ps-rounds')?.scrollLeft||0;selectedCategories=[d.type];type='Tümü';query='';view='category';}
 else if(d.like){if(!toggleFavorite(d.like))return;}
 else if(d.action==='apply'){view=returnView;}
 else if(d.action==='reset'){type='Tümü';query='';view=returnView;}
