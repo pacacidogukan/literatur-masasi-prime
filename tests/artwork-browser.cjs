@@ -2,7 +2,7 @@
 const {chromium,webkit}=require('playwright'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),vm=require('node:vm');
 const ctx={};vm.runInNewContext(fs.readFileSync('ios/ui/artwork-contract.js','utf8'),ctx);const contract=ctx.primeArtworkContract;
 const artwork=Object.fromEntries(Object.keys(contract.slots).map(s=>[s,'https://artwork.test/'+s+'.svg']));
-const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'Test ayrıcalığı',discountPercent:25,asset:'solgar.png',hasCode:1,channel:'https://example.com',expires:Math.floor(Date.now()/1000)+3600,publishedAt:Math.floor(Date.now()/1000),cardArtwork:artwork},{id:'other',benefitCategories:['Sepette İndirim'],productCategories:['care'],name:'Other',offer:'İkinci kampanya',hasCode:0,cardArtwork:artwork},{id:'legacy',productCategories:['makeup'],name:'Eski format',offer:'Görseli hazırlanıyor',photo:'https://artwork.test/legacy.svg',hasCode:0}];
+const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'Test ayrıcalığı',discountPercent:25,asset:'solgar.png',hasCode:1,channel:'https://example.com',expires:Math.floor(Date.now()/1000)+3600,publishedAt:Math.floor(Date.now()/1000),cardArtwork:artwork},{id:'other',benefitCategories:['Sepette İndirim'],productCategories:['care'],name:'Other',offer:'İkinci kampanya',hasCode:0,cardArtwork:artwork},{id:'legacy',productCategories:['sports'],name:'Eski format',offer:'Görseli hazırlanıyor',photo:'https://artwork.test/legacy.svg',hasCode:0}];
 (async()=>{
  const base=path.resolve('ios/Prime/Resources/Web');
  const server=http.createServer((req,res)=>{const file=path.resolve(base,'.'+req.url.split('?')[0]);if(!file.startsWith(base+path.sep)){res.writeHead(403).end();return;}try{res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':file.endsWith('.woff2')?'font/woff2':'application/octet-stream');res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}});
@@ -82,7 +82,8 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
    await shortcuts.nth(1).tap();
    const products=page.getByRole('dialog');
    assert.equal(await products.locator('h2').innerText(),'Ürün Kategorisi');
-   await products.getByRole('button',{name:'Makyaj ve Kozmetik',exact:true}).tap();
+   assert.equal(await products.getByRole('button',{name:'Makyaj ve Kozmetik',exact:true}).count(),0);
+   await products.getByRole('button',{name:'Sporcu Beslenmesi',exact:true}).tap();
    await products.locator('[data-filter-apply]').tap();
    await page.locator('#ps-native-results [data-offer="legacy"]').waitFor();
    assert.equal(await page.locator('#ps-native-results [data-offer]').count(),1);
@@ -388,7 +389,7 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
    assert.deepEqual(await dialog.locator('.ps-filterbody>section').evaluateAll(nodes=>nodes.map(n=>n.id)),['ps-filter-'+group]);
    if(group==='products'){
     assert.equal(await dialog.locator('#ps-filter-title').innerText(),'Ürün Kategorisi');
-    for(const label of ['Tümü','Gıda Takviyeleri','Dermokozmetik ve Kişisel Bakım','Sporcu Beslenmesi','Makyaj ve Kozmetik'])assert(await dialog.getByRole('button',{name:label,exact:true}).isVisible());
+    for(const label of ['Tümü','Gıda Takviyeleri','Dermokozmetik ve Kişisel Bakım','Sporcu Beslenmesi'])assert(await dialog.getByRole('button',{name:label,exact:true}).isVisible());
     const sheetHandle=await dialog.elementHandle(),bodyHandle=await dialog.locator('.ps-filterbody').elementHandle(),chipHandle=await dialog.locator('[data-filter-value="care"]').elementHandle();
     await dialog.locator('[data-filter-value="supplements"]').tap();await dialog.locator('[data-filter-value="care"]').tap();
     assert(await sheetHandle.evaluate(el=>el.isConnected),'Selection must not remount the animated sheet');
