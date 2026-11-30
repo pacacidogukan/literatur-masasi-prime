@@ -78,9 +78,11 @@ const marketRows=['amazon','hepsiburada'].flatMap(scope=>{
  return [row,{...row,id:scope+'-two',name:'Sovital'},{...row,id:scope+'-other',name:'Other'},{...row,id:scope+'-wrong-host',campaignPage:'https://example.com'},{...row,id:scope+'-unknown',channel:name},{...row,id:scope+'-missing-art',cardArtwork:undefined},{...row,id:scope+'-expired',expires:1}];
 });
 run('hydrate('+JSON.stringify([...rows,trendyolFixture,...marketRows])+');view="home";query="";render()');
-assert(screen.innerHTML.indexOf('data-marketplace="trendyol"')<screen.innerHTML.indexOf('data-marketplace="amazon"'));
-assert(screen.innerHTML.indexOf('data-marketplace="amazon"')<screen.innerHTML.indexOf('data-marketplace="hepsiburada"'));
-for(const scope of ['amazon','hepsiburada']){
+assert(screen.innerHTML.indexOf('data-marketplace="trendyol"')<screen.innerHTML.indexOf('data-marketplace="hepsiburada"'));
+assert.doesNotMatch(screen.innerHTML,/data-marketplace="amazon"|Amazon/);
+assert.equal(run('offers.some(o=>o.id.startsWith("amazon-"))'),false);
+{
+ const scope='hepsiburada';
  assert.deepEqual(Array.from(run(`marketplaceOffers('${scope}').map(o=>o.id)`)),[scope+'-one',scope+'-two',scope+'-other']);
  const feature=run(`marketplaceFeature('${scope}',offers)`);assert.match(feature,/1\/2/);assert.match(feature,/2\/2/);assert.equal((feature.match(/data-offer=/g)||[]).length,2);
  clickRoute({view:scope});assert.equal(run('view'),scope);assert.match(screen.innerHTML,/data-artwork-slot="square"/);assert.match(screen.innerHTML,/data-filter-open="sort"/);assert.match(screen.innerHTML,/ps-native-query/);
@@ -89,7 +91,7 @@ for(const scope of ['amazon','hepsiburada']){
  clickRoute({campaignGroup:'SOVITAL'});assert.equal(run('campaignOrigin'),scope);assert.equal((screen.innerHTML.match(/data-offer-id=/g)||[]).length,2);
  clickRoute({action:'back'});clickRoute({action:'back'});assert.equal(run('view'),'home');
 }
-// Marketplace filter: only the three approved platforms; OR within, AND across facets.
+// Marketplace filter: only the two approved platforms; OR within, AND across facets.
 run('view="campaigns";campaignBrand="Tümü";query="";selectedCategories=[];campaignFilters=emptyCampaignFilters();render()');
 assert.match(screen.innerHTML,/data-filter-open="platforms"[^>]*>Alışveriş Platformları/);
 assert(run('filteredCampaigns().some(o=>o.id==="live")'),'No selection must retain direct-brand campaigns');
@@ -98,7 +100,8 @@ const lastHeaderState=()=>requests.filter(r=>r.path==='ui/launch-state').at(-1).
 assert.equal(lastHeaderState().dimOpacity,0,'The single web backdrop owns facet dimming');
 const platformSheet=run('campaignFilterSheetHTML()');
 assert.match(platformSheet,/Alışveriş Platformları/);assert.match(platformSheet,/ps-filterhandle/);assert.doesNotMatch(platformSheet,/ps-filterclose/);
-assert.equal((platformSheet.match(/data-filter-group="platforms"/g)||[]).length,3);
+assert.equal((platformSheet.match(/data-filter-group="platforms"/g)||[]).length,2);
+assert.doesNotMatch(platformSheet,/Amazon/i);
 assert.doesNotMatch(platformSheet,/id="ps-filter-brands"|data-filter-clear="platforms"/);
 run('handleCampaignFilterClick({filterGroup:"platforms",filterValue:"trendyol"});handleCampaignFilterClick({filterGroup:"platforms",filterValue:"hepsiburada"})');
 assert.equal(run('campaignFilters.platforms.length'),0);
@@ -113,8 +116,6 @@ assert.equal(run('campaignFilters.platforms.length'),2);
 run('campaignFilters.rates=["10"];openCampaignFilters("platforms");handleCampaignFilterClick({filterClean:"1"});closeCampaignFilters(true)');
 assert.equal(run('campaignFilters.platforms.length'),0);
 assert.deepEqual(Array.from(run('campaignFilters.rates')),['10']);
-run('campaignFilters=emptyCampaignFilters();campaignFilters.platforms=["amazon"]');
-assert.deepEqual(Array.from(run('filteredCampaigns().map(o=>o.id)')),['amazon-one','amazon-two','amazon-other']);
 run('navigation.push(capturePage());campaignFilters.platforms=[];restorePage(navigation.pop())');
 assert.deepEqual(Array.from(run('campaignFilters.platforms')),[],'Back navigation must not resurrect cleared filters');
 run('campaignFilters=emptyCampaignFilters();openCampaignFilters("all")');assert.match(run('campaignFilterSheetHTML()'),/ps-filterclose/);assert.doesNotMatch(run('campaignFilterSheetHTML()'),/ps-filterdialog-bottom/);assert.match(run('campaignFilterSheetHTML()'),/Kod Kullanımı/);run('closeCampaignFilters()');
@@ -153,12 +154,12 @@ clickRoute({action:'back'});assert.equal(run('view'),'campaigns');assert.deepEqu
 assert.deepEqual(Array.from(run('campaignFilters.rates')),['25']);assert.equal(run('campaignFilters.sort'),'discount');
 run('openCampaignFilters("all");handleCampaignFilterClick({filterClean:"1"});closeCampaignFilters(false)');assert.deepEqual(Array.from(run('selectedCategories')),['Ürün İndirimleri']);
 run('openCampaignFilters("all");handleCampaignFilterClick({filterClean:"1"});closeCampaignFilters(true)');assert.equal(run('selectedCategories.length'),0);assert.equal(run('campaignFilterCount()'),0);
-for(const dest of ['home','brands','campaigns','trendyol','amazon','hepsiburada']){
+for(const dest of ['home','brands','campaigns','trendyol','hepsiburada']){
  run('selectedCategories=["Ürün İndirimleri"];campaignFilters.rates=["25"];campaignFilters.sort="discount"');
  clickRoute({view:dest});assert.deepEqual(Array.from(run('selectedCategories')),['Ürün İndirimleri']);assert.equal(run('campaignFilterCount()'),1);assert.equal(run('campaignFilters.sort'),'discount');
 }
 assert.equal(run('campaignDestination({source:"https://example.com/campaign?code=x"})'),'https://example.com/');
-for(const url of ['https://www.trendyol.com/sr?mid=1','https://www.amazon.com.tr/dp/example','https://www.hepsiburada.com/example'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'})'),url);
+for(const url of ['https://www.trendyol.com/sr?mid=1','https://www.hepsiburada.com/example'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'})'),url);
 assert.match(run('detailAction({hasCode:false,source:"https://example.com/promo"})'),/href="https:\/\/example\.com\//);
 run('current={...offers[0],source:"https://example.com/promo",code:"TEST"};copyNotice=true');assert.match(run('detail()'),/href="https:\/\/example\.com\/"[^>]*[^<]*Web sitesine git/);run('copyNotice=false;current=null');
 run('hydrate('+JSON.stringify(rows)+');campaignFilters=emptyCampaignFilters();selectedCategories=[];view="home";query="";navigation.length=0');

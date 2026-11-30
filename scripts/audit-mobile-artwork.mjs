@@ -13,7 +13,7 @@ try{
   const required=new Set(['large','compact','square','detail']);
   if(Number(c.hasCode))required.add('code');
   // Marketplace lanes also use the lastDay artwork slot for their home banner.
-  const marketplace=/^(Trendyol|Amazon|Hepsiburada) · Yetkili Satıcı$/iu.test(String(c.channel||'').trim());
+  const marketplace=/^(Trendyol|Hepsiburada) · Yetkili Satıcı$/iu.test(String(c.channel||'').trim());
   if(Number(c.expires)>0||marketplace)required.add('lastDay');
   if([...required].some(slot=>!artwork?.[slot])){
    report.pending.push({id:c.id,brand:c.name});
