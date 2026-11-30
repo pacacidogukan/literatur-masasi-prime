@@ -603,7 +603,9 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
   await page.locator('[data-filter-apply]').tap();
   assert.match(await page.locator('.ps-nativegroup').first().getAttribute('data-brand-group'),/sovital/i);
   await page.getByRole('button',{name:'Geri',exact:true}).tap();
-  for(const scope of ['amazon','hepsiburada']){
+  assert.equal(await page.locator('[data-marketplace="amazon"]').count(),0);
+  {
+   const scope='hepsiburada';
    const section=page.locator('[data-marketplace="'+scope+'"]');
    assert.equal(await section.locator('.ps-marketplace-card').count(),2);
    assert.deepEqual(await section.locator('.ps-codecount').allTextContents(),['1/2','2/2']);
