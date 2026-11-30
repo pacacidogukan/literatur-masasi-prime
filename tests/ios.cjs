@@ -25,7 +25,7 @@ assert.equal(run('view'),'campaigns');assert.equal(run('campaignBrand'),'Tümü'
 assert.match(screen.innerHTML,/data-offer-id="live"/);assert.match(screen.innerHTML,/data-offer-id="no-code"/);
 clickRoute({action:'back'});assert.equal(run('view'),'home');assert.equal(run('query'),'previous search');assert.equal(screen.scrollTop,175);
 run("query='';campaignBrand='Tümü';render()");
-clickRoute({type:'Kampanya Kodu'});assert.equal(run('view'),'category');assert.equal(run('selectedCategory'),'Kampanya Kodu');
+clickRoute({type:'Kampanya Kodu'});assert.equal(run('view'),'category');assert.deepEqual(Array.from(run('selectedCategories')),['Kampanya Kodu']);
 assert.match(screen.innerHTML,/data-offer-id="live"/);assert.doesNotMatch(screen.innerHTML,/data-offer-id="no-code"/);
 clickRoute({action:'back'});assert.equal(run('view'),'home');
 // The Trendyol lane accepts only reviewed authorized-seller campaigns.
@@ -56,7 +56,7 @@ run('hydrate('+JSON.stringify([
  {...trendyolFixture,id:'sovital-first',name:'SOVITAL'},
  {...trendyolFixture,id:'sovital-second',name:'Sovital'},
 ])+')');
-run("view='trendyol';query='';selectedCategory='Tümü';filterGroup='brands';filterDraft=emptyCampaignFilters()");
+run("view='trendyol';query='';selectedCategories=[];filterGroup='brands';filterDraft=emptyCampaignFilters()");
 const brandSheet=run('campaignFilterSheetHTML()');
 assert.equal((brandSheet.match(/data-filter-group="brands"/g)||[]).length,1);
 run("campaignFilters.brands=['SOVITAL']");
@@ -90,7 +90,7 @@ for(const scope of ['amazon','hepsiburada']){
  clickRoute({action:'back'});clickRoute({action:'back'});assert.equal(run('view'),'home');
 }
 // Marketplace filter: only the three approved platforms; OR within, AND across facets.
-run('view="campaigns";campaignBrand="Tümü";query="";selectedCategory="Tümü";campaignFilters=emptyCampaignFilters();render()');
+run('view="campaigns";campaignBrand="Tümü";query="";selectedCategories=[];campaignFilters=emptyCampaignFilters();render()');
 assert.match(screen.innerHTML,/data-filter-open="platforms"[^>]*>Alışveriş Platformları/);
 assert(run('filteredCampaigns().some(o=>o.id==="live")'),'No selection must retain direct-brand campaigns');
 run('openCampaignFilters("platforms")');
@@ -143,25 +143,25 @@ for(const rate of ['10','25','50']){
  clickRoute({action:'back'});
 }
 clickRoute({discount:'all'});assert.equal(run('view'),'campaigns');assert.equal(run('campaignFilterCount()'),1);assert.equal(run('campaignFilters.sort'),'discount');
-clickRoute({view:'brands'});assert.equal(run('selectedCategory'),'Tümü');assert.match(screen.innerHTML,/data-filter-open="ending"/);
+clickRoute({view:'brands'});assert.equal(run('selectedCategories.length'),0);assert.match(screen.innerHTML,/data-filter-open="ending"/);
 run("campaignFilters.brands=['Solgar'];render()");assert.match(screen.innerHTML,/data-brand="Solgar"/);assert.doesNotMatch(screen.innerHTML,/data-brand="Other"/);
 clickRoute({filterCategory:'Kargo Avantajı'});assert.equal(run('view'),'brands');assert.equal(run("filteredCampaigns(campaignFilters,'brands').length"),0);
 // A filtered browse page retains its choices on detail/back, and other browse pages inherit the same session selection.
-run('view="campaigns";campaignFilters=emptyCampaignFilters();selectedCategory="Ürün İndirimleri";campaignFilters.rates=["25"];campaignFilters.sort="discount";navigation.length=0');
+run('view="campaigns";campaignFilters=emptyCampaignFilters();selectedCategories=["Ürün İndirimleri"];campaignFilters.rates=["25"];campaignFilters.sort="discount";navigation.length=0');
 clickRoute({offer:'live'});assert.equal(run('view'),'detail');
-clickRoute({action:'back'});assert.equal(run('view'),'campaigns');assert.equal(run('selectedCategory'),'Ürün İndirimleri');
+clickRoute({action:'back'});assert.equal(run('view'),'campaigns');assert.deepEqual(Array.from(run('selectedCategories')),['Ürün İndirimleri']);
 assert.deepEqual(Array.from(run('campaignFilters.rates')),['25']);assert.equal(run('campaignFilters.sort'),'discount');
-run('openCampaignFilters("all");handleCampaignFilterClick({filterClean:"1"});closeCampaignFilters(false)');assert.equal(run('selectedCategory'),'Ürün İndirimleri');
-run('openCampaignFilters("all");handleCampaignFilterClick({filterClean:"1"});closeCampaignFilters(true)');assert.equal(run('selectedCategory'),'Tümü');assert.equal(run('campaignFilterCount()'),0);
+run('openCampaignFilters("all");handleCampaignFilterClick({filterClean:"1"});closeCampaignFilters(false)');assert.deepEqual(Array.from(run('selectedCategories')),['Ürün İndirimleri']);
+run('openCampaignFilters("all");handleCampaignFilterClick({filterClean:"1"});closeCampaignFilters(true)');assert.equal(run('selectedCategories.length'),0);assert.equal(run('campaignFilterCount()'),0);
 for(const dest of ['home','brands','campaigns','trendyol','amazon','hepsiburada']){
- run('selectedCategory="Ürün İndirimleri";campaignFilters.rates=["25"];campaignFilters.sort="discount"');
- clickRoute({view:dest});assert.equal(run('selectedCategory'),'Ürün İndirimleri');assert.equal(run('campaignFilterCount()'),1);assert.equal(run('campaignFilters.sort'),'discount');
+ run('selectedCategories=["Ürün İndirimleri"];campaignFilters.rates=["25"];campaignFilters.sort="discount"');
+ clickRoute({view:dest});assert.deepEqual(Array.from(run('selectedCategories')),['Ürün İndirimleri']);assert.equal(run('campaignFilterCount()'),1);assert.equal(run('campaignFilters.sort'),'discount');
 }
 assert.equal(run('campaignDestination({source:"https://example.com/campaign?code=x"})'),'https://example.com/');
 for(const url of ['https://www.trendyol.com/sr?mid=1','https://www.amazon.com.tr/dp/example','https://www.hepsiburada.com/example'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'})'),url);
 assert.match(run('detailAction({hasCode:false,source:"https://example.com/promo"})'),/href="https:\/\/example\.com\//);
 run('current={...offers[0],source:"https://example.com/promo",code:"TEST"};copyNotice=true');assert.match(run('detail()'),/href="https:\/\/example\.com\/"[^>]*[^<]*Web sitesine git/);run('copyNotice=false;current=null');
-run('hydrate('+JSON.stringify(rows)+');campaignFilters=emptyCampaignFilters();selectedCategory="Tümü";view="home";query="";navigation.length=0');
+run('hydrate('+JSON.stringify(rows)+');campaignFilters=emptyCampaignFilters();selectedCategories=[];view="home";query="";navigation.length=0');
 // The native frame reserves each exact ratio with an in-flow replaced element, even before images load.
 for(const [slot,size] of Object.entries(run('artworkContract.slots'))){
  const markup=run('campaignImage(offers[0],'+JSON.stringify(slot)+')');
@@ -182,7 +182,7 @@ const prior=run('capturePage()');assert.equal(prior.view,'home');run("current=of
 run("current=offers[0];view='detail';revealed=false");assert(!run('detail()').includes('SPRING26'));assert(run('categoriesFor(current)').includes('Kampanya Kodu'));assert(!run('categoriesFor(offers[1])').includes('Kampanya Kodu'));await run('revealCode()');assert.equal(run('revealed'),true);assert(run('detail()').includes('SPRING26'));await run('copyCurrentCode()');assert.equal(requests.filter(r=>r.path==='copy').at(-1).body.text,'SPRING26');assert.equal(requests.filter(r=>r.path==='ui/launch-state').at(-1).body.dimmed,true);assert(run('copyNotice'));assert(!run('detail()').includes('Uygulamada kal'));assert(run('detail()').includes('ps-copyhandle'));
 run("closeCopySheet()");assert.equal(requests.filter(r=>r.path==='ui/launch-state').at(-1).body.dimmed,false);await run('shareCampaign()');assert.match(run('detail()'),/Kampanyayı paylaş/);assert.equal(requests.at(-1).path,'share-campaign');assert.match(requests.at(-1).body.text,/Solgar/);assert(!JSON.stringify(requests.at(-1).body).includes('SPRING26'));copyFailure=true;await run('copyCurrentCode()');assert.equal(run('copyNotice'),false);copyFailure=false;
 run("revealed=false;current.code=''");revealFailure=true;await run('revealCode()');assert.equal(run('revealed'),false);revealFailure=false;
-run("discountThreshold='25'");assert.equal(run('discountOffers().length'),1);run("selectedCategory='Sepette İndirim'");assert(run('categorypage()').includes('no-code'));assert(!run('categorypage()').includes('data-offer-id="live"'));
+run("discountThreshold='25'");assert.equal(run('discountOffers().length'),1);run("selectedCategories=['Sepette İndirim']");assert(run('categorypage()').includes('no-code'));assert(!run('categorypage()').includes('data-offer-id="live"'));
 run("favorites.add('live');persistFavorites()");assert(store.get('lmprime-favorites').includes('live'));assert(run('nativeFavorites()').includes('Solgar'));
 // Favorites search must stay within saved offers and must not inherit another page's query.
 run("favoriteQuery='solgar';query='Other'");assert.match(run('favoritesContent()'),/Solgar/);assert.doesNotMatch(run('favoritesContent()'),/Other/);
@@ -279,11 +279,11 @@ assert.equal((screen.innerHTML.match(/data-offer=/g)||[]).length,2);
 assert.match(screen.innerHTML,/data-offer="second-brand-offer"/);
 assert.doesNotMatch(screen.innerHTML,/data-offer="no-code"/);
 clickRoute({action:'back'});assert.equal(run('view'),'favorites');
-run("favorites.clear();query='';selectedCategory='Tümü';campaignFilters=emptyCampaignFilters()");
+run("favorites.clear();query='';selectedCategories=[];campaignFilters=emptyCampaignFilters()");
 const groupedCampaigns=run("campaignFilterResults('campaigns')");
 assert.match(groupedCampaigns,/1\/2<\/span>/);
 assert.doesNotMatch(groupedCampaigns,/ps-nativedots/);
-run("view='brands';query='stale';type='Sepette İndirim';selectedCategory='Tümü';navigation.length=0;render()");
+run("view='brands';query='stale';type='Sepette İndirim';selectedCategories=[];navigation.length=0;render()");
 clickRoute({brand:'Solgar'});
 assert.equal(run('view'),'brand');assert.match(screen.innerHTML,/2 kampanya/);
 assert.match(screen.innerHTML,/ps-nativelist/);assert.doesNotMatch(screen.innerHTML,/ps-feed|ps-poster/);
@@ -295,12 +295,12 @@ clickRoute({action:'back'});assert.equal(run('view'),'brand');assert.match(scree
 assert.match(screen.innerHTML,/data-filter-open="sort"/);
 run('openCampaignFilters("sort");handleCampaignFilterClick({filterSort:"ending"});closeCampaignFilters(true)');
 clickRoute({action:'back'});assert.equal(run('campaignFilters.sort'),'ending');
-run("query='';selectedCategory='Kampanya Kodu';campaignFilters.sort='discover'");
+run("query='';selectedCategories=['Kampanya Kodu'];campaignFilters.sort='discover'");
 clickRoute({brand:'Solgar'});
 assert.match(screen.innerHTML,/data-offer="live"/);
 assert.doesNotMatch(screen.innerHTML,/data-offer="second-brand-offer"/);
 clickRoute({action:'back'});
-run("selectedCategory='Tümü'");
+run("selectedCategories=[]");
 const isdinVariants=['I','İ','ı','i','I\u0307'];
 for(const first of isdinVariants){
  for(const second of isdinVariants){
@@ -317,7 +317,7 @@ run('hydrate('+JSON.stringify([
  {...rows[0],id:'estee-accented',name:'Estée Lauder',offer:'Seçili ürünlerde %25 indirim'},
  {...rows[0],id:'estee-plain',name:'Estee Lauder',offer:'Sepette %25 indirim'},
 ])+')');
-run("campaignFilters=emptyCampaignFilters();selectedCategory='Tümü';favorites=new Set(['estee-accented','estee-plain']);view='favorites'");
+run("campaignFilters=emptyCampaignFilters();selectedCategories=[];favorites=new Set(['estee-accented','estee-plain']);view='favorites'");
 for(const text of ['Estee Lauder','ESTÉE LAUDER','Estêe Lauder','%25 EsTéE LaUDeR']){
  run('query='+JSON.stringify(text)+';favoriteQuery=query');
  assert.equal((run('favoritesContent()').match(/data-campaign-group=/g)||[]).length,2);
@@ -330,7 +330,7 @@ run("query='';favoriteQuery='';favorites.clear()");
 run('hydrate('+JSON.stringify(rows)+')');
 
 // Search matches brands, offer titles and descriptions consistently on every screen.
-run("campaignFilters=emptyCampaignFilters();selectedCategory='Tümü'");
+run("campaignFilters=emptyCampaignFilters();selectedCategories=[]");
 for(const query of [' solgar ', ' %25 İNDİRİM ', ' seçili ürünler ', 'SECiLı URUNLER', '  urunler  İNDıRİM\tSoLGaR ']){
  run('query='+JSON.stringify(query));
  assert.deepEqual(Array.from(run('matchingBrands()')),['Solgar']);
@@ -418,7 +418,7 @@ console.log('PASS: product category multi-select, brand intersection, independen
 // All twelve categories resolve without losing coded/codeless gift behavior.
 assert.equal(run('cats.length-1'),12);
 for(const category of Array.from(run('cats.slice(1).map(c=>c[0])'))){
- run('hydrate([{...offers[0].raw,id:"category-fixture",expires:Math.floor(Date.now()/1000)+3600,hasCode:1,benefitCategories:['+JSON.stringify(category)+']}]);selectedCategory='+JSON.stringify(category));
+ run('hydrate([{...offers[0].raw,id:"category-fixture",expires:Math.floor(Date.now()/1000)+3600,hasCode:1,benefitCategories:['+JSON.stringify(category)+']}]);selectedCategories='+JSON.stringify([category]));
  assert.match(run('categorypage()'),/data-offer-id="category-fixture"/);
  run("campaignGroup=offers[0].brand;campaignOrigin='category'");
  assert.match(run('nativeCampaignGroup()'),/data-offer="category-fixture"/);

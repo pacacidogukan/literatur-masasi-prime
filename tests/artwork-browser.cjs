@@ -2,7 +2,7 @@
 const {chromium,webkit}=require('playwright'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),vm=require('node:vm');
 const ctx={};vm.runInNewContext(fs.readFileSync('ios/ui/artwork-contract.js','utf8'),ctx);const contract=ctx.primeArtworkContract;
 const artwork=Object.fromEntries(Object.keys(contract.slots).map(s=>[s,'https://artwork.test/'+s+'.svg']));
-const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'Test ayrıcalığı',discountPercent:25,asset:'solgar.png',hasCode:1,channel:'https://example.com',expires:Math.floor(Date.now()/1000)+3600,publishedAt:Math.floor(Date.now()/1000),cardArtwork:artwork},{id:'other',productCategories:['care'],name:'Other',offer:'İkinci kampanya',hasCode:0,cardArtwork:artwork},{id:'legacy',productCategories:['makeup'],name:'Eski format',offer:'Görseli hazırlanıyor',photo:'https://artwork.test/legacy.svg',hasCode:0}];
+const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'Test ayrıcalığı',discountPercent:25,asset:'solgar.png',hasCode:1,channel:'https://example.com',expires:Math.floor(Date.now()/1000)+3600,publishedAt:Math.floor(Date.now()/1000),cardArtwork:artwork},{id:'other',benefitCategories:['Sepette İndirim'],productCategories:['care'],name:'Other',offer:'İkinci kampanya',hasCode:0,cardArtwork:artwork},{id:'legacy',productCategories:['makeup'],name:'Eski format',offer:'Görseli hazırlanıyor',photo:'https://artwork.test/legacy.svg',hasCode:0}];
 (async()=>{
  const base=path.resolve('ios/Prime/Resources/Web');
  const server=http.createServer((req,res)=>{const file=path.resolve(base,'.'+req.url.split('?')[0]);if(!file.startsWith(base+path.sep)){res.writeHead(403).end();return;}try{res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':file.endsWith('.woff2')?'font/woff2':'application/octet-stream');res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}});
@@ -161,6 +161,29 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
    const result=await page.locator(selector).evaluate(el=>{const s=getComputedStyle(el),h=el.parentElement,b=h.querySelector('[data-action="back"]'),r=b.getBoundingClientRect(),svg=b.querySelector('svg'),v=getComputedStyle(svg);return {title:[s.fontFamily,s.fontSize,s.fontWeight,s.color,s.letterSpacing],background:getComputedStyle(h).backgroundColor,back:getComputedStyle(b).color,w:r.width,h:r.height,icon:[v.width,v.height,v.strokeWidth]};});
    const ink=red?'rgb(255, 255, 255)':sectionStyle[3];
    assert.deepEqual(result.title,sectionStyle.map((value,index)=>index===3?ink:value));assert.equal(result.background,red?'rgb(255, 49, 49)':'rgb(247, 247, 248)');assert.equal(result.back,ink);assert(result.w>=44&&result.h>=44);assert.deepEqual(result.icon,['22px','22px','1.8px']);
+  }
+  if(width===390){
+   const homeColors=()=>grid.locator('.ps-categorylabel').evaluateAll(labels=>labels.map(el=>getComputedStyle(el).color));
+   const initialColors=await homeColors();
+   const chip=name=>page.locator(`[data-filter-category="${name}"]`);
+   const activeCategories=()=>page.locator('.ps-categorytabs [aria-pressed="true"]').allTextContents();
+   await grid.locator('[data-type="Son Gün"]').tap();
+   assert.equal(await page.locator('#ps-native-results [role="status"]').innerText(),'1 kampanya');
+   await chip('Sepette İndirim').tap();
+   assert.deepEqual(await activeCategories(),['Son Gün','Sepette İndirim']);
+   assert.equal(await page.locator('#ps-native-results [role="status"]').innerText(),'2 kampanya');
+   await page.getByRole('button',{name:'Geri',exact:true}).tap();
+   assert.deepEqual(await homeColors(),initialColors,'Home label colors are independent of browse selections');
+   await page.locator('.ps-homequick button').nth(2).tap();
+   assert.deepEqual(await activeCategories(),['Son Gün','Sepette İndirim']);
+   assert.equal(await page.locator('#ps-brand-results .ps-brandtile').count(),2);
+   await chip('Son Gün').tap();
+   assert.deepEqual(await activeCategories(),['Sepette İndirim']);
+   assert.equal(await page.locator('#ps-brand-results .ps-brandtile').count(),1);
+   await chip('Tümü').tap();
+   assert.deepEqual(await activeCategories(),['Tümü']);
+   assert.equal(await page.locator('#ps-brand-results .ps-brandtile').count(),3);
+   await page.getByRole('button',{name:'Geri',exact:true}).tap();
   }
   await page.locator('[data-type="Kargo Avantajı"]').tap();await page.locator('.ps-categorytabs [aria-pressed="true"]').filter({hasText:'Kargo Avantajı'}).waitFor();
   await page.getByRole('button',{name:'Geri',exact:true}).tap();
