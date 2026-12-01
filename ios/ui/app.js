@@ -308,6 +308,9 @@ const polishedIconBoxes={'Kampanya Kodu':[28,235,405,335],'Son Gün':[449,195,37
 const categoryDisplayNames=['Kampanya Kodu','Son Gün',...categoryAtlasNames.filter(n=>n!=='Kampanya Kodu'&&n!=='Son Gün')];
 const approvedCategoryArt={
  'Kampanya Kodu':'category-approved-coupon.webp',
+ 'Son Gün':'category-approved-last-day.webp',
+ 'Puan ve Para İadesi':'category-approved-cashback.webp',
+ 'Kargo Avantajı':'category-approved-shipping.webp',
  'İlk Alışveriş':'category-approved-first-shopping.webp',
  'Hediyeli Alışveriş':'category-approved-gift-shopping.webp',
  'Sepette İndirim':'category-approved-cart-final.webp',
