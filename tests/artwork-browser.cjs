@@ -151,11 +151,15 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
   assert.deepEqual(atlas,[1024,768]);
   for(const [category,asset] of [['Kampanya Kodu','coupon'],['İlk Alışveriş','first-shopping'],['Hediyeli Alışveriş','gift-shopping'],['Sepette İndirim','cart-final'],['Ürün İndirimleri','product-discounts-final'],['İkinci Ürüne İndirim','second-item'],['Çoklu Alım ve Setler','multi-buy'],['Üyelere Özel','members'],['Ödeme Avantajları','payment']]){
    const artwork=await grid.locator(`[data-type="${category}"] .ps-atlasicon`).evaluate(async el=>{
-   const url=getComputedStyle(el).backgroundImage.slice(5,-2);
-   const img=new Image();
-   img.src=url;
-   await img.decode();
-   return [new URL(url).pathname,img.naturalWidth,img.naturalHeight];
+    // A live rail rotation can detach this icon between locator resolution
+    // and evaluation. Its declared URL remains available after replacement.
+    const image=el.style.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
+    if(!image)throw Error('Missing category artwork URL');
+    const url=new URL(image,document.baseURI);
+    const img=new Image();
+    img.src=url.href;
+    await img.decode();
+    return [url.pathname,img.naturalWidth,img.naturalHeight];
   });
    assert.deepEqual(artwork,[`/assets/category-approved-${asset}.webp`,256,256]);
   }
