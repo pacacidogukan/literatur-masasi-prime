@@ -13,6 +13,8 @@ enum PrimeSurface {
 // a corner region on iPad. Keep the custom web header below that region.
 final class PrimeWebContainer: UIView {
     let webView: WKWebView
+    private let headerSurface = UIView()
+    private let headerShade = UIView()
     private var previousTopInset: CGFloat?
     private var contentTopGuide: UILayoutGuide {
         if #available(iOS 26.0, *) { return layoutGuide(for: .safeArea(cornerAdaptation: .vertical)) }
@@ -21,15 +23,33 @@ final class PrimeWebContainer: UIView {
     init(webView: WKWebView) {
         self.webView = webView
         super.init(frame: .zero)
+        backgroundColor = PrimeSurface.header
+        headerSurface.isUserInteractionEnabled = false
+        headerSurface.translatesAutoresizingMaskIntoConstraints = false
+        headerShade.backgroundColor = .black
+        headerShade.frame = headerSurface.bounds
+        headerShade.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        headerSurface.addSubview(headerShade)
+        addSubview(headerSurface)
         addSubview(webView)
         webView.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
+            headerSurface.topAnchor.constraint(equalTo: topAnchor),
+            headerSurface.leadingAnchor.constraint(equalTo: leadingAnchor),
+            headerSurface.trailingAnchor.constraint(equalTo: trailingAnchor),
+            headerSurface.bottomAnchor.constraint(equalTo: contentTopGuide.topAnchor),
             webView.topAnchor.constraint(equalTo: topAnchor),
             webView.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor),
-            webView.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor)
+            webView.bottomAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor)
         ])
     }
+    func updateSurface(isLaunching: Bool, redHeader: Bool, dimOpacity: Double) {
+        backgroundColor = isLaunching ? PrimeSurface.redHeader : PrimeSurface.header
+        headerSurface.backgroundColor = isLaunching || redHeader ? PrimeSurface.redHeader : PrimeSurface.header
+        headerShade.alpha = dimOpacity
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         syncWebTopInset()
@@ -95,13 +115,14 @@ struct PrimeWebView: UIViewRepresentable {
             view.loadFileURL(root.appendingPathComponent("index.html"), allowingReadAccessTo: root)
         }
         let container = PrimeWebContainer(webView: view)
-        container.backgroundColor = view.backgroundColor
+        container.updateSurface(isLaunching: isLaunching, redHeader: usesRedHeader, dimOpacity: headerDimOpacity)
         return container
     }
     func updateUIView(_ container: PrimeWebContainer, context: Context) {
         context.coordinator.isLaunching = $isLaunching
         context.coordinator.usesRedHeader = $usesRedHeader
         context.coordinator.headerDimOpacity = $headerDimOpacity
+        container.updateSurface(isLaunching: isLaunching, redHeader: usesRedHeader, dimOpacity: headerDimOpacity)
     }
     static func dismantleUIView(_ container: PrimeWebContainer, coordinator: Coordinator) {
         let view = container.webView

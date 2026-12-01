@@ -148,6 +148,14 @@ final class PrimeFlowTests: XCTestCase {
         name.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         name.typeText(expectedName)
         XCTAssertEqual(name.value as? String, expectedName, app.debugDescription)
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        let keyboardFrame = keyboard.frame
+        if keyboardFrame.width >= app.frame.width * 0.8, abs(keyboardFrame.maxY - app.frame.maxY) < 30 {
+            let webFrame = app.webViews.firstMatch.frame
+            XCTAssertEqual(webFrame.maxY, keyboardFrame.minY, accuracy: 60,
+                           "A docked keyboard should meet the web view without exposing the app background.")
+        }
         tap("İsmi kaydet")
         XCTAssertTrue(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "İsmin kaydedildi.")).firstMatch.waitForExistence(timeout: 15), app.debugDescription)
         tap("Geri"); tap("Profili düzenle")
