@@ -212,9 +212,9 @@ function header(){
    <b>Tüm fırsatları gör ${icon('chevron-right')}</b>
   </button>
   <div class="ps-homequick" aria-label="Kısayollar">
-   <button type="button" data-home-categories="1"><i>${icon('ticket-percent')}</i>Kampanya kategorileri</button>
+   <button type="button" data-home-categories="1"><i>${icon('ticket-percent')}</i>Kampanya Kategorileri</button>
    <button type="button" data-home-products="1"><i>${icon('shopping-bag')}</i>Ürün Kategorisi</button>
-   <button type="button" data-view="brands"><i>${icon('layout-grid')}</i>Tüm markalar</button>
+   <button type="button" data-view="brands"><i>${icon('layout-grid')}</i>Tüm Markalar</button>
   </div>
  </header>`;
 }
@@ -667,7 +667,7 @@ function campaignFilterResults(scope=view){
  const names=new Map();
  for(const o of arr){const id=key(o.brand);if(!names.has(id))names.set(id,o.brand);}
  const brands=[...names.values()];
- return heading+`<div class="ps-nativegrid">${nativeGroups(brands,arr,key,scope!=='campaigns')}</div>`;
+ return heading+`<div class="ps-nativegrid">${nativeGroups(brands,arr,key,scope!=='campaigns'&&scope!=='discount')}</div>`;
 }
 function campaignBrowsePage(scope=view){return `<div class="ps-browseheader">${pageSearchHeader('ps-native-query')}${campaignFilterToolbar(scope)}</div><main class="ps-nativepage ps-campaignspage ${scope==='category'?'ps-categorypage':''}"><div id="ps-native-results">${campaignFilterResults(scope)}</div></main>`;}
 function filterChip(group,value,label,count){const selected=filterDraft[group].includes(value);return `<button type="button" data-filter-group="${group}" data-filter-value="${esc(value)}" aria-pressed="${selected}">${esc(label)}${count===undefined?'':` <span>${count}</span>`}</button>`;}
@@ -901,7 +901,21 @@ root.addEventListener('pointerup',e=>{if(!copyDrag||e.pointerId!==copyDrag.id)re
 root.addEventListener('pointercancel',()=>{if(!copyDrag)return;copyDrag.sheet.classList.remove('ps-copydragging');copyDrag.sheet.style.transform='';copyDrag.sheet.closest('.ps-copyoverlay').style.backgroundColor='';copyDrag=null;});
 function timedMembership(){return offers.filter(o=>isLastDay(o)).map(o=>o.id).join('|')+'::'+newestOffers().map(o=>o.id).join('|')+'::'+marketplaceViews.map(scope=>marketplaceOffers(scope).map(o=>o.id).join('|')).join('::');}
 let lastDayMembership=timedMembership();
-const lastDayRefresh=setInterval(()=>{if(!root.isConnected){clearInterval(lastDayRefresh);return;}if(document.hidden)return;const membership=timedMembership();if(membership===lastDayMembership)return;lastDayMembership=membership;if(view==='home'||view==='category'||view==='newest'||isMarketplace(view)||(view==='campaignGroup'&&(campaignOrigin==='newest'||isMarketplace(campaignOrigin)))){const y=screen.scrollTop;if(!refreshFocusedSearch()){render();screen.scrollTop=y;}}},1000);
+function refreshTimedCampaigns(){
+ if(document.hidden)return;
+ const membership=timedMembership();
+ if(membership===lastDayMembership)return;
+ lastDayMembership=membership;
+ const scope=view==='campaignGroup'?campaignOrigin:view;
+ const showsLastDayFilter=selectedCategories.includes('Son Gün')&&['brands','brand','campaigns','discount'].includes(scope);
+ if((['home','category','newest'].includes(scope)||isMarketplace(scope)||showsLastDayFilter)&&!refreshFocusedSearch()){
+  restorePage(capturePage());
+ }
+}
+const lastDayRefresh=setInterval(()=>{
+ if(!root.isConnected){clearInterval(lastDayRefresh);return;}
+ refreshTimedCampaigns();
+},1000);
 root.addEventListener('scroll',e=>{
  const rail=e.target;if(!rail.classList?.contains('ps-nativerail'))return;
  const count=rail.parentElement.querySelector('[data-slide-total]');

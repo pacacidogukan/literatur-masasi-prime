@@ -74,7 +74,7 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
   const homeTextSizes=await page.locator('.ps-homehero span,.ps-homequick button').evaluateAll(nodes=>
    nodes.map(node=>getComputedStyle(node).fontSize));
   assert.deepEqual(homeTextSizes,['13px','13px','13px','13px']);
-  assert.deepEqual(await shortcuts.allTextContents(),['Kampanya kategorileri','Ürün Kategorisi','Tüm markalar']);
+  assert.deepEqual(await shortcuts.allTextContents(),['Kampanya Kategorileri','Ürün Kategorisi','Tüm Markalar']);
   assert.equal(await homeHeader.locator('input,img').count(),0);
   assert.equal(await page.locator('.ps-productrail').count(),0);
   const shortcutLayout=await shortcuts.evaluateAll(nodes=>nodes.map(el=>({
@@ -572,6 +572,7 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
   {...rows[0],id:'trend-2',discountPercent:20,name:'Sovital',offer:'Sepette %20 indirim',hasCode:0,expires:0},
   {...rows[0],id:'trend-3',discountPercent:10,name:'TheLifeCo',offer:'Sepette %10 indirim',hasCode:0,expires:0}
  ].map(row=>({...row,channel:'Trendyol · Yetkili Satıcı',campaignPage:'https://www.trendyol.com/sr?prm=12&mid=34'}));
+ const discountRows=[1,2].map(i=>({...rows[0],id:'discount-'+i,discountPercent:50,hasCode:0,expires:0}));
  for(const width of [320,390,768,1024]){
   const page=await browser.newPage({viewport:{width,height:900},isMobile:true,hasTouch:true});
   await page.route('https://artwork.test/**',route=>{
@@ -581,7 +582,7 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
   await page.addInitScript(campaigns=>{window.webkit={messageHandlers:{primeAPI:{postMessage:async request=>{
    if(request.path==='ui/launch-state')window.primeHeaderIsRed=request.body.redHeader;
    return {status:200,data:request.path==='campaigns'?{campaigns}:{authorized:true}};
-  }}}};},[...trendRows,rows[0],...['Amazon','Hepsiburada'].flatMap(name=>trendRows.map(o=>({...o,id:name.toLowerCase()+'-'+o.id,channel:name+' · Yetkili Satıcı',campaignPage:name==='Amazon'?'https://www.amazon.com.tr/dp/example':'https://www.hepsiburada.com/example'})))]);
+  }}}};},[...trendRows,rows[0],...discountRows,...['Amazon','Hepsiburada'].flatMap(name=>trendRows.map(o=>({...o,id:name.toLowerCase()+'-'+o.id,channel:name+' · Yetkili Satıcı',campaignPage:name==='Amazon'?'https://www.amazon.com.tr/dp/example':'https://www.hepsiburada.com/example'})))]);
   await page.goto(url);
   const rail=page.locator('.ps-trendyolrail'),cards=rail.locator('.ps-trendyol-card');
   await cards.first().waitFor();
@@ -593,6 +594,16 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
    return {ratio:Math.abs(outer.width/outer.height-3),fullArtwork:Math.abs(art.width-outer.width)<1&&Math.abs(art.height-outer.height)<1,within:count.right<=outer.right&&count.bottom<=outer.bottom};
   });
   assert(geometry.ratio<0.03&&geometry.fullArtwork&&geometry.within,JSON.stringify({width,geometry}));
+  for(const [threshold,total] of [[10,3],[25,3],[50,2]]){
+   await page.locator(`[data-discount="${threshold}"]`).tap();
+   const group=page.locator('.ps-nativegroup[data-brand-group="Solgar"]');
+   const counter=group.locator('[data-slide-total]');
+   assert.equal(await group.locator('.ps-nativedots').count(),0);
+   assert.equal(await counter.innerText(),'1/'+total);
+   await group.locator('.ps-nativerail').evaluate(el=>el.scrollLeft=el.clientWidth);
+   await page.waitForFunction(total=>document.querySelector('.ps-nativegroup[data-brand-group="Solgar"] [data-slide-total]')?.textContent==='2/'+total,total);
+   await page.getByRole('button',{name:'Geri',exact:true}).tap();
+  }
   await page.locator('[data-view="trendyol"]').tap();
   assert.equal(await page.evaluate(()=>window.primeHeaderIsRed),true);
   assert.equal(await page.locator('.ps-browseheader').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 49, 49)');
@@ -642,7 +653,7 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
    await page.getByRole('button',{name:'Geri',exact:true}).tap();
   }
   await page.close();
-  console.log('PASS: '+engine.name()+' Trendyol full-width art, square swipe groups, counter and filters at '+width+'px');
+  console.log('PASS: '+engine.name()+' discount counters and Trendyol full-width art, square swipe groups, counter and filters at '+width+'px');
  }
  await browser.close();browser=null;
  }

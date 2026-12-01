@@ -284,6 +284,22 @@ run("favorites.clear();query='';selectedCategories=[];campaignFilters=emptyCampa
 const groupedCampaigns=run("campaignFilterResults('campaigns')");
 assert.match(groupedCampaigns,/1\/2<\/span>/);
 assert.doesNotMatch(groupedCampaigns,/ps-nativedots/);
+
+for(const threshold of ['10','25','50']){
+ const discount=run(`discountThreshold='${threshold}';discountRates.live=50;discountRates['second-brand-offer']=50;campaignFilterResults('discount')`);
+ assert.match(discount,/1\/2<\/span>/);
+ assert.doesNotMatch(discount,/ps-nativedots/);
+}
+for(const [page,origin] of [['brands','campaigns'],['campaigns','campaigns'],['discount','campaigns'],['brand','campaigns'],['campaignGroup','discount']]){
+ run(`view='${page}';campaignOrigin='${origin}';brand='Solgar';campaignGroup='Solgar';selectedCategories=['Son Gün'];offers[0].expires=0;lastDayMembership=timedMembership();render()`);
+ assert.doesNotMatch(screen.innerHTML,/data-offer(?:-id)?="live"|data-brand="Solgar"/,`${page} initially excludes the offer from Son Gün`);
+ run('offers[0].expires=Math.floor(Date.now()/1000)+3600;refreshTimedCampaigns()');
+ assert.match(screen.innerHTML,/data-offer(?:-id)?="live"|data-brand="Solgar"/,`${page} refreshes when the offer enters Son Gün`);
+ run('offers[0].expires=1;refreshTimedCampaigns()');
+ assert.doesNotMatch(screen.innerHTML,/data-offer(?:-id)?="live"|data-brand="Solgar"/,`${page} refreshes after expiry`);
+}
+run('offers[0].expires=0');
+
 run("view='brands';query='stale';type='Sepette İndirim';selectedCategories=[];navigation.length=0;render()");
 clickRoute({brand:'Solgar'});
 assert.equal(run('view'),'brand');assert.match(screen.innerHTML,/2 kampanya/);
