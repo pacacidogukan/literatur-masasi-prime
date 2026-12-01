@@ -41,7 +41,7 @@ final class PrimeWebContainer: UIView {
             webView.topAnchor.constraint(equalTo: topAnchor),
             webView.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor),
-            webView.bottomAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor)
+            webView.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor)
         ])
     }
     func updateSurface(isLaunching: Bool, redHeader: Bool, dimOpacity: Double) {

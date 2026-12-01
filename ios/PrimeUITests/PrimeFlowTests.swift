@@ -140,7 +140,44 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(button("Solgar kampanyalarını aç").waitForExistence(timeout: 15))
     }
 
-    func testProfileNamePersists() {
+    private func assertNoProfileKeyboardBackdrop(above keyboard: CGRect) throws {
+        let screenshot = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+        let bounds = app.frame
+        let scaleX = CGFloat(screenshot.width) / bounds.width
+        let scaleY = CGFloat(screenshot.height) / bounds.height
+        // Sample both outer gutters above the keyboard. Red behind the page
+        // spans these gutters, while the inset Save button does not.
+        let bottom = keyboard.minY - bounds.minY - 4
+        let top = max(135, bottom - 155)
+        guard bottom - top >= 70 else { return }
+        let rowCount = 64
+        var gutters: [[UInt8]] = []
+        for position: CGFloat in [0.035, 0.965] {
+            let region = CGRect(x: (bounds.width * position - 2) * scaleX,
+                                y: top * scaleY, width: 4 * scaleX,
+                                height: (bottom - top) * scaleY).integral
+            let strip = try XCTUnwrap(screenshot.cropping(to: region))
+            var pixels = [UInt8](repeating: 0, count: rowCount * 4)
+            try pixels.withUnsafeMutableBytes { bytes in
+                let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: 1, height: rowCount,
+                    bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+                context.draw(strip, in: CGRect(x: 0, y: 0, width: 1, height: CGFloat(rowCount)))
+            }
+            gutters.append(pixels)
+        }
+        var consecutiveRedRows = 0
+        for row in 0..<rowCount {
+            let redAcrossPage = gutters.allSatisfy { pixels in
+                let offset = row * 4
+                return pixels[offset] > 200 && pixels[offset + 1] < 95 && pixels[offset + 2] < 95
+            }
+            consecutiveRedRows = redAcrossPage ? consecutiveRedRows + 1 : 0
+            XCTAssertLessThan(consecutiveRedRows, 12, "The profile exposed a full-width red band above the keyboard.")
+        }
+    }
+
+    func testProfileNamePersists() throws {
         login(); tap("Profili aç"); tap("Profili düzenle")
         let expectedName = "Test Kullanıcısı"
         let name = app.webViews.textFields["Profil adı"].firstMatch
@@ -152,9 +189,8 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
         let keyboardFrame = keyboard.frame
         if keyboardFrame.width >= app.frame.width * 0.8, abs(keyboardFrame.maxY - app.frame.maxY) < 30 {
-            let webFrame = app.webViews.firstMatch.frame
-            XCTAssertEqual(webFrame.maxY, keyboardFrame.minY, accuracy: 60,
-                           "A docked keyboard should meet the web view without exposing the app background.")
+            XCTAssertLessThan(name.frame.minY, keyboardFrame.minY, "The focused name field must be above the keyboard.")
+            try assertNoProfileKeyboardBackdrop(above: keyboardFrame)
         }
         tap("İsmi kaydet")
         XCTAssertTrue(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "İsmin kaydedildi.")).firstMatch.waitForExistence(timeout: 15), app.debugDescription)

@@ -7,15 +7,15 @@ struct PrimeApp: App {
     @State private var headerDimOpacity = 0.0
     var body: some Scene {
         WindowGroup {
-            PrimeWebView(isLaunching: $isLaunching, usesRedHeader: $usesRedHeader, headerDimOpacity: $headerDimOpacity)
-                .ignoresSafeArea(.container, edges: .top)
-                // UIKit sizes the web view against its keyboard layout guide.
-                .ignoresSafeArea(.keyboard, edges: .bottom)
-                .background {
-                    Color(uiColor: isLaunching ? PrimeSurface.redHeader : PrimeSurface.header)
-                        .ignoresSafeArea(.container)
-                }
-                .preferredColorScheme(.light)
+            ZStack {
+                Color(uiColor: isLaunching ? PrimeSurface.redHeader : PrimeSurface.header)
+                    .ignoresSafeArea(.container)
+                PrimeWebView(isLaunching: $isLaunching, usesRedHeader: $usesRedHeader, headerDimOpacity: $headerDimOpacity)
+                    .ignoresSafeArea(.container, edges: .top)
+            }
+            // Keep the native view full-height so WebKit can handle keyboard occlusion once.
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            .preferredColorScheme(.light)
         }
     }
 }
