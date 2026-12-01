@@ -294,6 +294,7 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-nav{padding-bottom:max(8px,env(safe-area-inset-bottom))}
 #prime-square-campaigns .ps-nav button{color:#626b77}
 #prime-square-campaigns .ps-nav button.active{color:var(--ps-red)}
+#prime-square-campaigns .ps-nav button[data-view="favorites"].active svg{fill:currentColor}
 #prime-square-campaigns .ps-brandrounds .ps-brandlabel{overflow-wrap:break-word}
 #prime-square-campaigns .ps-imageerror{position:absolute;inset:0;display:grid;place-content:center;padding:18px;background:#eeeef0;color:#4c5057;text-align:center;font-size:13px;line-height:1.5}
 #prime-square-campaigns .ps-copyerror{margin:12px;color:#b02020;font-size:13px;line-height:1.5}
@@ -597,8 +598,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #prime-square-campaigns .ps-photoeditor,#prime-square-campaigns .ps-nameeditor{min-width:0;padding:18px 16px;border:1px solid var(--ps-line);margin:0 0 12px;background:#fff}
 #prime-square-campaigns .ps-photoeditor{text-align:center}
 #prime-square-campaigns .ps-photoeditor h2{margin:0;font-size:16px;line-height:1.3;font-weight:500;color:var(--ps-title-color)}
-#prime-square-campaigns .ps-photoactions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
-#prime-square-campaigns .ps-photoactions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;max-width:100%;padding:10px 14px;border:1px solid #e3e4e7;border-radius:10px;background:white;color:var(--ps-muted);font-size:13px;line-height:1.35}
+#prime-square-campaigns .ps-photoactions{display:flex;justify-content:center;gap:8px;width:100%}
+#prime-square-campaigns .ps-photoactions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:0;max-width:100%;padding:8px;border:1px solid #e3e4e7;border-radius:10px;background:white;color:var(--ps-muted);font-size:13px;line-height:1.35}
 #prime-square-campaigns .ps-photoactions button:disabled{opacity:.6}
 #prime-square-campaigns .ps-profilefile{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
 #prime-square-campaigns .ps-profilehint{margin:12px 0 0;color:var(--ps-muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
@@ -740,9 +741,10 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 @keyframes ps-filter-enter{from{transform:translateY(100%)}to{transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#prime-square-campaigns .ps-filterdialog-bottom{animation:none}}
 
-/* The filter backdrop covers the native status area in the same render as the sheet. */
+/* Paint the status area with the filter overlay so both update together. */
 html.prime-native-edge, html.prime-native-edge body{background:transparent!important}
 html.prime-native-edge #prime-square-campaigns{--prime-content-top:var(--prime-native-top,env(safe-area-inset-top))}
 html.prime-native-edge #prime-square-campaigns .ps-phone{padding-top:var(--prime-content-top);background-clip:content-box}
-html.prime-native-edge #prime-square-campaigns .ps-filteroverlay:not(.ps-filteroverlay-bottom){padding-top:var(--prime-content-top)}
+html.prime-native-edge #prime-square-campaigns .ps-filteroverlay:not(.ps-filteroverlay-bottom){padding-top:var(--prime-content-top);background:var(--ps-red)}
+html.prime-native-edge #prime-square-campaigns .ps-filteroverlay-bottom{background:linear-gradient(to bottom,var(--ps-red) var(--prime-content-top),#0003 var(--prime-content-top))}
 html.prime-native-edge #prime-square-campaigns .ps-filterdialog-bottom{height:calc((100dvh - var(--prime-content-top)) * .7);max-height:calc(100dvh - var(--prime-content-top) - 56px)}
