@@ -26,15 +26,20 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
     document.querySelector('[data-view="campaigns"]').click();
     document.querySelector('[data-filter-open="sort"]').click();
     const overlay=document.querySelector('.ps-filteroverlay');
-    const result=[y,overlay.getBoundingClientRect().top,getComputedStyle(overlay).backgroundColor];
+    const result=[y,overlay.getBoundingClientRect().top,getComputedStyle(overlay).backgroundImage];
     document.querySelector('[data-filter-close]').click();
     if(document.querySelector('.ps-filteroverlay'))throw Error('Filter backdrop survived dismissal');
+    document.querySelector('[data-filter-open="all"]').click();
+    const fullOverlay=document.querySelector('.ps-filteroverlay');
+    const header=fullOverlay.querySelector('.ps-filterdialoghead');
+    result.push(getComputedStyle(fullOverlay).backgroundColor,getComputedStyle(header).backgroundColor);
+    fullOverlay.querySelector('[data-filter-close]').click();
     document.querySelector('.ps-nav [data-view="home"]').click();
     html.classList.remove('prime-native-edge');
     html.style.removeProperty('--prime-native-top');
     return result;
    });
-   assert.deepEqual(geometry,[47,0,'rgba(0, 0, 0, 0.2)']);
+   assert.deepEqual(geometry,[47,0,'linear-gradient(rgb(255, 49, 49) 47px, rgba(0, 0, 0, 0.2) 47px)','rgb(255, 49, 49)','rgb(255, 49, 49)']);
   }
   const outfit=await page.evaluate(async()=>{
    const faces=await document.fonts.load('700 13px Outfit','İıŞşĞğÇçÖöÜü');
