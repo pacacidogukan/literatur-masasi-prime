@@ -670,7 +670,7 @@ function campaignFilterResults(scope=view){
  const names=new Map();
  for(const o of arr){const id=key(o.brand);if(!names.has(id))names.set(id,o.brand);}
  const brands=[...names.values()];
- return heading+`<div class="ps-nativegrid">${nativeGroups(brands,arr,key,scope!=='campaigns'&&scope!=='discount')}</div>`;
+ return heading+`<div class="ps-nativegrid">${nativeGroups(brands,arr,key,!['campaigns','discount','trendyol','hepsiburada','newest'].includes(scope))}</div>`;
 }
 function campaignBrowsePage(scope=view){return `<div class="ps-browseheader">${pageSearchHeader('ps-native-query')}${campaignFilterToolbar(scope)}</div><main class="ps-nativepage ps-campaignspage ${scope==='category'?'ps-categorypage':''}"><div id="ps-native-results">${campaignFilterResults(scope)}</div></main>`;}
 function filterChip(group,value,label,count){const selected=filterDraft[group].includes(value);return `<button type="button" data-filter-group="${group}" data-filter-value="${esc(value)}" aria-pressed="${selected}">${esc(label)}${count===undefined?'':` <span>${count}</span>`}</button>`;}

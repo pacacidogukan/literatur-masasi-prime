@@ -57,6 +57,15 @@ run('hydrate('+JSON.stringify([
  {...trendyolFixture,id:'sovital-second',name:'Sovital'},
 ])+')');
 run("view='trendyol';query='';selectedCategories=[];filterGroup='brands';filterDraft=emptyCampaignFilters()");
+const marketplaceSquares=run("campaignFilterResults('trendyol')");
+assert.match(marketplaceSquares,/1\/2<\/span>/);
+assert.doesNotMatch(marketplaceSquares,/ps-nativedots/);
+assert.match(run("nativeGroups(['SOVITAL'],offers,trendyolBrandKey)"),/ps-nativedots/);
+const slideCounter={dataset:{slideTotal:'2'},setAttribute(name,value){this[name]=value;}};
+const squareRail={classList:{contains:name=>name==='ps-nativerail'},scrollLeft:320,clientWidth:320,parentElement:{querySelector:()=>slideCounter,querySelectorAll:()=>[]}};
+for(const onScroll of listeners.scroll)onScroll({target:squareRail});
+assert.equal(slideCounter.textContent,'2/2');
+assert.equal(slideCounter['aria-label'],'2. kampanya, toplam 2');
 const brandSheet=run('campaignFilterSheetHTML()');
 assert.equal((brandSheet.match(/data-filter-group="brands"/g)||[]).length,1);
 run("campaignFilters.brands=['SOVITAL']");
@@ -86,6 +95,8 @@ assert.equal(run('offers.some(o=>o.id.startsWith("amazon-"))'),false);
  assert.deepEqual(Array.from(run(`marketplaceOffers('${scope}').map(o=>o.id)`)),[scope+'-one',scope+'-two',scope+'-other']);
  const feature=run(`marketplaceFeature('${scope}',offers)`);assert.match(feature,/1\/2/);assert.match(feature,/2\/2/);assert.equal((feature.match(/data-offer=/g)||[]).length,2);
  clickRoute({view:scope});assert.equal(run('view'),scope);assert.match(screen.innerHTML,/data-artwork-slot="square"/);assert.match(screen.innerHTML,/data-filter-open="sort"/);assert.match(screen.innerHTML,/ps-native-query/);
+ assert.match(screen.innerHTML,/1\/2<\/span>/);
+ assert.doesNotMatch(screen.innerHTML,/ps-nativedots/);
  assert.match(screen.innerHTML,new RegExp('data-offer-id="'+scope+'-one"'));assert.doesNotMatch(screen.innerHTML,/trendyol-reviewed|wrong-host|missing-art/);
  run('query="sovital";render()');assert.equal((screen.innerHTML.match(/data-brand-group=/g)||[]).length,1);
  clickRoute({campaignGroup:'SOVITAL'});assert.equal(run('campaignOrigin'),scope);assert.equal((screen.innerHTML.match(/data-offer-id=/g)||[]).length,2);
@@ -128,6 +139,8 @@ run('hydrate('+JSON.stringify([{...rows[0],id:'recent',publishedAt:publicationNo
 assert.deepEqual(Array.from(run('newestOffers(offers,'+publicationNow+').map(o=>o.id)')),['recent','boundary']);
 assert.doesNotMatch(run('newestFeature(offers)'),/data-offer="too-old"|data-offer="unknown"|data-offer="future"/);
 clickRoute({newest:'1'});assert.equal(run('view'),'newest');assert.match(screen.innerHTML,/ps-native-query/);assert.match(screen.innerHTML,/data-filter-open="sort"/);assert.match(screen.innerHTML,/data-offer-id="recent"/);assert.doesNotMatch(screen.innerHTML,/data-offer-id="too-old"/);
+assert.match(screen.innerHTML,/1\/2<\/span>/);
+assert.doesNotMatch(screen.innerHTML,/ps-nativedots/);
 clickRoute({campaignGroup:'Solgar'});assert.equal(run('campaignOrigin'),'newest');assert.doesNotMatch(screen.innerHTML,/data-offer="too-old"/);
 clickRoute({action:'back'});assert.equal(run('view'),'newest');clickRoute({action:'back'});assert.equal(run('view'),'home');
 assert.equal(run('newestOffers(offers,'+(publicationNow+8*86400)+').length'),0);
