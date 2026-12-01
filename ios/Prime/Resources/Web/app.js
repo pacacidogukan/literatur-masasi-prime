@@ -440,7 +440,32 @@ async function shareCampaign(){
  catch{if(view==='detail'&&current===campaign)showError('Kampanya paylaşılamadı. Tekrar dene.');}
 }
 
-function campaignDestination(o){const source=website(o?.source);if(!source)return '';const u=new URL(source);const isMarket=Object.values(marketplaceConfig).some(c=>c.hosts.some(h=>u.hostname===h||u.hostname.endsWith('.'+h)));return isMarket?source:u.origin+'/';}
+const hepsiburadaStoreSlugs=new Map([
+ ['cosmed cosmeceuticals','cosmedcosmeceuticals'],
+ ['lorexa pharma','lorexa-pharma'],
+ ['tabvitamins','tabvitamins'],
+ ["möller's",'mollers']
+]);
+function campaignDestination(o){
+ const source=website(o?.source);
+ if(!source)return '';
+ const u=new URL(source);
+ const isMarket=Object.values(marketplaceConfig).some(c=>c.hosts.includes(u.hostname));
+ if(!isMarket)return u.origin+'/';
+ const channel=website(o.raw?.channel);
+ const store=channel?new URL(channel):u;
+ if(store.hostname.replace(/^www\./,'')===u.hostname.replace(/^www\./,'')&&/^\/magaza\/[^/]+\/?$/i.test(store.pathname)){
+  return store.origin+store.pathname;
+ }
+ const brand=String(o.brand||'').replace(/\s*\(Hepsiburada\)$/i,'').trim();
+ if(marketplaceConfig.trendyol.hosts.includes(u.hostname)){
+  const merchant=u.searchParams.get('mid');
+  const slug=foldTurkishI(brand).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  if(slug&&/^\d+$/.test(merchant||''))return 'https://www.trendyol.com/magaza/'+slug+'-m-'+merchant;
+ }
+ const slug=hepsiburadaStoreSlugs.get(brand.toLocaleLowerCase('tr'));
+ return marketplaceConfig.hepsiburada.hosts.includes(u.hostname)&&slug?'https://www.hepsiburada.com/magaza/'+slug:source;
+}
 function detailAction(o){if(!o.hasCode)return `<a class="ps-cta cursor-interaction" href="${esc(campaignDestination(o))}" target="_blank" rel="noopener" style="margin-top:0">Kampanya sayfasına git</a>`;if(revealed)return `<div class="ps-realcodereveal"><strong>${esc(o.code)}</strong><button data-copy-preview="1" class="cursor-interaction">${icon('copy')}Kopyala</button></div><p class="ps-slidehelp">${o.demo?'Örnek kod · Alışverişte geçerli değildir':'Kodu kampanya koşullarına göre kullan'}</p>`;return `<div class="ps-slide ps-realtrack"><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span id="ps-reveal" class="ps-code-thumb" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Kodu açmak için sağa kaydır veya sağ ok tuşunu kullan">${icon('chevron-right')}</span></div>`}
 function detail(){const o=current;const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"><div class="ps-nativehero">${campaignImage(o,'detail')}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span>${esc(o.brand)}</span><span>${esc(channel)}</span></div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p><div class="ps-sheetdate">${icon('calendar-days')}<span>Kampanya bitiş tarihi<strong>${esc(o.expiry)}</strong></span></div></div></section></div><div class="ps-slidefooter">${detailAction(o)}</div>${copyNotice?`<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kod kopyalandı"><button data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kod kopyalandı</h2><p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div>${o.demo?'':`<a href="${esc(campaignDestination(o))}" target="_blank" rel="noopener" class="ps-cta cursor-interaction">Web sitesine git${icon('external-link')}</a>`}</section></div>`:''}</main>`}
 function brandContent(){const arr=filteredCampaigns(campaignFilters,'brands');const names=[...new Set(arr.map(o=>o.brand))];const heading=browseResultHeading('Markalar',names.length+' marka');if(query.trim())return heading+campaignRows(arr,'Aramana uygun kampanya bulunamadı.');return heading+`<div class="ps-brandgrid">${names.map(n=>`<button class="ps-brandtile cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><img class="ps-tilelogo" loading="lazy" decoding="async" src="${logos[n]}" alt="${esc(n)} logosu"></button>`).join('')}</div>`;}
