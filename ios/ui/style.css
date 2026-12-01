@@ -647,8 +647,12 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #prime-square-campaigns .ps-homehero strong {
   font-size:24px;line-height:1.1;letter-spacing:-.4px;font-weight:650;
 }
+#prime-square-campaigns .ps-homehero span,
+#prime-square-campaigns .ps-homequick button {
+  font-size:13px;line-height:1.2;font-weight:400;
+}
 #prime-square-campaigns .ps-homehero span {
-  margin-top:9px;font-size:13px;color:#fff6f6;
+  margin-top:9px;color:#fff6f6;
 }
 #prime-square-campaigns .ps-homehero b {
   display:flex;align-items:center;gap:5px;margin-top:8px;font-size:13px;
@@ -660,7 +664,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #prime-square-campaigns .ps-homequick button {
   display:flex;flex-direction:column;align-items:flex-start;gap:7px;
   min-height:96px;padding:10px 9px;border-radius:16px;text-align:left;
-  font-size:13px;line-height:1.13;font-weight:400;overflow-wrap:anywhere;
+  overflow-wrap:anywhere;
 }
 #prime-square-campaigns .ps-homequick i {
   display:grid;place-items:center;
@@ -741,10 +745,9 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 @keyframes ps-filter-enter{from{transform:translateY(100%)}to{transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#prime-square-campaigns .ps-filterdialog-bottom{animation:none}}
 
-/* Paint the status area with the filter overlay so both update together. */
+/* Full-screen filters paint a red status area. Individual sheets dim it with the page. */
 html.prime-native-edge, html.prime-native-edge body{background:transparent!important}
 html.prime-native-edge #prime-square-campaigns{--prime-content-top:var(--prime-native-top,env(safe-area-inset-top))}
 html.prime-native-edge #prime-square-campaigns .ps-phone{padding-top:var(--prime-content-top);background-clip:content-box}
 html.prime-native-edge #prime-square-campaigns .ps-filteroverlay:not(.ps-filteroverlay-bottom){padding-top:var(--prime-content-top);background:var(--ps-red)}
-html.prime-native-edge #prime-square-campaigns .ps-filteroverlay-bottom{background:linear-gradient(to bottom,var(--ps-red) var(--prime-content-top),#0003 var(--prime-content-top))}
 html.prime-native-edge #prime-square-campaigns .ps-filterdialog-bottom{height:calc((100dvh - var(--prime-content-top)) * .7);max-height:calc(100dvh - var(--prime-content-top) - 56px)}

@@ -26,7 +26,7 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
     document.querySelector('[data-view="campaigns"]').click();
     document.querySelector('[data-filter-open="sort"]').click();
     const overlay=document.querySelector('.ps-filteroverlay');
-    const result=[y,overlay.getBoundingClientRect().top,getComputedStyle(overlay).backgroundImage];
+    const result=[y,overlay.getBoundingClientRect().top,getComputedStyle(overlay).backgroundColor];
     document.querySelector('[data-filter-close]').click();
     if(document.querySelector('.ps-filteroverlay'))throw Error('Filter backdrop survived dismissal');
     document.querySelector('[data-filter-open="all"]').click();
@@ -39,7 +39,7 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
     html.style.removeProperty('--prime-native-top');
     return result;
    });
-   assert.deepEqual(geometry,[47,0,'linear-gradient(rgb(255, 49, 49) 47px, rgba(0, 0, 0, 0.2) 47px)','rgb(255, 49, 49)','rgb(255, 49, 49)']);
+   assert.deepEqual(geometry,[47,0,'rgba(0, 0, 0, 0.2)','rgb(255, 49, 49)','rgb(255, 49, 49)']);
   }
   const outfit=await page.evaluate(async()=>{
    const faces=await document.fonts.load('700 13px Outfit','İıŞşĞğÇçÖöÜü');
@@ -71,7 +71,10 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
   });
   assert.equal(await page.locator('.ps-nav').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(247, 247, 248)');
   const shortcuts=homeHeader.locator('.ps-homequick button');
-  assert.deepEqual(await shortcuts.allTextContents(),['Kampanya kategorileri','Ürün kategorileri','Tüm markalar']);
+  const homeTextSizes=await page.locator('.ps-homehero span,.ps-homequick button').evaluateAll(nodes=>
+   nodes.map(node=>getComputedStyle(node).fontSize));
+  assert.deepEqual(homeTextSizes,['13px','13px','13px','13px']);
+  assert.deepEqual(await shortcuts.allTextContents(),['Kampanya kategorileri','Ürün Kategorisi','Tüm markalar']);
   assert.equal(await homeHeader.locator('input,img').count(),0);
   assert.equal(await page.locator('.ps-productrail').count(),0);
   const shortcutLayout=await shortcuts.evaluateAll(nodes=>nodes.map(el=>({
@@ -177,14 +180,17 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
    assert.equal(await page.locator('#ps-native-results [role="status"]').innerText(),'1 kampanya');
    await chip('Sepette İndirim').tap();
    assert.deepEqual(await activeCategories(),['Son Gün','Sepette İndirim']);
+   assert.equal(await chip('Tümü').textContent(),'Tümü (2)');
    assert.equal(await page.locator('#ps-native-results [role="status"]').innerText(),'2 kampanya');
    await page.getByRole('button',{name:'Geri',exact:true}).tap();
    assert.deepEqual(await homeColors(),initialColors,'Home label colors are independent of browse selections');
    await page.locator('.ps-homequick button').nth(2).tap();
    assert.deepEqual(await activeCategories(),['Son Gün','Sepette İndirim']);
+   assert.equal(await chip('Tümü').textContent(),'Tümü (2)');
    assert.equal(await page.locator('#ps-brand-results .ps-brandtile').count(),2);
    await chip('Son Gün').tap();
    assert.deepEqual(await activeCategories(),['Sepette İndirim']);
+   assert.equal(await chip('Tümü').textContent(),'Tümü (1)');
    assert.equal(await page.locator('#ps-brand-results .ps-brandtile').count(),1);
    await chip('Tümü').tap();
    assert.deepEqual(await activeCategories(),['Tümü']);

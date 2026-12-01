@@ -213,7 +213,7 @@ function header(){
   </button>
   <div class="ps-homequick" aria-label="Kısayollar">
    <button type="button" data-home-categories="1"><i>${icon('ticket-percent')}</i>Kampanya kategorileri</button>
-   <button type="button" data-home-products="1"><i>${icon('shopping-bag')}</i>Ürün kategorileri</button>
+   <button type="button" data-home-products="1"><i>${icon('shopping-bag')}</i>Ürün Kategorisi</button>
    <button type="button" data-view="brands"><i>${icon('layout-grid')}</i>Tüm markalar</button>
   </div>
  </header>`;
@@ -644,8 +644,14 @@ function sortCampaigns(arr,sort){
  return arr;
 }
 function campaignFilterToolbar(scope=view){
- const count=campaignFilterCount();
- return `<div class="ps-discoverytools"><div class="ps-categorytabs" role="group" aria-label="Kampanya kategorileri">${['Tümü',...categoryDisplayNames].map(n=>`<button type="button" data-filter-category="${esc(n)}" aria-pressed="${n==='Tümü'?!selectedCategories.length:selectedCategories.includes(n)}">${esc(n)}</button>`).join('')}</div><div class="ps-quickfilters"><button type="button" class="ps-allfilters" data-filter-open="all" aria-label="Tüm filtreleri aç${count?', '+count+' seçim':''}" aria-haspopup="dialog">${icon('sliders-horizontal')}${count?`<span>${count}</span>`:''}</button><div class="ps-quickrail" aria-label="Hızlı filtreler">${Object.keys(filterTitles).map(k=>{const values=campaignFilters[k],label=values.length===1?(k==='brands'?values[0]:filterOptions[k].find(([v])=>v===values[0])?.[1]||filterTitles[k]):filterTitles[k]+(values.length?' ('+values.length+')':'');return `<button type="button" data-filter-open="${k}" aria-haspopup="dialog" class="${values.length?'selected':''}">${esc(label)}</button>`;}).join('')}</div></div></div>`;
+ const count=campaignFilterCount(),categoryCount=selectedCategories.length;
+ const categoryTabs=['Tümü',...categoryDisplayNames].map(name=>{
+  const all=name==='Tümü';
+  const pressed=all?!categoryCount:selectedCategories.includes(name);
+  const label=all&&categoryCount?`Tümü (${categoryCount})`:name;
+  return `<button type="button" data-filter-category="${esc(name)}" aria-pressed="${pressed}">${esc(label)}</button>`;
+ }).join('');
+ return `<div class="ps-discoverytools"><div class="ps-categorytabs" role="group" aria-label="Kampanya kategorileri">${categoryTabs}</div><div class="ps-quickfilters"><button type="button" class="ps-allfilters" data-filter-open="all" aria-label="Tüm filtreleri aç${count?', '+count+' seçim':''}" aria-haspopup="dialog">${icon('sliders-horizontal')}${count?`<span>${count}</span>`:''}</button><div class="ps-quickrail" aria-label="Hızlı filtreler">${Object.keys(filterTitles).map(k=>{const values=campaignFilters[k],label=values.length===1?(k==='brands'?values[0]:filterOptions[k].find(([v])=>v===values[0])?.[1]||filterTitles[k]):filterTitles[k]+(values.length?' ('+values.length+')':'');return `<button type="button" data-filter-open="${k}" aria-haspopup="dialog" class="${values.length?'selected':''}">${esc(label)}</button>`;}).join('')}</div></div></div>`;
 }
 function browseResultHeading(title,summary){
  const sortLabel=campaignSortOptions.find(([value])=>value===campaignFilters.sort)?.[1]||'Keşfet';
