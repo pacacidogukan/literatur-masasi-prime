@@ -68,22 +68,8 @@ async function saveProduct(version, localization, app) {
   const info = (await list(`/v1/apps/${appId}/appInfos`)).find(row => editable.has(row.attributes.appStoreState ?? row.attributes.state));
   assert(info, 'Editable app information missing');
   const localizedInfo = (await list(`/v1/appInfos/${info.id}/appInfoLocalizations`)).find(row => row.attributes.locale === draft.locale);
-  assert(localizedInfo, 'Editable app localization missing');
-  const {name, subtitle} = localizedInfo.attributes;
-  console.log('STORE_IDENTITY_BEFORE ' + JSON.stringify({name, subtitle, locale: draft.locale}));
-  const rename = name !== draft.name;
-  if (rename) assert.equal(name, draft.previousName, 'Unexpected localized app name');
+  assert.equal(localizedInfo?.attributes.name, draft.name, 'Unexpected localized app name');
   const infoPath = '/v1/appInfoLocalizations/';
-  if (rename) {
-    const identity = {name: draft.name, subtitle: draft.subtitle};
-    await update(infoPath, localizedInfo, identity);
-    const saved = (await api(infoPath + localizedInfo.id)).data.attributes;
-    for (const [field, value] of Object.entries(identity)) {
-      assert.equal(saved[field], value, 'App identity readback: ' + field);
-    }
-    console.log('STORE_IDENTITY_VERIFIED ' + JSON.stringify(identity));
-    return;
-  }
   const attributes = Object.fromEntries(['description', 'keywords', 'promotionalText', 'supportUrl', 'marketingUrl'].map(field => [field, draft[field]]));
   await update(versionPath, localization, attributes);
   const infoAttributes = {subtitle: draft.subtitle, privacyPolicyUrl: draft.privacyPolicyUrl};
