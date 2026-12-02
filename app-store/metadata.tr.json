@@ -10,7 +10,7 @@
   "marketingUrl": "https://literaturmasasi.com/prime",
   "status": "PREPARE_FOR_SUBMISSION",
   "version": "1.0.1",
-  "baseBuild": "335.1",
+  "baseBuild": "339.1",
   "whatsNew": "iPhone ve iPad desteği, daha sık yenilenen kampanyalar ve güncellenen geri bildirim, gizlilik ve veri silme seçenekleri.",
   "reviewNotes": "Prime opens directly to the home screen. No sign-in, demo account, subscription or access code is needed.\n\nThe app is a Turkish campaign discovery guide for selected dermocosmetics and personal care, food supplements, and sports nutrition brands. The lists show campaign information. Purchases, payments, orders and fulfillment take place on the linked seller’s website. The app does not sell or list prescription medicines.\n\nTo review the main flows:\n1. Open Ana Sayfa and tap a campaign, or open Kampanyalar and use search and filters.\n2. In Prime Ayrıcalıkları, read the eligibility and expiry details. On a coded campaign, swipe the code control to reveal it. The external campaign link opens the seller's website.\n3. Bookmark a campaign and open Favoriler.\n4. From Ana Sayfa, open Profil. Gizlilik and Kullanıcı Sözleşmesi are at the bottom. Geri Bildirim ve Öneriler sends optional feedback. Verilerimi sil has a separate confirmation screen and removes local profile data, favorites and the technical session.\n\nCampaigns are live and time-bound, so exact offers and counts may differ from screenshots. Support: marka@literaturmasasi.com."
 }
