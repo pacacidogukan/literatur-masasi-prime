@@ -18,12 +18,10 @@ try{
  const active=result.campaigns.filter(c=>!c.expires||c.expires>Date.now()/1000);
  assert.ok(active.length>=Number(process.env.PRIME_EXPECTED_MIN_CAMPAIGNS||1),'Unexpectedly empty active campaign feed');
  assert.ok(active.every(c=>c.id&&c.name&&c.photo&&!Object.hasOwn(c,'code')),'Invalid public campaign contract');
- // One stable, clearly labelled synthetic message: verifies the real feedback route
- // on every build without creating accumulating test messages in the management panel.
- const feedback={id:'e80dbd74a0a84ce4a30a918cdccfc481',type:'Geri bildirim',message:'[SİSTEM TESTİ] Prime geri bildirim bağlantısı otomatik doğrulama kaydı.',email:'',version:'CI doğrulaması'};
- const acknowledgment=await request('feedback',feedback);
- assert.equal(acknowledgment.ok,true);assert.equal(acknowledgment.id,feedback.id);
- console.log('PASS: live feedback persisted and acknowledged.');
+ const deletion=await request('delete-account',{});
+ assert.equal(deletion.deleted,true,'The synthetic installation must be deleted');
+ assert.equal((await request('me')).authorized,false,'Deleted session must no longer be authorized');
+ token=undefined;
  const marketplaces=['Trendyol','Hepsiburada'];
  console.log('Marketplace active feed counts: '+JSON.stringify(Object.fromEntries(marketplaces.map(name=>[name,active.filter(c=>String(c.channel||'').trim().toLocaleLowerCase('tr')===(name+' · Yetkili Satıcı').toLocaleLowerCase('tr')).length]))));
  console.log('PASS: live mobile access, authenticated session, '+active.length+' active campaigns, codes excluded.');

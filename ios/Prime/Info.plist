@@ -12,6 +12,7 @@
 <key>LSRequiresIPhoneOS</key><true/>
 <key>UILaunchScreen</key><dict><key>UIColorName</key><string>LaunchBackground</string></dict>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+<key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 <key>NSPhotoLibraryUsageDescription</key><string>Misafir tercihlerinde profil fotoğrafını seçebilmek için fotoğraflarına erişim gerekir.</string>
 <key>NSCameraUsageDescription</key><string>Profil fotoğrafın için istersen yeni bir fotoğraf çekebilirsin.</string>
 <key>ITSAppUsesNonExemptEncryption</key><false/>
