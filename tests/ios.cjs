@@ -178,6 +178,9 @@ for(const dest of ['home','brands','campaigns','trendyol','hepsiburada']){
  clickRoute({view:dest});assert.deepEqual(Array.from(run('selectedCategories')),['Ürün İndirimleri']);assert.equal(run('campaignFilterCount()'),1);assert.equal(run('campaignFilters.sort'),'discount');
 }
 assert.equal(run('campaignDestination({source:"https://example.com/campaign?code=x"})'),'https://example.com/');
+assert.equal(run('campaignDestination({brand:"Lancôme",source:"https://www.trendyol.com/sr?mid=210033&prm=42"})'),'https://www.trendyol.com/magaza/lancome-m-210033');
+assert.equal(run('campaignDestination({brand:"Lorexa Pharma",source:"https://www.hepsiburada.com/kampanyalar/promotion"})'),'https://www.hepsiburada.com/magaza/lorexa-pharma');
+assert.equal(run('campaignDestination({source:"https://www.hepsiburada.com/kampanyalar/promotion",raw:{channel:"https://www.hepsiburada.com/magaza/verified?tab=allproducts"}})'),'https://www.hepsiburada.com/magaza/verified');
 for(const url of ['https://www.trendyol.com/sr?mid=1','https://www.hepsiburada.com/example'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'})'),url);
 assert.match(run('detailAction({hasCode:false,source:"https://example.com/promo"})'),/href="https:\/\/example\.com\//);
 run('current={...offers[0],source:"https://example.com/promo",code:"TEST"};copyNotice=true');assert.match(run('detail()'),/href="https:\/\/example\.com\/"[^>]*[^<]*Web sitesine git/);run('copyNotice=false;current=null');
