@@ -188,6 +188,17 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-detailsheet h1{font-size:24px;line-height:1.25;font-weight:750;letter-spacing:-.8px;margin:10px 0 0}
 #prime-square-campaigns .ps-sheetbody{display:flow-root}
 #prime-square-campaigns .ps-sheetbody p{white-space:pre-wrap;overflow-wrap:anywhere;color:#717581;font-size:15px;line-height:1.6;margin:8px 0 20px}
+#prime-square-campaigns .ps-sheetbody .ps-sheetsource{margin:0 0 14px;font-family:var(--ps-font);font-size:12px;font-weight:400;line-height:1.5;color:#717581;overflow-wrap:anywhere}
+#prime-square-campaigns .ps-sheetsource summary{display:inline-flex;align-items:center;gap:7px;min-height:36px;cursor:pointer;list-style:none}
+#prime-square-campaigns .ps-sheetsource summary::-webkit-details-marker{display:none}
+#prime-square-campaigns .ps-sheetsource summary::after{content:'';width:5px;height:5px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-1px) rotate(45deg)}
+#prime-square-campaigns .ps-sheetsource[open] summary::after{transform:translateY(2px) rotate(225deg)}
+#prime-square-campaigns .ps-sheetsource a{display:flex;align-items:center;gap:8px;min-height:36px;padding-left:9px;border-left:1px solid #eceef0;font:inherit;color:inherit;text-decoration:none}
+#prime-square-campaigns .ps-sheetsource summary:focus-visible{outline:2px solid var(--ps-red);outline-offset:2px}
+#prime-square-campaigns .ps-nativehero{container-type:inline-size}
+#prime-square-campaigns .ps-seller-label{display:inline-block;padding:2px 4px;border-radius:3px;background:#ffdede;color:#ff3131;font-family:var(--ps-font);font-size:clamp(7px,2.3cqw,13px);font-weight:450;line-height:1.05}
+#prime-square-campaigns .ps-seller-label-overlay{position:absolute;inset-inline-start:var(--label-x);inset-block-start:var(--label-y);width:var(--label-w);min-height:var(--label-h);display:grid;place-items:center;text-align:center;z-index:1;pointer-events:none}
+#prime-square-campaigns .ps-detail-pending-art{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:10px;width:100%;height:100%;padding:16px;background:#fff0f0;color:#171a22}
 #prime-square-campaigns .ps-sheetdate{display:flex;gap:10px;align-items:center;border-top:1px solid #e8e8ec;padding:14px 0;color:#717581;font-size:11px}
 #prime-square-campaigns .ps-sheetdate svg{width:26px;height:26px}
 #prime-square-campaigns .ps-sheetdate strong{display:block;color:#717581;font-weight:600;font-size:13px;margin-top:3px}

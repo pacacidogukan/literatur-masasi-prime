@@ -144,7 +144,7 @@ function isRetiredMarketplace(c){
   return url&&/(^|\.)amazon\.(com\.tr|com)\.?$/i.test(new URL(url).hostname);
  });
 }
-function hydrate(rows){offers=rows.filter(c=>!c.demo&&c.active!==0&&!expired(c)&&!isRetiredMarketplace(c)&&!c.productCategories?.includes('makeup')).map(c=>({id:String(c.id),brand:String(c.name||''),title:String(c.offer||''),sub:String(c.description||''),terms:[c.description,c.conditions].filter(Boolean).join('\n\n'),category:'',productCategories:[...new Set(Array.isArray(c.productCategories)?c.productCategories.filter(id=>productCategoryOptions.some(([value])=>value===id)):[])],hasCode:!!Number(c.hasCode),code:'',source:website(c.campaignPage||c.channel),expires:Number(c.expires)||0,publishedAt:Number(c.publishedAt)||0,expiry:Number(c.expires)>0?new Date(Number(c.expires)*1000).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'long',timeStyle:'short'}):'Bitiş tarihi belirtilmedi',benefitCategories:inferBenefits(c),artworkReady:['large','compact','square','detail'].every(slot=>!!asset(c.cardArtwork?.[slot])),raw:c}));brandNames=[...new Set(offers.map(o=>o.brand))];for(const o of offers){const c=o.raw;const art=o.artworkReady?c.cardArtwork:{};logos[o.brand]=asset(c.asset);campaignArt[o.id]={large:asset(art.large),compact:asset(art.compact),square:asset(art.square),detail:asset(art.detail)};codeBannerArt[o.id]=asset(art.code);lastDayArt[o.id]=asset(art.lastDay);const rate=c.discountPercent==null?String(c.offer||'').match(/%\s*(\d+(?:[.,]\d+)?)/)?.[1]:c.discountPercent;discountRates[o.id]=Number(String(rate??'').replace(',','.'))||0;}}
+function hydrate(rows){offers=rows.filter(c=>!c.demo&&c.active!==0&&!expired(c)&&!isRetiredMarketplace(c)&&!c.productCategories?.includes('makeup')).map(c=>({id:String(c.id),brand:String(c.name||''),title:String(c.offer||''),sub:String(c.description||''),terms:[c.description,c.conditions].filter(Boolean).join('\n\n'),category:'',productCategories:[...new Set(Array.isArray(c.productCategories)?c.productCategories.filter(id=>productCategoryOptions.some(([value])=>value===id)):[])],hasCode:!!Number(c.hasCode),code:'',source:website(c.campaignPage)||website(c.channel),alternateSource:website(c.channel),sourceReferences:c.sourceReferences,expires:Number(c.expires)||0,publishedAt:Number(c.publishedAt)||0,expiry:Number(c.expires)>0?new Date(Number(c.expires)*1000).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'long',timeStyle:'short'}):'Bitiş tarihi belirtilmedi',benefitCategories:inferBenefits(c),artworkReady:['large','compact','square','detail'].every(slot=>!!asset(c.cardArtwork?.[slot])),raw:c}));brandNames=[...new Set(offers.map(o=>o.brand))];for(const o of offers){const c=o.raw;const art=o.artworkReady?c.cardArtwork:{};logos[o.brand]=asset(c.asset);campaignArt[o.id]={large:asset(art.large),compact:asset(art.compact),square:asset(art.square),detail:asset(art.detail)};codeBannerArt[o.id]=asset(art.code);lastDayArt[o.id]=asset(art.lastDay);const rate=c.discountPercent==null?String(c.offer||'').match(/%\s*(\d+(?:[.,]\d+)?)/)?.[1]:c.discountPercent;discountRates[o.id]=Number(String(rate??'').replace(',','.'))||0;}}
 function offerTicket(o){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400"><rect width="1200" height="400" rx="36" fill="#171719"/><text x="46" y="90" font-family="Arial" font-size="34" fill="#ff7276">KAMPANYA KODU</text><text x="46" y="166" font-family="Arial" font-size="40" fill="white">${esc(o.brand)}</text><text x="46" y="245" font-family="Arial" font-size="46" fill="white">${esc(o.title).slice(0,70)}</text><text x="46" y="340" font-family="Arial" font-size="28" fill="#ff7276">Kodu açmak için dokun</text></svg>`);}
 // Refresh only while visible, deduplicate foreground events and retain the last
 // successful feed on transport errors. Never reset the user's page or filters.
@@ -400,7 +400,7 @@ const isMarketplace=scope=>Object.hasOwn(marketplaceConfig,scope);
 function marketplaceOffers(scope,arr=offers){
  const config=marketplaceConfig[scope];if(!config)return [];
  return arr.filter(o=>{
-  if(!o.artworkReady||!o.source||String(o.raw.channel||'').trim().toLocaleLowerCase('tr')!==(config.name+' · Yetkili Satıcı').toLocaleLowerCase('tr'))return false;
+  if(!o.artworkReady||!o.source||!['Yetkili Satıcı','Resmi Satıcı','Resmî Satıcı'].some(role=>String(o.raw.channel||'').trim()===(config.name+' · '+role)))return false;
   const source=new URL(o.source);
   return config.hosts.includes(source.hostname)&&!expired(o);
  });
@@ -441,9 +441,89 @@ async function shareCampaign(){
  catch{if(view==='detail'&&current===campaign)showError('Kampanya paylaşılamadı. Tekrar dene.');}
 }
 
-function campaignDestination(o){const source=website(o?.source);if(!source)return '';const u=new URL(source);const isMarket=Object.values(marketplaceConfig).some(c=>c.hosts.some(h=>u.hostname===h||u.hostname.endsWith('.'+h)));return isMarket?source:u.origin+'/';}
-function detailAction(o){if(!o.hasCode)return `<a class="ps-cta cursor-interaction" href="${esc(campaignDestination(o))}" target="_blank" rel="noopener" style="margin-top:0">Kampanya sayfasına git</a>`;if(revealed)return `<div class="ps-realcodereveal"><strong>${esc(o.code)}</strong><button data-copy-preview="1" class="cursor-interaction">${icon('copy')}Kopyala</button></div><p class="ps-slidehelp">${o.demo?'Örnek kod · Alışverişte geçerli değildir':'Kodu kampanya koşullarına göre kullan'}</p>`;return `<div class="ps-slide ps-realtrack"><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span id="ps-reveal" class="ps-code-thumb" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Kodu açmak için sağa kaydır veya sağ ok tuşunu kullan">${icon('chevron-right')}</span></div>`}
-function detail(){const o=current;const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"><div class="ps-nativehero">${campaignImage(o,'detail')}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span>${esc(o.brand)}</span><span>${esc(channel)}</span></div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p><div class="ps-sheetdate">${icon('calendar-days')}<span>Kampanya bitiş tarihi<strong>${esc(o.expiry)}</strong></span></div></div></section></div><div class="ps-slidefooter">${detailAction(o)}</div>${copyNotice?`<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kod kopyalandı"><button data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kod kopyalandı</h2><p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div>${o.demo?'':`<a href="${esc(campaignDestination(o))}" target="_blank" rel="noopener" class="ps-cta cursor-interaction">Web sitesine git${icon('external-link')}</a>`}</section></div>`:''}</main>`}
+function campaignDestination(o){
+ for(const candidate of [o?.sourceReferences?.campaign,o?.source,o?.alternateSource,o?.sourceReferences?.product]){
+  const url=website(candidate);
+  if(!url)continue;
+  const {pathname,searchParams}=new URL(url);
+  const path=pathname.replace(/\/+$/,'');
+  if(!path||/^\/(?:tr(?:-tr)?|en(?:-us)?)$/i.test(path))continue;
+  if(/^\/(?:magaza|magazalar|store|stores|seller)\/[^/]+$/i.test(path))continue;
+  if(path==='/sr'&&searchParams.has('mid')&&[...searchParams.keys()].every(key=>key==='mid'||key.startsWith('utm_')))continue;
+  return url;
+ }
+ return '';
+}
+function campaignPageAction(url){
+ return url?`<a class="ps-cta cursor-interaction" href="${esc(url)}" target="_blank" rel="noopener" style="margin-top:0">Kampanya sayfasına git</a>`:'';
+}
+function detailAction(o){if(!o.hasCode)return campaignPageAction(campaignDestination(o));if(revealed)return `<div class="ps-realcodereveal"><strong>${esc(o.code)}</strong><button data-copy-preview="1" class="cursor-interaction">${icon('copy')}Kopyala</button></div><p class="ps-slidehelp">${o.demo?'Örnek kod · Alışverişte geçerli değildir':'Kodu kampanya koşullarına göre kullan'}</p>`;return `<div class="ps-slide ps-realtrack"><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span id="ps-reveal" class="ps-code-thumb" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Kodu açmak için sağa kaydır veya sağ ok tuşunu kullan">${icon('chevron-right')}</span></div>`}
+function sellerReference(o){
+ const record=String(o.raw?.channel||'').trim();
+ const source=website(o.source);
+ if(!source)return null;
+ const host=new URL(source).hostname;
+ const market=Object.values(marketplaceConfig).find(config=>config.hosts.includes(host));
+ if(!market)return null;
+ const prefix=market.name+' · ';
+ if(!record.startsWith(prefix))return null;
+ const role=record.slice(prefix.length);
+ if(!['Yetkili Satıcı','Resmi Satıcı','Resmî Satıcı'].includes(role))return null;
+ const url=[o.sourceReferences?.seller,o.source,o.alternateSource].map(website).find(candidate=>{
+  if(!candidate)return false;
+  const profile=new URL(candidate);
+  return market.hosts.includes(profile.hostname)&&/^\/magaza\/[^/]+\/?$/i.test(profile.pathname);
+ });
+ return {url,label:`${market.name}’da ${role.replace('Resmî','Resmi')}`};
+}
+// Reviewed badge bounds on the 360 by 240 reference view of each legacy detail asset.
+const legacyDetailBadges={
+ 'creative-r2-b9eed19e3f0c25a90ed69882a3b6f9d2f2ecf6b81113800ac2ec98225d5d578d-v1.webp':[72,37,103,23],
+ 'creative-r2-cf3376e741b2c4652f9cfd628347e1eed357cd6993b32ba7bb4cc7a1ef6eef00-v1.webp':[68,46,105,21],
+ 'creative-r2-3586be7b88570544111d431d49b235191ad4e872b3334f193579d6dc6f89775d-v1.webp':[65,53,107,22],
+ 'creative-r2-9d5f90d7bed0e4833c97afd776a4cd60f877012a5eb4cda0d00031aba1c27491-v1.webp':[127,48,115,21],
+ 'creative-r2-c8c2da43ba169f3feffb9f4e11296537288ba73bb096573f24581db84f6fd2f6-v1.webp':[78,43,108,22],
+ 'creative-r2-6b6cd7ca4f9890ede7a153d79acf1a2263149b41bdd3bd7bbe463deca977e0dd-v1.webp':[78,43,110,22],
+ 'creative-r2-16174271eef0ffd243ce21dc66f3f6b80218d8260f7d659ffd9c808efff094da-v1.webp':[74,201,119,23],
+ 'creative-r2-011e2002a617eed1f1bc621c82106e368e4cc1bb7c608b1f3188848978ce9e8f-v1.webp':[76,50,132,25],
+ 'creative-r2-5d6624aa291a111c0afefb0e435c1dcd9483362798613836b887b2c2ebf30d5e-v1.webp':[79,203,104,22],
+ 'creative-r2-2ff3fe5a2f5d6e2d4a68748d6f876bcbe5f1d6273f2c54e5c1b7c4f4d261ba51-v1.webp':[72,59,110,17],
+ 'creative-r2-a157b4404c8a89ab44b277b26b31ab10d7abd1375f492486b27f0a211bc98ead-v1.webp':[65,58,110,17],
+ 'creative-r2-99181a22aec557302a80b47a15229742e7fe0fe084981c7c13da54bb74131828-v1.webp':[63,57,107,20],
+ 'creative-r2-f3b2f12160a7143bd3bc8d1bf46b92d1224a554e01dd03219e3815cb74efcf9e-v1.webp':[91,32,102,21],
+ 'creative-r2-81f5016b84aa740bda8e942fa53ddfaa4530a03124616a1d8fc2fdea89643a58-v1.webp':[151,15,122,25],
+ 'creative-r2-aeabb6f25dd5454ef024a1d097cc74f8e5093250f7d573679595b933b5bc54c7-v1.webp':[163,7,115,25],
+ 'creative-r2-82ce4fce9a47e03d0f12d633bcc92ffc8981e5de0036af7a2a0c6bbda67b8504-v1.webp':[76,57,125,27],
+ 'creative-r2-ecf48b56a34569b470697153c57f76458eca4e436bbd7b372eede42d39a79555-v1.webp':[77,204,112,23]
+};
+function detailArtwork(o){
+ const seller=sellerReference(o);
+ if(!seller)return campaignImage(o,'detail');
+ const detail=campaignArt[o.id]?.detail;
+ const bounds=detail&&legacyDetailBadges[detail.split('/').at(-1)];
+ if(!bounds){
+  return o.sourceReferences?.detailArtworkStandard==='prime-seller-text-v1'
+   ?campaignImage(o,'detail')
+   :`<div class="ps-detail-pending-art"><strong>${esc(o.brand)}</strong><span>${esc(o.title)}</span><span class="ps-seller-label">${esc(seller.label)}</span></div>`;
+ }
+ const [x,y,w,h]=bounds;
+ const layout=`--label-x:${x/3.6}%;--label-y:${y/2.4}%;--label-w:${w/3.6}%;--label-h:${h/2.4}%`;
+ return `${campaignImage(o,'detail')}<span class="ps-seller-label ps-seller-label-overlay" style="${layout}">${esc(seller.label)}</span>`;
+}
+function detailSource(o){
+ if(o.demo)return '';
+ const campaign=campaignDestination(o);
+ const product=campaignDestination({source:o.sourceReferences?.product});
+ const seller=sellerReference(o);
+ const entries=[
+  [campaign,'Kampanya · '+o.brand],
+  [product!==campaign?product:'','Ürün referansı'],
+  [seller?.url,seller?.label]
+ ].filter(([url])=>url);
+ if(!entries.length)return '';
+ return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary>${entries.map(([url,label])=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} <span aria-hidden="true">↗</span></a>`).join('')}</details>`;
+}
+function detail(){const o=current;const action=detailAction(o);const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"><div class="ps-nativehero">${detailArtwork(o)}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span>${esc(o.brand)}</span><span>${esc(channel)}</span></div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p>${detailSource(o)}<div class="ps-sheetdate">${icon('calendar-days')}<span>Kampanya bitiş tarihi<strong>${esc(o.expiry)}</strong></span></div></div></section></div>${action?`<div class="ps-slidefooter">${action}</div>`:''}${copyNotice?`<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kod kopyalandı"><button data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kod kopyalandı</h2><p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div>${o.demo?'':campaignPageAction(campaignDestination(o))}</section></div>`:''}</main>`}
 function brandContent(){const arr=filteredCampaigns(campaignFilters,'brands');const names=[...new Set(arr.map(o=>o.brand))];const heading=browseResultHeading('Markalar',names.length+' marka');if(query.trim())return heading+campaignRows(arr,'Aramana uygun kampanya bulunamadı.');return heading+`<div class="ps-brandgrid">${names.map(n=>`<button class="ps-brandtile cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><img class="ps-tilelogo" loading="lazy" decoding="async" src="${logos[n]}" alt="${esc(n)} logosu"></button>`).join('')}</div>`;}
 function pageSearchHeader(inputId='ps-search',value=query){
  const hint='<span class="ps-searchhint" aria-hidden="true"><span><strong class="ps-wordmark">Prime</strong> içinde ara</span></span>';

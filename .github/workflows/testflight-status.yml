@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -37,7 +40,7 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import { createPrivateKey, sign } from 'node:crypto';
-          import { appendFileSync } from 'node:fs';
+          import { appendFileSync, existsSync, readFileSync } from 'node:fs';
           const expected=process.env.SOURCE_RUN_NUMBER?String(100+Number(process.env.SOURCE_RUN_NUMBER))+'.'+process.env.SOURCE_RUN_ATTEMPT:process.env.EXPECTED_BUILD;
           const key=createPrivateKey(process.env.ASC_KEY.trim());
           const b64=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
@@ -51,6 +54,35 @@ jobs:
               body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(30000)});
             if(!response.ok)throw new Error('TestFlight '+method+' '+route.split('?')[0]+': HTTP '+response.status);
             return response.status===204?null:response.json();
+          }
+          async function updateTestFlightText(build) {
+            const path='app-store/testflight-notes.json';
+            if(!existsSync(path))return;
+            const notes=JSON.parse(readFileSync(path,'utf8'));
+            const appLocalizations=(await api('/v1/apps/6823890365/betaAppLocalizations?limit=200')).data;
+            const buildLocalizations=(await api('/v1/builds/'+build.id+'/betaBuildLocalizations?limit=200')).data;
+            for(const [locale,note] of Object.entries(notes)){
+              const current=buildLocalizations.find(item=>item.attributes.locale===locale);
+              const attributes={whatToTest:note.whatToTest};
+              if(current){
+                if(current.attributes.whatToTest!==note.whatToTest)await api('/v1/betaBuildLocalizations/'+current.id,'PATCH',{data:{type:'betaBuildLocalizations',id:current.id,attributes}});
+              }else{
+                await api('/v1/betaBuildLocalizations','POST',{data:{type:'betaBuildLocalizations',attributes:{...attributes,locale},relationships:{build:{data:{type:'builds',id:build.id}}}}});
+              }
+            }
+            for(const entry of appLocalizations){
+              const note=notes[entry.attributes.locale];
+              if(!note)continue;
+              const current=entry.attributes.description||'';
+              if(current.includes(note.descriptionAddition))continue;
+              const description=[current.trim(),note.descriptionAddition].filter(Boolean).join('\n\n');
+              await api('/v1/betaAppLocalizations/'+entry.id,'PATCH',{data:{type:'betaAppLocalizations',id:entry.id,attributes:{description}}});
+            }
+            const verified=(await api('/v1/builds/'+build.id+'/betaBuildLocalizations?limit=200')).data;
+            for(const [locale,note] of Object.entries(notes)){
+              if(!verified.some(item=>item.attributes.locale===locale&&item.attributes.whatToTest===note.whatToTest))throw new Error('TestFlight What to Test could not be verified for '+locale);
+            }
+            console.log('TESTFLIGHT_TEXT_UPDATED '+build.attributes.version);
           }
           async function distribute(build) {
             const groups=(await api('/v1/apps/6823890365/betaGroups?limit=200')).data.filter(g=>g.attributes.isInternalGroup);
@@ -83,7 +115,7 @@ jobs:
               console.log('BUILD_STATUS '+JSON.stringify({id:build.id,version:a.version,marketingVersion:result.included?.find(x=>x.type==='preReleaseVersions')?.attributes?.version,processingState:a.processingState,uploadedDate:a.uploadedDate,expired:a.expired}));
               if(a.processingState==='VALID'){
                 appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Apple processing complete: build '+a.version+' is VALID for app 6823890365. Tester assignment and device installation are separate steps.\n');
-                await distribute(build);
+                try { await updateTestFlightText(build); } finally { await distribute(build); }
                 finished=true;break;
               }
               if(['FAILED','INVALID'].includes(a.processingState))throw new Error('Apple processing failed for build '+a.version+': '+a.processingState);
