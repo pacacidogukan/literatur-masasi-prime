@@ -1,4 +1,5 @@
 {
+  "_targetBuild": "341.1",
   "tr": {
     "whatToTest": "Bir kampanya açıp Prime Ayrıcalıkları ekranında Kaynak bilgileri bölümünü genişletin. Mevcut kampanya, ürün ve satıcı profili bağlantılarını kontrol edin. Trendyol ve Hepsiburada kampanyalarında doğrulanmış satıcı statüsünün Prime metin etiketiyle göründüğünü ve kampanya düğmesinin doğrudan teklif veya ürüne gittiğini doğrulayın.",
     "descriptionAddition": "Prime Ayrıcalıkları ekranında Kaynak bilgileri açılır alanında mevcut kampanya, ürün ve satıcı profili bağlantılarını görebilirsiniz. Doğrulanmış satıcı statüsü Prime tasarımıyla metin olarak gösterilir."
