@@ -1,11 +1,11 @@
 {
-  "_targetBuild": "341.1",
+  "_targetBuild": "346.1",
   "tr": {
-    "whatToTest": "Bir kampanya açıp Prime Ayrıcalıkları ekranında Kaynak bilgileri bölümünü genişletin. Mevcut kampanya, ürün ve satıcı profili bağlantılarını kontrol edin. Trendyol ve Hepsiburada kampanyalarında doğrulanmış satıcı statüsünün Prime metin etiketiyle göründüğünü ve kampanya düğmesinin doğrudan teklif veya ürüne gittiğini doğrulayın.",
+    "whatToTest": "Trendyol ve Hepsiburada kampanyalarında Satıcı sayfasına git düğmesi mağazanın platformdaki ana sayfasını açar. Kampanya kodlu tekliflerde kodu görmek için sağa kaydırın, Kopyala düğmesini kullanın ve onay penceresini kapatın. Kaynak bilgileri bölümünden markanın ana sayfasını açabilirsiniz.",
     "descriptionAddition": "Prime Ayrıcalıkları ekranında Kaynak bilgileri açılır alanında mevcut kampanya, ürün ve satıcı profili bağlantılarını görebilirsiniz. Doğrulanmış satıcı statüsü Prime tasarımıyla metin olarak gösterilir."
   },
   "en-US": {
-    "whatToTest": "Open a campaign and expand Kaynak bilgileri (Source information) in Prime Ayrıcalıkları. Check the available campaign, product and seller profile links. On Trendyol and Hepsiburada offers, verify the Prime-style text label for confirmed seller status and that the action opens the direct offer or product page when available.",
+    "whatToTest": "On Trendyol and Hepsiburada offers, Satıcı sayfasına git (Go to seller page) opens the seller’s storefront on that marketplace. For offers with a code, swipe right to reveal it, tap Copy, and close the confirmation sheet. The brand homepage is available under Source information.",
     "descriptionAddition": "In Prime Ayrıcalıkları, expand Kaynak bilgileri to see the available campaign, product and seller profile links. Verified marketplace seller status appears as a Prime-style text label."
   }
 }
