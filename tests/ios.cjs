@@ -193,19 +193,27 @@ for(const [store,offer] of [
  ['https://www.hepsiburada.com/magaza/brand','https://www.hepsiburada.com/kampanyalar/123-brand'],
 ]){
  const newCampaign={id:'new',source:store,raw:{officialPromotionPage:offer}};
- assert.equal(run('campaignDestination('+JSON.stringify(newCampaign)+').url'),offer);
+ const markup=run('detailAction('+JSON.stringify(newCampaign)+')');
+ assert(markup.includes('href="'+store+'"'));
+ assert.match(markup,/>Satıcı sayfasına git<\/a>/);
+ const fromReference={...newCampaign,source:offer,sourceReferences:{seller:store}};
+ assert(run('detailAction('+JSON.stringify(fromReference)+')').includes('href="'+store+'"'));
+ const withoutSeller={...newCampaign,source:offer,sourceReferences:{seller:'https://example.com/magaza/brand'}};
+ assert.match(run('detailAction('+JSON.stringify(withoutSeller)+')'),/disabled>Satıcı sayfasına git/);
 }
 assert.match(run('detailAction({hasCode:false,source:"https://example.com/promo"})'),/href="https:\/\/example\.com\/promo"/);
 assert.match(run('detailAction({hasCode:false,source:"https://example.com/"})'),/disabled>Kampanya sayfasına git/);
 run('current={...offers[0],source:"https://example.com/promo",code:"TEST"};copyNotice=false');
-assert.match(run('detail()'),/ps-reveal.*href="https:\/\/example\.com\/promo"/);
+assert.match(run('detail()'),/ps-reveal/);
+assert.doesNotMatch(run('detail()'),/Kampanya sayfasına git|Satıcı sayfasına git/);
 assert.match(run('detail()'),/<summary>Kaynak bilgileri<\/summary><a href="https:\/\/example\.com\//);
 run('copyNotice=true');
-assert.equal((run('detail()').match(/href="https:\/\/example\.com\/promo"/g)||[]).length,2);
+assert.match(run('detail()'),/Kod kopyalandı/);
+assert.doesNotMatch(run('detail()'),/Kampanya sayfasına git|Satıcı sayfasına git/);
 assert.match(run('detail()'),/<details class="ps-sheetsource"><summary>Kaynak bilgileri<\/summary>/);
 run('current.source="https://example.com/";current.alternateSource=""');
 assert.match(run('detail()'),/Kaynak bilgileri/);
-assert.match(run('detail()'),/disabled>Kampanya sayfasına git/);
+assert.doesNotMatch(run('detail()'),/Kampanya sayfasına git|Satıcı sayfasına git/);
 assert.match(run('detailSource({brand:"Fixture",source:""})'),/Kaynak bilgileri/);
 run('copyNotice=false;current=null');
 const sourceOffer={brand:'Lorexa Pharma',source:'https://www.hepsiburada.com/kampanyalar/promo',raw:{channel:'Hepsiburada · Resmi Satıcı'},sourceReferences:{product:'https://www.hepsiburada.com/product',seller:'https://www.hepsiburada.com/magaza/lorexa'}};
