@@ -177,17 +177,36 @@ for(const dest of ['home','brands','campaigns','trendyol','hepsiburada']){
  run('selectedCategories=["Ürün İndirimleri"];campaignFilters.rates=["25"];campaignFilters.sort="discount"');
  clickRoute({view:dest});assert.deepEqual(Array.from(run('selectedCategories')),['Ürün İndirimleri']);assert.equal(run('campaignFilterCount()'),1);assert.equal(run('campaignFilters.sort'),'discount');
 }
-assert.equal(run('campaignDestination({source:"https://example.com/campaign?code=x"})'),'https://example.com/campaign?code=x');
-for(const url of ['https://www.trendyol.com/sr?mid=1&promotions=123','https://www.hepsiburada.com/kampanyalar/offer-one'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'})'),url);
-for(const url of ['https://example.com/?utm_source=prime','https://www.trendyol.com/magaza/brand','https://www.trendyol.com/sr?mid=1','https://www.hepsiburada.com/magaza/brand'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'})'),'');
-assert.equal(run('campaignDestination({source:"https://example.com/",alternateSource:"https://example.com/products/item"})'),'https://example.com/products/item');
+assert.equal(run('campaignDestination({source:"https://example.com/campaign?code=x"}).url'),'https://example.com/campaign?code=x');
+for(const url of ['https://www.trendyol.com/sr?mid=1&promotions=123','https://www.hepsiburada.com/kampanyalar/offer-one'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'}).url'),url);
+for(const url of ['https://example.com/?utm_source=prime','https://example.com/faq/shipping','https://www.trendyol.com/magaza/brand','https://www.trendyol.com/sr?mid=1','https://www.hepsiburada.com/magaza/brand'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'})'),null);
+assert.equal(run('campaignDestination({source:"https://example.com/",alternateSource:"https://example.com/products/item"}).url'),'https://example.com/products/item');
+assert.equal(run('brandHomepage({brand:"Fixture",source:"https://example.com/faq/shipping"})'),'https://example.com/');
+assert.equal(run('brandHomepage({brand:"Lorexa Pharma",source:"https://www.hepsiburada.com/magaza/lorexa-pharma"})'),'https://lorexapharma.com.tr/');
+const storedRoute=run('Object.entries(campaignRouting).find(([,route])=>route.catalog)');
+const legacyCampaign={id:storedRoute[0],title:storedRoute[1].offer,source:'https://example.com/'};
+assert.equal(run('campaignDestination('+JSON.stringify(legacyCampaign)+').url'),storedRoute[1].catalog);
+assert.equal(run('campaignDestination('+JSON.stringify({...legacyCampaign,title:'Changed campaign'})+')'),null);
+assert.equal(run('campaignDestination('+JSON.stringify({...legacyCampaign,sourceReferences:{campaign:'https://example.com/products/latest'}})+').url'),'https://example.com/products/latest');
+for(const [store,offer] of [
+ ['https://www.trendyol.com/magaza/brand','https://www.trendyol.com/sr?prm=12&mid=34'],
+ ['https://www.hepsiburada.com/magaza/brand','https://www.hepsiburada.com/kampanyalar/123-brand'],
+]){
+ const newCampaign={id:'new',source:store,raw:{officialPromotionPage:offer}};
+ assert.equal(run('campaignDestination('+JSON.stringify(newCampaign)+').url'),offer);
+}
 assert.match(run('detailAction({hasCode:false,source:"https://example.com/promo"})'),/href="https:\/\/example\.com\/promo"/);
-assert.equal(run('detailAction({hasCode:false,source:"https://example.com/"})'),'');
-run('current={...offers[0],source:"https://example.com/promo",code:"TEST"};copyNotice=true');
+assert.match(run('detailAction({hasCode:false,source:"https://example.com/"})'),/disabled>Kampanya sayfasına git/);
+run('current={...offers[0],source:"https://example.com/promo",code:"TEST"};copyNotice=false');
+assert.match(run('detail()'),/ps-reveal.*href="https:\/\/example\.com\/promo"/);
+assert.match(run('detail()'),/<summary>Kaynak bilgileri<\/summary><a href="https:\/\/example\.com\//);
+run('copyNotice=true');
 assert.equal((run('detail()').match(/href="https:\/\/example\.com\/promo"/g)||[]).length,2);
 assert.match(run('detail()'),/<details class="ps-sheetsource"><summary>Kaynak bilgileri<\/summary>/);
 run('current.source="https://example.com/";current.alternateSource=""');
-assert.doesNotMatch(run('detail()'),/Kaynak bilgileri|Kampanya sayfasına git/);
+assert.match(run('detail()'),/Kaynak bilgileri/);
+assert.match(run('detail()'),/disabled>Kampanya sayfasına git/);
+assert.match(run('detailSource({brand:"Fixture",source:""})'),/Kaynak bilgileri/);
 run('copyNotice=false;current=null');
 const sourceOffer={brand:'Lorexa Pharma',source:'https://www.hepsiburada.com/kampanyalar/promo',raw:{channel:'Hepsiburada · Resmi Satıcı'},sourceReferences:{product:'https://www.hepsiburada.com/product',seller:'https://www.hepsiburada.com/magaza/lorexa'}};
 const sourceMarkup=run('detailSource('+JSON.stringify(sourceOffer)+')');

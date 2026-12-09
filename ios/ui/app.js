@@ -441,23 +441,81 @@ async function shareCampaign(){
  catch{if(view==='detail'&&current===campaign)showError('Kampanya paylaşılamadı. Tekrar dene.');}
 }
 
+// Official homepages for marketplace brands; first-party campaigns use their own origin.
+const marketplaceBrandHomes={
+ 'Aveda':'https://www.aveda.com.tr/',
+ 'CeraVe':'https://www.cerave.com.tr/',
+ 'Cosmed Cosmeceuticals':'https://cosmed.com.tr/',
+ 'Etat Pur':'https://www.etatpur.com.tr/',
+ 'Institut Esthederm':'https://esthederm.com.tr/',
+ 'La Roche Posay':'https://www.laroche-posay.com.tr/',
+ 'Lancôme':'https://www.lancome.com.tr/',
+ 'Lorexa Pharma':'https://lorexapharma.com.tr/',
+ 'Vichy':'https://www.vichy.com.tr/',
+ 'Wellcare':'https://www.wellcaretr.com/'
+};
+function marketplaceForUrl(url){
+ if(!url)return null;
+ const {hostname}=new URL(url);
+ return Object.values(marketplaceConfig).find(market=>market.hosts.includes(hostname))||null;
+}
+function brandHomepage(o){
+ const explicit=website(o.sourceReferences?.brandHome);
+ const source=website(o.source)||website(o.alternateSource);
+ const url=(explicit&&!marketplaceForUrl(explicit)?explicit:'')||marketplaceBrandHomes[o.brand]||(source&&!marketplaceForUrl(source)?source:'');
+ return url?new URL(url).origin+'/':'';
+}
+function directCampaignUrl(candidate){
+ const url=website(candidate);
+ if(!url)return '';
+ const {pathname,searchParams}=new URL(url);
+ const path=pathname.replace(/\/+$/,'');
+ if(!path||/^\/(?:tr(?:-tr)?|en(?:-us)?)$/i.test(path))return '';
+ if(/^\/(?:magaza|magazalar|store|stores|seller)\/[^/]+$/i.test(path))return '';
+ if(/(?:^|\/)(?:faq|sss|destek|help|sikca-sorulan-sorular[^/]*|firsat-kuponu-kazananlar)(?:\/|$)/i.test(path))return '';
+ if(path==='/sr'&&searchParams.has('mid')&&[...searchParams.keys()].every(key=>['mid','os'].includes(key)||key.startsWith('utm_')))return '';
+ return url;
+}
+// Verified destinations for legacy feed records lacking a usable campaign product URL.
+const campaignRouting={
+ 'offer-344d34657251aae343c80f4d6b9fcc90':{"offer":"2.000 TL ve üzeri alışverişlerde ücretsiz kargo","catalog":"https://tr.caudalie.com/c/tum-urunler.html"},
+ 'offer-1cb475b931fab763f3f21221a5f00c6d':{"offer":"500 TL ve üzeri alışverişlerde ücretsiz kargo","catalog":"https://dynavit.com.tr/tum-urunler"},
+ 'offer-b902c96b9bf1bd09ffd0cbfb3954759f':{"offer":"%50’ye varan indirim ve üyelere ek %5","catalog":"https://dynavit.com.tr/tum-urunler"},
+ 'monitored-822b231874c520b48d876634056113a7':{"offer":"%10 indirim · 1.500 TL ve üzeri alışverişlerde","catalog":"https://dynavit.com.tr/tum-urunler"},
+ 'offer-0575f76f3c1e96b989e8bac81d4ddc37':{"offer":"Dyson Türkiye saç bakım ürünü siparişlerinde ücretsiz teslimat","catalog":"https://www.dyson.com.tr/products/hair-care/sac-bakim-urunleri"},
+ 'offer-ac0d8b4e02e8e6c47d36e80263cb5ac7':{"offer":"Seçili cilt bakım setlerinde %60’a varan fiyat avantajı","catalog":"https://www.origins.com.tr/products/15341/cilt-bakimi/cilt-bakim-setleri"},
+ 'offer-bda1c978525ded57671f64e7889fbd56':{"offer":"Aralık ayına özel tüm ürünlerde sepette %20 indirim","catalog":"https://www.origins.com.tr/products/15917/tum-urunler"},
+ 'offer-0099a08605b7ab2c9d6924460c990aea':{"offer":"Tüm alışverişlerde deneme boy ürün hediye","catalog":"https://www.origins.com.tr/products/15917/tum-urunler"},
+ 'offer-bd10266085f201812412df1ba552d571':{"offer":"800 TL ve üzeri siparişlerde ücretsiz kargo","catalog":"https://shop.wellcaretr.com/collections/all"},
+ 'offer-e7e745075b477f3505d72a8c53ea94e7':{"offer":"3.000 TL ve üzeri alışverişlerde 400 TL indirim","catalog":"https://shop.wellcaretr.com/collections/all"},
+ 'monitored-be66fc73fb1c89bc95637221a9c80cad':{"offer":"İlk alışverişe özel %10 indirim","catalog":"https://shop.wellcaretr.com/collections/all"},
+ 'offer-4b58a7640b057a6d98c0b6e279160972':{"offer":"Vitafenix üyelerine alışveriş tutarının %50’si kadar puan","catalog":"https://www.vitafenix.com/kategori/urunler"},
+ 'offer-6062013c6b8249286c1299f726b09d0b':{"offer":"Üyelere ücretsiz kargo","catalog":"https://www.vitafenix.com/kategori/urunler"},
+ 'offer-48f298108e51e0e66c7cc7ca9ccc8828':{"offer":"MYCAUDALIE üyelerine doğum gününde 30, VIP üyelere 100 puan","program":"https://tr.caudalie.com/rewards-and-benefits"},
+ 'offer-4742e234ca17bb5f4c4e6d6ce0dbd35f':{"offer":"Yeni MYCAUDALIE hesabına 20 hoş geldin puanı","program":"https://tr.caudalie.com/rewards-and-benefits"},
+ 'offer-e251f27ba908ff32f4f7e086ae47f90a':{"offer":"MYCAUDALIE çevrimiçi cilt analizine tek seferlik 20 puan","program":"https://tr.caudalie.com/rewards-and-benefits"},
+ 'offer-21e1281ac431d7cf9767e817ae89c4b0':{"offer":"MYCAUDALIE üyelerine onaylanan ürün değerlendirmesi başına 5 puan","program":"https://tr.caudalie.com/rewards-and-benefits"},
+ 'offer-1b4dc4410ebf7e63e445b3340b5e1c06':{"offer":"Yeni E-List üyelerine bir alışverişte %20 indirim (uygun cilt bakımı ürünleri dahil)","program":"https://www.esteelauder.com.tr/elist"},
+ 'offer-d4077fd272b9ae1736efda36d0d3ba40':{"offer":"Hardline 23. yılı: QR ile katılan her 23. kişiye aynı ürün hediye","catalog":"https://www.hardlinenutrition.com/urunler"}
+};
 function campaignDestination(o){
- for(const candidate of [o?.sourceReferences?.campaign,o?.source,o?.alternateSource,o?.sourceReferences?.product]){
-  const url=website(candidate);
-  if(!url)continue;
-  const {pathname,searchParams}=new URL(url);
-  const path=pathname.replace(/\/+$/,'');
-  if(!path||/^\/(?:tr(?:-tr)?|en(?:-us)?)$/i.test(path))continue;
-  if(/^\/(?:magaza|magazalar|store|stores|seller)\/[^/]+$/i.test(path))continue;
-  if(path==='/sr'&&searchParams.has('mid')&&[...searchParams.keys()].every(key=>key==='mid'||key.startsWith('utm_')))continue;
-  return url;
+ const plan=campaignRouting[o.id];
+ const matched=plan?.offer===o.title?plan:null;
+ for(const candidate of [o.sourceReferences?.campaign,o.raw?.officialPromotionPage,o.sourceReferences?.product]){
+  const url=directCampaignUrl(candidate);
+  if(url)return {url};
  }
- return '';
+ if(matched?.catalog)return {url:matched.catalog,note:'İlgili ürün listesi açılır. Kampanyaya dahil ürünleri satıcıda kontrol et.'};
+ if(matched?.program)return {url:matched.program,note:'Markanın üyelik ve avantajlar sayfası açılır.'};
+ const url=directCampaignUrl(o.source)||directCampaignUrl(o.alternateSource);
+ return url?{url}:null;
 }
-function campaignPageAction(url){
- return url?`<a class="ps-cta cursor-interaction" href="${esc(url)}" target="_blank" rel="noopener" style="margin-top:0">Kampanya sayfasına git</a>`:'';
+function campaignPageAction(o){
+ const destination=campaignDestination(o);
+ if(!destination)return '<button type="button" class="ps-cta" disabled>Kampanya sayfasına git</button>';
+ return `<a class="ps-cta cursor-interaction" href="${esc(destination.url)}" target="_blank" rel="noopener">Kampanya sayfasına git</a>${destination.note?`<small class="ps-campaign-link-note">${esc(destination.note)}</small>`:''}`;
 }
-function detailAction(o){if(!o.hasCode)return campaignPageAction(campaignDestination(o));if(revealed)return `<div class="ps-realcodereveal"><strong>${esc(o.code)}</strong><button data-copy-preview="1" class="cursor-interaction">${icon('copy')}Kopyala</button></div><p class="ps-slidehelp">${o.demo?'Örnek kod · Alışverişte geçerli değildir':'Kodu kampanya koşullarına göre kullan'}</p>`;return `<div class="ps-slide ps-realtrack"><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span id="ps-reveal" class="ps-code-thumb" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Kodu açmak için sağa kaydır veya sağ ok tuşunu kullan">${icon('chevron-right')}</span></div>`}
+function detailAction(o){if(!o.hasCode)return campaignPageAction(o);if(revealed)return `<div class="ps-realcodereveal"><strong>${esc(o.code)}</strong><button data-copy-preview="1" class="cursor-interaction">${icon('copy')}Kopyala</button></div><p class="ps-slidehelp">${o.demo?'Örnek kod · Alışverişte geçerli değildir':'Kodu kampanya koşullarına göre kullan'}</p>`;return `<div class="ps-slide ps-realtrack"><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span id="ps-reveal" class="ps-code-thumb" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Kodu açmak için sağa kaydır veya sağ ok tuşunu kullan">${icon('chevron-right')}</span></div>`}
 function sellerReference(o){
  const record=String(o.raw?.channel||'').trim();
  const source=website(o.source);
@@ -512,18 +570,16 @@ function detailArtwork(o){
 }
 function detailSource(o){
  if(o.demo)return '';
- const campaign=campaignDestination(o);
- const product=campaignDestination({source:o.sourceReferences?.product});
+ const home=brandHomepage(o);
  const seller=sellerReference(o);
  const entries=[
-  [campaign,'Kampanya · '+o.brand],
-  [product!==campaign?product:'','Ürün referansı'],
+  [home,o.brand+' · Ana sayfa'],
+  [directCampaignUrl(o.sourceReferences?.product),'Ürün referansı'],
   [seller?.url,seller?.label]
  ].filter(([url])=>url);
- if(!entries.length)return '';
- return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary>${entries.map(([url,label])=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} <span aria-hidden="true">↗</span></a>`).join('')}</details>`;
+ return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary>${entries.length?entries.map(([url,label])=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} <span aria-hidden="true">↗</span></a>`).join(''):'<span>Markanın internet adresi doğrulanmadı.</span>'}</details>`;
 }
-function detail(){const o=current;const action=detailAction(o);const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"><div class="ps-nativehero">${detailArtwork(o)}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span>${esc(o.brand)}</span><span>${esc(channel)}</span></div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p>${detailSource(o)}<div class="ps-sheetdate">${icon('calendar-days')}<span>Kampanya bitiş tarihi<strong>${esc(o.expiry)}</strong></span></div></div></section></div>${action?`<div class="ps-slidefooter">${action}</div>`:''}${copyNotice?`<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kod kopyalandı"><button data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kod kopyalandı</h2><p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div>${o.demo?'':campaignPageAction(campaignDestination(o))}</section></div>`:''}</main>`}
+function detail(){const o=current;const action=detailAction(o)+(o.hasCode?campaignPageAction(o):'');const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"><div class="ps-nativehero">${detailArtwork(o)}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span>${esc(o.brand)}</span><span>${esc(channel)}</span></div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p>${detailSource(o)}<div class="ps-sheetdate">${icon('calendar-days')}<span>Kampanya bitiş tarihi<strong>${esc(o.expiry)}</strong></span></div></div></section></div>${action?`<div class="ps-slidefooter">${action}</div>`:''}${copyNotice?`<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kod kopyalandı"><button data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kod kopyalandı</h2><p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div>${o.demo?'':campaignPageAction(o)}</section></div>`:''}</main>`}
 function brandContent(){const arr=filteredCampaigns(campaignFilters,'brands');const names=[...new Set(arr.map(o=>o.brand))];const heading=browseResultHeading('Markalar',names.length+' marka');if(query.trim())return heading+campaignRows(arr,'Aramana uygun kampanya bulunamadı.');return heading+`<div class="ps-brandgrid">${names.map(n=>`<button class="ps-brandtile cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><img class="ps-tilelogo" loading="lazy" decoding="async" src="${logos[n]}" alt="${esc(n)} logosu"></button>`).join('')}</div>`;}
 function pageSearchHeader(inputId='ps-search',value=query){
  const hint='<span class="ps-searchhint" aria-hidden="true"><span><strong class="ps-wordmark">Prime</strong> içinde ara</span></span>';

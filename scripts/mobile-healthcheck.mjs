@@ -18,6 +18,15 @@ try{
  const active=result.campaigns.filter(c=>!c.expires||c.expires>Date.now()/1000);
  assert.ok(active.length>=Number(process.env.PRIME_EXPECTED_MIN_CAMPAIGNS||1),'Unexpectedly empty active campaign feed');
  assert.ok(active.every(c=>c.id&&c.name&&c.photo&&!Object.hasOwn(c,'code')),'Invalid public campaign contract');
+ for(const campaign of active){
+  const market=String(campaign.channel||'').match(/^(Trendyol|Hepsiburada) · (Yetkili|Resm[iî]) Satıcı$/)?.[1];
+  if(!market)continue;
+  const link=new URL(campaign.officialPromotionPage||campaign.campaignPage);
+  const valid=market==='Trendyol'
+   ? /^(www\.)?trendyol\.com$/.test(link.hostname)&&link.pathname==='/sr'&&/^\d+$/.test(link.searchParams.get('prm')||'')&&/^\d+$/.test(link.searchParams.get('mid')||'')
+   : /^(www\.)?hepsiburada\.com$/.test(link.hostname)&&/^\/kampanyalar\/\d+(?:-|\/?$)/.test(link.pathname);
+  assert.ok(link.protocol==='https:'&&valid,'Missing official product-list link for marketplace campaign '+campaign.id);
+ }
  const deletion=await request('delete-account',{});
  assert.equal(deletion.deleted,true,'The synthetic installation must be deleted');
  assert.equal((await request('me')).authorized,false,'Deleted session must no longer be authorized');
