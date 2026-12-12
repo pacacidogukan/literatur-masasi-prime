@@ -85,7 +85,7 @@ clickRoute({offer:'trendyol-reviewed'});assert.equal(run('view'),'detail');
 clickRoute({action:'back'});assert.equal(run('view'),'trendyol');
 clickRoute({action:'back'});assert.equal(run('view'),'home');assert.equal(screen.scrollTop,146);
 run('hydrate('+JSON.stringify(rows)+')');
-assert.match(run('trendyolFeature(offers)'),/Şu anda yayında Trendyol kampanyası yok/);
+assert.equal(run('trendyolFeature(offers)'),'');
 // All marketplace lanes share the Trendyol contract, while keeping offers isolated.
 const marketRows=['amazon','hepsiburada'].flatMap(scope=>{
  const name=scope==='amazon'?'Amazon':'Hepsiburada',host=scope==='amazon'?'www.amazon.com.tr':'www.hepsiburada.com';
@@ -514,6 +514,30 @@ const bridge=box.window.webkit.messageHandlers.primeAPI,originalPost=bridge.post
 let refreshRows=rows.map(r=>({...r})),refreshCalls=0,refreshReject=false,refreshDeferred=null;
 bridge.postMessage=async message=>{if(message.path!=='campaigns')return originalPost(message);refreshCalls++;if(refreshReject)throw Error('offline');if(refreshDeferred)return refreshDeferred;return {status:200,data:{campaigns:refreshRows}};};
 await run('start()');
+run("query='';campaignFilters=emptyCampaignFilters();render()");
+const codeAction=/Kampanya kodlu tüm fırsatları gör/;
+const trendyolSection=/data-marketplace="trendyol"/;
+const hepsiburadaSection=/data-marketplace="hepsiburada"/;
+assert.match(screen.innerHTML,codeAction);
+assert.doesNotMatch(screen.innerHTML,trendyolSection);
+assert.doesNotMatch(screen.innerHTML,hepsiburadaSection);
+const hepsiburadaFixture=marketRows.find(row=>row.id==='hepsiburada-one');
+const refreshHome=async records=>{
+ refreshRows=records;run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');
+};
+await refreshHome([rows[1],{...trendyolFixture,hasCode:0}]);
+assert.match(screen.innerHTML,trendyolSection);
+assert.doesNotMatch(screen.innerHTML,hepsiburadaSection);
+assert.doesNotMatch(screen.innerHTML,codeAction);
+await refreshHome([rows[1],{...trendyolFixture,active:0},hepsiburadaFixture,{...rows[0],expires:1},rows[2]]);
+assert.doesNotMatch(screen.innerHTML,trendyolSection);
+assert.match(screen.innerHTML,hepsiburadaSection);
+assert.doesNotMatch(screen.innerHTML,codeAction);
+await refreshHome(rows.map(row=>({...row})));
+assert.doesNotMatch(screen.innerHTML,trendyolSection);
+assert.doesNotMatch(screen.innerHTML,hepsiburadaSection);
+assert.match(screen.innerHTML,codeAction);
+assert.match(screen.innerHTML,/Marka Kampanyaları/);
 run("view='campaigns';query='Solgar';campaignFilters.brands=['Solgar'];favorites=new Set(['live']);render()");screen.scrollTop=123;
 const beforeRefresh=refreshCalls;
 await run('refreshCampaigns(true)');assert.equal(refreshCalls,beforeRefresh,'Recent load suppresses foreground request');

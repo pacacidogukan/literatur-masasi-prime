@@ -212,6 +212,17 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(app.webViews.sliders["Kodu açmak için sağa kaydır veya sağ ok tuşunu kullan"].exists)
         tap("Geri"); home()
     }
+    func testHomeHidesSectionsWithoutLiveCampaigns() {
+        app.terminate()
+        app.launchArguments.append("--prime-no-code-campaigns")
+        app.launch()
+        home()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.staticTexts["Marka Kampanyaları"].waitForExistence(timeout: 15))
+        XCTAssertFalse(button("Trendyol kampanyalarının hepsini gör").exists)
+        XCTAssertFalse(button("Hepsiburada kampanyalarının hepsini gör").exists)
+        XCTAssertFalse(button("Kampanya kodlu tüm fırsatları gör").exists)
+    }
     func testCampaignSourceShowsConfirmedIstanbulTime() {
         login(); openSolgarCampaign()
         let web = app.webViews.firstMatch

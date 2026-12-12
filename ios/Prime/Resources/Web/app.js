@@ -346,7 +346,7 @@ function home(){return `${header()}<main class="ps-main ps-home"><div id="ps-dis
 const codeBannerArt={};
 let codeBannerIndex=0;
 function codeFeature(arr){
-const coded=spreadCampaigns(arr.filter(o=>o.hasCode),'codes');
+const coded=spreadCampaigns(arr.filter(o=>o.hasCode&&!expired(o)),'codes');
 if(!coded.length)return '';
 return `<section class="ps-codefeature" aria-label="Kampanya kodlu fırsatlar"><div class="ps-sectionheading"><h2 class="ps-codeheading">Kampanya Kodu</h2><button type="button" class="ps-seeall cursor-interaction" data-type="Kampanya Kodu" aria-label="Kampanya kodlu tüm fırsatları gör">Tümü${icon('chevron-right')}</button></div><div class="ps-coderail" aria-roledescription="kampanya slaytları">${coded.map((o,index)=>`<button type="button" data-offer="${esc(o.id)}" data-card-brand="${esc(o.brand)}" class="ps-codebanner cursor-interaction ${o.brand==='Justin Beauty'?'justin':''}" aria-label="${esc(o.brand+': '+o.title)}">${campaignImage(o,'code')}<span class="ps-nativecount ps-codecount" aria-label="${index+1}. kampanya, toplam ${coded.length}">${index+1}/${coded.length}</span></button>`).join('')}</div></section>`;
 }
@@ -424,8 +424,11 @@ function marketplaceBrandCards(items,scope){
  return cards.map((o,index)=>`<button type="button" data-offer="${esc(o.id)}" class="ps-codebanner ps-marketplace-card ${scope==='trendyol'?'ps-trendyol-card':''} cursor-interaction" aria-label="${esc(o.brand+': '+o.title)}">${campaignImage(o,'lastDay')}<span class="ps-nativecount ps-codecount" aria-label="${index+1}. marka, toplam ${cards.length}">${index+1}/${cards.length}</span></button>`).join('');
 }
 function marketplaceFeature(scope,arr){
- const {name}=marketplaceConfig[scope];const cards=marketplaceBrandCards(marketplaceOffers(scope,arr),scope);
- return `<section class="ps-codefeature ps-lastdayfeature ps-marketplacefeature ${scope==='trendyol'?'ps-trendyolfeature':''}" data-marketplace="${scope}" aria-label="${name} kampanyaları"><div class="ps-sectionheading"><h2>${name}</h2><button type="button" class="ps-seeall cursor-interaction" data-view="${scope}" aria-label="${name} kampanyalarının hepsini gör">Hepsini Gör${icon('chevron-right')}</button></div>${cards?`<div class="ps-marketplacerail ${scope==='trendyol'?'ps-trendyolrail':''}" aria-label="${name} kampanyaları">${cards}</div>`:`<p class="ps-trendyol-empty" role="status">Şu anda yayında ${name} kampanyası yok.</p>`}</section>`;
+ const live=marketplaceOffers(scope,arr);
+ if(!live.length)return '';
+ const {name}=marketplaceConfig[scope];
+ const cards=marketplaceBrandCards(live,scope);
+ return `<section class="ps-codefeature ps-lastdayfeature ps-marketplacefeature ${scope==='trendyol'?'ps-trendyolfeature':''}" data-marketplace="${scope}" aria-label="${name} kampanyaları"><div class="ps-sectionheading"><h2>${name}</h2><button type="button" class="ps-seeall cursor-interaction" data-view="${scope}" aria-label="${name} kampanyalarının hepsini gör">Hepsini Gör${icon('chevron-right')}</button></div><div class="ps-marketplacerail ${scope==='trendyol'?'ps-trendyolrail':''}" aria-label="${name} kampanyaları">${cards}</div></section>`;
 }
 function trendyolFeature(arr){return marketplaceFeature('trendyol',arr);}
 function moveLastDay(i,behavior='smooth'){const rail=root.querySelector('.ps-lastdayrail');if(!rail||!rail.children.length)return;lastDayIndex=i>=rail.children.length?nextCardIndex(rail,i,lastDayIndex):(i+rail.children.length)%rail.children.length;rail.scrollTo({left:lastDayIndex*rail.clientWidth,behavior});}
