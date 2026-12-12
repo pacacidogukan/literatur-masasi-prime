@@ -234,6 +234,18 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(time.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(web.staticTexts["Kampanya koşulları değişebilir."].exists)
     }
+    func testPastEstimateStillOpensTheCampaign() {
+        app.terminate()
+        app.launchArguments.append("--prime-expiry-fixtures")
+        app.launch()
+        login()
+        XCTAssertFalse(button("Test Markası kampanyalarını aç").exists)
+        openSolgarCampaign()
+        let web = app.webViews.firstMatch
+        let estimate = web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Tahmini kampanya bitişi")).firstMatch
+        XCTAssertTrue(estimate.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 Aralık 2024")).firstMatch.exists)
+    }
     func testNotificationsAreHidden() {
         login(); home()
         XCTAssertEqual(app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bildirimlerim")).count, 0)
