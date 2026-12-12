@@ -206,7 +206,7 @@ assert.match(run('detailAction({hasCode:false,source:"https://example.com/"})'),
 run('current={...offers[0],source:"https://example.com/promo",code:"TEST"};copyNotice=false');
 assert.match(run('detail()'),/ps-reveal/);
 assert.doesNotMatch(run('detail()'),/Kampanya sayfasına git|Satıcı sayfasına git/);
-assert.match(run('detail()'),/<summary>Kaynak bilgileri<\/summary><a href="https:\/\/example\.com\//);
+assert.match(run('detail()'),/<summary>Kaynak bilgileri<\/summary><div class="ps-sourcerows"><a href="https:\/\/example\.com\//);
 run('copyNotice=true');
 assert.match(run('detail()'),/Kod kopyalandı/);
 assert.doesNotMatch(run('detail()'),/Kampanya sayfasına git|Satıcı sayfasına git/);
@@ -215,6 +215,10 @@ run('current.source="https://example.com/";current.alternateSource=""');
 assert.match(run('detail()'),/Kaynak bilgileri/);
 assert.doesNotMatch(run('detail()'),/Kampanya sayfasına git|Satıcı sayfasına git/);
 assert.match(run('detailSource({brand:"Fixture",source:""})'),/Kaynak bilgileri/);
+assert.match(run('detailSource({brand:"Fixture",source:"https://example.com",raw:{lastSourceVerifiedAt:1733061600}})'), /Son doğrulama: <time datetime="2024-12-01T14:00:00.000Z">1 Aralık 2024, 17.00<\/time>/);
+assert.doesNotMatch(run('detailSource({brand:"Fixture",source:"",raw:{publishedAt:1733061600}})'),/Son doğrulama:/);
+assert.doesNotMatch(run('detailSource({brand:"Fixture",source:"",raw:{lastSourceVerifiedAt:Date.now()}})'),/Son doğrulama:/);
+
 run('copyNotice=false;current=null');
 const sourceOffer={brand:'Lorexa Pharma',source:'https://www.hepsiburada.com/kampanyalar/promo',raw:{channel:'Hepsiburada · Resmi Satıcı'},sourceReferences:{product:'https://www.hepsiburada.com/product',seller:'https://www.hepsiburada.com/magaza/lorexa'}};
 const sourceMarkup=run('detailSource('+JSON.stringify(sourceOffer)+')');

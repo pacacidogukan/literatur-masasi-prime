@@ -154,16 +154,26 @@ let campaignSignature='';
 function applyCampaignRows(rows){
  const signature=JSON.stringify(rows);if(signature===campaignSignature)return false;
  const position=capturePage(),previous=new Map(offers.map(o=>[o.id,o]));
+ const sameOffer=(a,b)=>JSON.stringify(a,(key,value)=>key==='lastSourceVerifiedAt'?undefined:value)===JSON.stringify(b,(key,value)=>key==='lastSourceVerifiedAt'?undefined:value);
  hydrate(rows);campaignSignature=signature;lastDayMembership=timedMembership();
  const fresh=new Map(offers.map(o=>[o.id,o]));
- for(const offer of offers){const old=previous.get(offer.id);if(old&&JSON.stringify(old.raw)===JSON.stringify(offer.raw))offer.code=old.code;}
+ for(const offer of offers){const old=previous.get(offer.id);if(old&&sameOffer(old.raw,offer.raw))offer.code=old.code;}
  const reconcile=page=>{if(!page.current)return;page.current=fresh.get(page.current.id)||null;if(page.view==='detail'&&!page.current)page.view='home';};
  for(const page of navigation)reconcile(page);
  const oldCurrent=current;reconcile(position);
  if(oldCurrent&&(!position.current||!position.current.code)){copyNotice=false;revealed=false;}
  if(settingsViews.includes(view)){current=position.current;return true;}
  if(position.view===view&&refreshFocusedSearch())return true;
- restorePage(position);return true;
+ const detailScroll=screen.querySelector('.ps-detail-scroll');
+ const detailOffset=detailScroll?.scrollTop;
+ const sourcesOpen=detailScroll?.querySelector('.ps-sheetsource')?.open;
+ restorePage(position);
+ const refreshedDetail=screen.querySelector('.ps-detail-scroll');
+ if(refreshedDetail&&detailOffset!==undefined){
+  if(sourcesOpen)refreshedDetail.querySelector('.ps-sheetsource')?.setAttribute('open','');
+  refreshedDetail.scrollTop=detailOffset;
+ }
+ return true;
 }
 async function refreshCampaigns(foreground=false){
  if(!loaded||deleteBusy||document.hidden||campaignRefreshPending)return;
@@ -573,6 +583,8 @@ function detailArtwork(o){
  const layout=`--label-x:${x/3.6}%;--label-y:${y/2.4}%;--label-w:${w/3.6}%;--label-h:${h/2.4}%`;
  return `${campaignImage(o,'detail')}<span class="ps-seller-label ps-seller-label-overlay" style="${layout}">${esc(seller.label)}</span>`;
 }
+const sourceVerificationDate=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'long'});
+const sourceVerificationTime=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function detailSource(o){
  if(o.demo)return '';
  const home=brandHomepage(o);
@@ -582,7 +594,11 @@ function detailSource(o){
   [directCampaignUrl(o.sourceReferences?.product),'Ürün referansı'],
   [seller?.url,seller?.label]
  ].filter(([url])=>url);
- return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary>${entries.length?entries.map(([url,label])=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} <span aria-hidden="true">↗</span></a>`).join(''):'<span>Markanın internet adresi doğrulanmadı.</span>'}</details>`;
+ const links=entries.map(([url,label])=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} <span aria-hidden="true">↗</span></a>`).join('');
+ const timestamp=o.raw?.lastSourceVerifiedAt;
+ const verified=Number.isSafeInteger(timestamp)&&timestamp>0&&timestamp*1000<=Date.now()?new Date(timestamp*1000):null;
+ const verification=verified?`<div>Son doğrulama: <time datetime="${verified.toISOString()}">${esc(sourceVerificationDate.format(verified))}, ${esc(sourceVerificationTime.format(verified).replace(':','.'))}</time></div>`:'';
+ return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary><div class="ps-sourcerows">${links||'<div>Markanın internet adresi doğrulanmadı.</div>'}${verification}<div>Kampanya koşulları değişebilir.</div></div></details>`;
 }
 function detail(){const o=current;const action=detailAction(o);const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"><div class="ps-nativehero">${detailArtwork(o)}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span>${esc(o.brand)}</span><span>${esc(channel)}</span></div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p>${detailSource(o)}<div class="ps-sheetdate">${icon('calendar-days')}<span>Kampanya bitiş tarihi<strong>${esc(o.expiry)}</strong></span></div></div></section></div>${action?`<div class="ps-slidefooter">${action}</div>`:''}${copyNotice?`<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kod kopyalandı"><button data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kod kopyalandı</h2><p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div></section></div>`:''}</main>`}
 function brandContent(){const arr=filteredCampaigns(campaignFilters,'brands');const names=[...new Set(arr.map(o=>o.brand))];const heading=browseResultHeading('Markalar',names.length+' marka');if(query.trim())return heading+campaignRows(arr,'Aramana uygun kampanya bulunamadı.');return heading+`<div class="ps-brandgrid">${names.map(n=>`<button class="ps-brandtile cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><img class="ps-tilelogo" loading="lazy" decoding="async" src="${logos[n]}" alt="${esc(n)} logosu"></button>`).join('')}</div>`;}

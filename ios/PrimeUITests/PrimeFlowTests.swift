@@ -212,6 +212,17 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(app.webViews.sliders["Kodu açmak için sağa kaydır veya sağ ok tuşunu kullan"].exists)
         tap("Geri"); home()
     }
+    func testCampaignSourceShowsConfirmedIstanbulTime() {
+        login(); openSolgarCampaign()
+        let web = app.webViews.firstMatch
+        let source = web.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", "Kaynak bilgileri")).firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 15), app.debugDescription)
+        source.tap()
+        let time = web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 Aralık 2024, 17.00")).firstMatch
+        XCTAssertTrue(time.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(web.staticTexts["Kampanya koşulları değişebilir."].exists)
+    }
     func testNotificationsAreHidden() {
         login(); home()
         XCTAssertEqual(app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bildirimlerim")).count, 0)
