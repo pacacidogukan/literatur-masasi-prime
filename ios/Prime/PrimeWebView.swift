@@ -267,20 +267,32 @@ struct PrimeWebView: UIViewRepresentable {
                       let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else {
                     replyHandler(nil, "Kampanyanın web adresi geçerli değil."); return
                 }
+                let fallback = (body["fallback"] as? String).flatMap { URL(string: $0) }.flatMap { home in
+                    home.scheme == "https" && home.host == host && home.port == url.port &&
+                    home.user == nil && home.password == nil &&
+                    (home.path.isEmpty || home.path == "/") && home.query == nil && home.fragment == nil ? home : nil
+                }
                 Task { @MainActor in
-                    UIApplication.shared.open(url, options: [:]) { opened in
-                        #if DEBUG
-                        if opened, ProcessInfo.processInfo.arguments.contains("--prime-ui-tests"), let view = message.webView {
-                            let container = view.window ?? view
-                            let label = UILabel(frame: CGRect(x: 8, y: 95, width: 360, height: 24))
-                            label.accessibilityIdentifier = "prime-test-external-url"
-                            label.text = url.absoluteString
-                            container.addSubview(label)
-                        }
-                        #endif
-                        if opened { replyHandler(["status":200, "data":["ok":true]], nil) }
-                        else { replyHandler(nil, "Web sitesi açılamadı. Lütfen tekrar dene.") }
+                    var target = url
+                    if let fallback, !(await Self.catalogueAvailable(url)) {
+                        target = fallback
                     }
+                    var opened = await UIApplication.shared.open(target, options: [:])
+                    if !opened, let fallback, target != fallback {
+                        target = fallback
+                        opened = await UIApplication.shared.open(target, options: [:])
+                    }
+                    #if DEBUG
+                    if opened, ProcessInfo.processInfo.arguments.contains("--prime-ui-tests"), let view = message.webView {
+                        let container = view.window ?? view
+                        let label = UILabel(frame: CGRect(x: 8, y: 95, width: 360, height: 24))
+                        label.accessibilityIdentifier = "prime-test-external-url"
+                        label.text = target.absoluteString
+                        container.addSubview(label)
+                    }
+                    #endif
+                    if opened { replyHandler(["status":200, "data":["ok":true]], nil) }
+                    else { replyHandler(nil, "Web sitesi açılamadı. Lütfen tekrar dene.") }
                 }
                 return
             }
@@ -364,6 +376,19 @@ struct PrimeWebView: UIViewRepresentable {
             try? (old + text + "\\n").write(to: file, atomically: true, encoding: .utf8)
         }
         #endif
+        private static func catalogueAvailable(_ url: URL) async -> Bool {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.timeoutIntervalForRequest = 3
+            configuration.timeoutIntervalForResource = 4
+            let session = URLSession(configuration: configuration)
+            defer { session.finishTasksAndInvalidate() }
+            var request = URLRequest(url: url)
+            request.httpMethod = "HEAD"
+            guard let (_, response) = try? await session.data(for: request),
+                  let http = response as? HTTPURLResponse else { return false }
+            // A store may disable HEAD while ordinary browser navigation works.
+            return (200..<300).contains(http.statusCode) || [405, 501].contains(http.statusCode)
+        }
         private func isLocal(_ url: URL) -> Bool {
             guard url.isFileURL, let root = webRoot else { return false }
             return url.standardizedFileURL.path.hasPrefix(root.path + "/")
