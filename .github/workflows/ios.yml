@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'ios/**'
+      - 'app-store/preflight.py'
+      - 'app-store/metadata.tr.json'
+      - 'fastlane/Fastfile'
       - 'public/**'
       - 'lib/**'
       - 'db/**'
@@ -35,6 +38,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: python3 app-store/preflight.py
       - run: node scripts/sync-artwork-contract.cjs --check
       - run: node tests/client.cjs
       - run: node tests/campaign-order.cjs
@@ -73,6 +77,45 @@ jobs:
           name: prime-artwork-audit
           path: ci-artifacts/
           retention-days: 7
+
+  store-metadata:
+    # The App Store Connect key is only available to this check on trusted main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      FASTLANE_SKIP_UPDATE_CHECK: '1'
+      FASTLANE_OPT_OUT_USAGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: '3.3'
+      - name: Install fastlane
+        run: gem install fastlane --version 2.237.0 --no-document
+      - name: Read and check live App Store Connect metadata
+        env:
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          PRIME_PRECHECK_KEY_PATH=$(mktemp "$RUNNER_TEMP/prime-precheck.XXXXXX")
+          export PRIME_PRECHECK_KEY_PATH
+          trap 'rm -f "$PRIME_PRECHECK_KEY_PATH"' EXIT
+          python3 - <<'PY'
+          import json, os
+          values = {name: os.environ[name].strip() for name in ("ASC_KEY", "ASC_KEY_ID", "ASC_ISSUER")}
+          if not all(values.values()):
+              raise SystemExit("App Store Connect credentials are incomplete")
+          with open(os.environ["PRIME_PRECHECK_KEY_PATH"], "w") as key_file:
+              json.dump({"key_id": values["ASC_KEY_ID"], "issuer_id": values["ASC_ISSUER"], "key": values["ASC_KEY"]}, key_file)
+          PY
+          unset ASC_KEY ASC_KEY_ID ASC_ISSUER
+          fastlane _2.237.0_ prime_metadata
 
   simulator:
     needs: [behavior, artwork]
@@ -163,3 +206,14 @@ jobs:
           print("PASS: unsigned iPhone Release archive built; test controls absent; bundled UI and privacy manifest present.")
           PY
 
+      - name: Report privacy declarations from the Release archive
+        run: >-
+          python3 app-store/preflight.py
+          --app build-release/Prime.xcarchive/Products/Applications/Prime.app
+          --report ci-artifacts/prime-archive-privacy.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prime-archive-privacy
+          path: ci-artifacts/prime-archive-privacy.json
+          if-no-files-found: error
+          retention-days: 14

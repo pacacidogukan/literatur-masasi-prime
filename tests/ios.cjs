@@ -218,12 +218,23 @@ run('current.source="https://example.com/";current.alternateSource=""');
 assert.match(run('detail()'),/Kaynak bilgileri/);
 assert.doesNotMatch(run('detail()'),/Kampanya sayfasına git|Satıcı sayfasına git/);
 assert.match(run('detailSource({brand:"Fixture",source:""})'),/Kaynak bilgileri/);
-assert.match(run('detailSource({brand:"Fixture",source:"https://example.com",raw:{lastSourceVerifiedAt:1733061600}})'), /Son doğrulama: <time datetime="2024-12-01T14:00:00.000Z">1 Aralık 2024, 17.00<\/time>/);
-assert.doesNotMatch(run('detailSource({brand:"Fixture",source:"",raw:{publishedAt:1733061600}})'),/Son doğrulama:/);
-assert.match(run('detailSource({brand:"Fixture",raw:{lastSourceScannedAt:1733061601,lastSourceVerifiedAt:1733061600}})'),/Son tarama: <time datetime="2024-12-01T14:00:01.000Z">/);
-assert.match(run('detailSource({brand:"Fixture",raw:{lastSourceVerifiedAt:1733061600}})'),/Son tarama: <time datetime="2024-12-01T14:00:00.000Z">/);
-assert.match(run('detailSource({brand:"Fixture",raw:{publishedAt:1733061600}})'),/Son tarama: İlk yayın kaydı/);
-assert.doesNotMatch(run('detailSource({brand:"Fixture",source:"",raw:{lastSourceVerifiedAt:Date.now()}})'),/Son doğrulama:/);
+for(const [dates,expected] of [
+ [{lastSourceVerifiedAt:1733061600},['2024-12-01T14:00:00.000Z']],
+ [{lastSourceScannedAt:1733061600,lastSourceVerifiedAt:1733061600,publishedAt:1733061600},['2024-12-01T14:00:00.000Z']],
+ [{lastSourceScannedAt:1733148000,lastSourceVerifiedAt:1733148060,publishedAt:1733061600},[
+  '2024-12-01T14:00:00.000Z','2024-12-02T14:00:00.000Z','2024-12-02T14:01:00.000Z'
+ ]],
+ [{publishedAt:1733061600,lastSourceVerifiedAt:Date.now()},['2024-12-01T14:00:00.000Z']],
+ [{},[]]
+]){
+ const source=run('detailSource('+JSON.stringify({brand:'Fixture',raw:dates})+')');
+ assert.equal((source.match(/Son tarama:/g)||[]).length,1);
+ assert.doesNotMatch(source,/Son doğrulama|İlk yayın kaydı/);
+ assert.deepEqual([...source.matchAll(/<time datetime="([^"]+)">/g)].map(match=>match[1]),expected);
+ if(expected.length===1)assert.match(source,/1 Aralık 2024, 17\.00/);
+ if(expected.length===3)assert.match(source,/01\.12\.2024 17\.00<\/time> · <time/);
+ if(!expected.length)assert.match(source,/Son tarama: Tarih kaydı bulunamadı/);
+}
 
 run('copyNotice=false;current=null');
 const sourceOffer={brand:'Lorexa Pharma',source:'https://www.hepsiburada.com/kampanyalar/promo',raw:{channel:'Hepsiburada · Resmi Satıcı'},sourceReferences:{product:'https://www.hepsiburada.com/product',seller:'https://www.hepsiburada.com/magaza/lorexa'}};
@@ -551,6 +562,9 @@ refreshRows.push({...rows[0],id:'new',offer:'New offer'});
 run('lastCampaignAttempt=Date.now()-300001');await run('refreshCampaigns()');
 assert(run("offers.some(o=>o.id==='new')"));assert.equal(run('view'),'campaigns');assert.equal(run('query'),'Solgar');assert.equal(screen.scrollTop,123);assert.deepEqual(Array.from(run('campaignFilters.brands')),['Solgar']);
 run("view='detail';current=offers.find(o=>o.id==='live');current.code='VALID';revealed=true;copyNotice=true;navigation.push(capturePage())");
+await refreshHome(refreshRows.map(r=>r.id==='live'?{...r,lastSourceScannedAt:1733061600}:r));
+assert.equal(run('current.code'),'VALID','A source-only refresh preserves the revealed code');
+assert.match(screen.innerHTML,/Son tarama: <time datetime="2024-12-01T14:00:00.000Z">/);
 refreshRows=refreshRows.filter(r=>r.id!=='live');run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');
 assert.equal(run('view'),'home');assert.equal(run('current'),null);assert.equal(run('copyNotice'),false);assert.equal(run('revealed'),false);assert.match(run('favoritesContent()'),/Henüz favorin yok/);
 run('restorePage(navigation.pop())');assert.equal(run('view'),'home','Back cannot resurrect an unpublished detail');

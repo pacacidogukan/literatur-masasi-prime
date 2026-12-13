@@ -162,7 +162,7 @@ let campaignSignature='';
 function applyCampaignRows(rows){
  const signature=JSON.stringify(rows);if(signature===campaignSignature)return false;
  const position=capturePage(),previous=new Map(offers.map(o=>[o.id,o]));
- const sameOffer=(a,b)=>JSON.stringify(a,(key,value)=>key==='lastSourceVerifiedAt'?undefined:value)===JSON.stringify(b,(key,value)=>key==='lastSourceVerifiedAt'?undefined:value);
+ const sameOffer=(a,b)=>JSON.stringify(a,(key,value)=>['lastSourceVerifiedAt','lastSourceScannedAt'].includes(key)?undefined:value)===JSON.stringify(b,(key,value)=>['lastSourceVerifiedAt','lastSourceScannedAt'].includes(key)?undefined:value);
  hydrate(rows);campaignSignature=signature;lastDayMembership=timedMembership();
  const fresh=new Map(offers.map(o=>[o.id,o]));
  for(const offer of offers){const old=previous.get(offer.id);if(old&&sameOffer(old.raw,offer.raw))offer.code=old.code;}
@@ -597,6 +597,7 @@ function detailArtwork(o){
  return `${campaignImage(o,'detail')}<span class="ps-seller-label ps-seller-label-overlay" style="${layout}">${esc(seller.label)}</span>`;
 }
 const sourceVerificationDate=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'long'});
+const compactSourceDate=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'});
 const sourceVerificationTime=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function detailSource(o){
  if(o.demo)return '';
@@ -608,14 +609,16 @@ function detailSource(o){
   [seller?.url,seller?.label]
  ].filter(([url])=>url);
  const links=entries.map(([url,label])=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} <span aria-hidden="true">↗</span></a>`).join('');
- const displayDate=(timestamp)=>Number.isSafeInteger(timestamp)&&timestamp>0&&timestamp*1000<=Date.now()?new Date(timestamp*1000):null;
- const time=(date)=>`<time datetime="${date.toISOString()}">${esc(sourceVerificationDate.format(date))}, ${esc(sourceVerificationTime.format(date).replace(':','.'))}</time>`;
- const verified=displayDate(o.raw?.lastSourceVerifiedAt);
- const scanned=displayDate(o.raw?.lastSourceScannedAt)||verified;
- const initial=displayDate(o.raw?.publishedAt);
- const scan=scanned?`<div>Son tarama: ${time(scanned)}</div>`:initial?`<div>Son tarama: İlk yayın kaydı · ${time(initial)}</div>`:'<div>Son tarama: Tarih kaydı bulunamadı.</div>';
- const verification=verified?`<div>Son doğrulama: ${time(verified)}</div>`:'';
- return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary><div class="ps-sourcerows">${links||'<div>Markanın internet adresi doğrulanmadı.</div>'}${scan}${verification}<div>Kampanya koşulları değişebilir.</div></div></details>`;
+ const isRecordedTime=timestamp=>Number.isSafeInteger(timestamp)&&timestamp>0&&timestamp*1000<=Date.now();
+ const timestamps=[o.raw?.publishedAt,o.raw?.lastSourceScannedAt,o.raw?.lastSourceVerifiedAt].filter(isRecordedTime);
+ const byMinute=new Map(timestamps.map(timestamp=>[Math.floor(timestamp/60),timestamp]));
+ const dateFormat=byMinute.size>1?compactSourceDate:sourceVerificationDate;
+ const scanTime=[...byMinute.values()].map(timestamp=>{
+  const date=new Date(timestamp*1000);
+  const shortTime=sourceVerificationTime.format(date).replace(':','.');
+  return `<time datetime="${date.toISOString()}">${esc(dateFormat.format(date))}${byMinute.size>1?' ':', '}${esc(shortTime)}</time>`;
+ }).join(' · ')||'Tarih kaydı bulunamadı.';
+ return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary><div class="ps-sourcerows">${links||'<div>Markanın internet adresi doğrulanmadı.</div>'}<div>Son tarama: ${scanTime}</div><div>Kampanya koşulları değişebilir.</div></div></details>`;
 }
 function detail(){const o=current;const action=detailAction(o);const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"><div class="ps-nativehero">${detailArtwork(o)}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span>${esc(o.brand)}</span><span>${esc(channel)}</span></div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p>${detailSource(o)}<div class="ps-sheetdate">${icon('calendar-days')}<span>${esc(o.expiryLabel)}<strong>${esc(o.expiry)}</strong></span></div></div></section></div>${action?`<div class="ps-slidefooter">${action}</div>`:''}${copyNotice?`<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kod kopyalandı"><button data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kod kopyalandı</h2><p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div></section></div>`:''}</main>`}
 function brandContent(){const arr=filteredCampaigns(campaignFilters,'brands');const names=[...new Set(arr.map(o=>o.brand))];const heading=browseResultHeading('Markalar',names.length+' marka');if(query.trim())return heading+campaignRows(arr,'Aramana uygun kampanya bulunamadı.');return heading+`<div class="ps-brandgrid">${names.map(n=>`<button class="ps-brandtile cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><img class="ps-tilelogo" loading="lazy" decoding="async" src="${logos[n]}" alt="${esc(n)} logosu"></button>`).join('')}</div>`;}

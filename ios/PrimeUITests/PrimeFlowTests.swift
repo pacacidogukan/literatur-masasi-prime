@@ -232,7 +232,9 @@ final class PrimeFlowTests: XCTestCase {
         source.tap()
         let time = web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 Aralık 2024, 17.00")).firstMatch
         XCTAssertTrue(time.waitForExistence(timeout: 15), app.debugDescription)
-        XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Son tarama")).firstMatch.exists)
+        XCTAssertEqual(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Son tarama")).count, 1)
+        XCTAssertFalse(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Son doğrulama")).firstMatch.exists)
+        XCTAssertFalse(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "İlk yayın kaydı")).firstMatch.exists)
         XCTAssertTrue(web.staticTexts["Kampanya koşulları değişebilir."].exists)
     }
     func testPastEstimateStillOpensTheCampaign() {
