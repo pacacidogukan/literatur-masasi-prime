@@ -56,6 +56,9 @@ def main():
     args = parser.parse_args()
     check_metadata()
     source = privacy_summary(MANIFEST)
+    for data_type in ("ProductInteraction", "DeviceID"):
+        require(source["collectedData"].get(data_type, {}).get("linked") is True,
+                f"{data_type} must be declared as linked while events keep a stable installation ID")
     if args.app:
         bundled = args.app / "PrivacyInfo.xcprivacy"
         manifests = sorted(args.app.rglob("PrivacyInfo.xcprivacy"))
