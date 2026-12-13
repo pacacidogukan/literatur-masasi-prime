@@ -179,14 +179,17 @@ for(const dest of ['home','brands','campaigns','trendyol','hepsiburada']){
 }
 assert.equal(run('campaignDestination({source:"https://example.com/campaign?code=x"}).url'),'https://example.com/campaign?code=x');
 for(const url of ['https://www.trendyol.com/sr?mid=1&promotions=123','https://www.hepsiburada.com/kampanyalar/offer-one'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'}).url'),url);
-for(const url of ['https://example.com/?utm_source=prime','https://example.com/faq/shipping','https://www.trendyol.com/magaza/brand','https://www.trendyol.com/sr?mid=1','https://www.hepsiburada.com/magaza/brand'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'})'),null);
+for(const url of ['https://example.com/?utm_source=prime','https://example.com/faq/shipping'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'}).url'),'https://example.com/');
+assert.equal(run('campaignDestination({source:null})'),null);
 assert.equal(run('campaignDestination({source:"https://example.com/",alternateSource:"https://example.com/products/item"}).url'),'https://example.com/products/item');
 assert.equal(run('brandHomepage({brand:"Fixture",source:"https://example.com/faq/shipping"})'),'https://example.com/');
 assert.equal(run('brandHomepage({brand:"Lorexa Pharma",source:"https://www.hepsiburada.com/magaza/lorexa-pharma"})'),'https://lorexapharma.com.tr/');
 const storedRoute=run('Object.entries(campaignRouting).find(([,route])=>route.catalog)');
 const legacyCampaign={id:storedRoute[0],title:storedRoute[1].offer,source:'https://example.com/'};
 assert.equal(run('campaignDestination('+JSON.stringify(legacyCampaign)+').url'),storedRoute[1].catalog);
-assert.equal(run('campaignDestination('+JSON.stringify({...legacyCampaign,title:'Changed campaign'})+')'),null);
+assert.equal(run('campaignDestination('+JSON.stringify({...legacyCampaign,title:'Changed campaign'})+').url'),'https://example.com/');
+assert.match(run('campaignPageAction('+JSON.stringify(legacyCampaign)+')'),/data-home-fallback=/);
+assert.doesNotMatch(run('campaignPageAction('+JSON.stringify(legacyCampaign)+')'),/ps-campaign-link-note|İlgili ürün listesi/);
 assert.equal(run('campaignDestination('+JSON.stringify({...legacyCampaign,sourceReferences:{campaign:'https://example.com/products/latest'}})+').url'),'https://example.com/products/latest');
 for(const [store,offer] of [
  ['https://www.trendyol.com/magaza/brand','https://www.trendyol.com/sr?prm=12&mid=34'],
@@ -202,7 +205,7 @@ for(const [store,offer] of [
  assert.match(run('detailAction('+JSON.stringify(withoutSeller)+')'),/disabled>Satıcı sayfasına git/);
 }
 assert.match(run('detailAction({hasCode:false,source:"https://example.com/promo"})'),/href="https:\/\/example\.com\/promo"/);
-assert.match(run('detailAction({hasCode:false,source:"https://example.com/"})'),/disabled>Kampanya sayfasına git/);
+assert.match(run('detailAction({hasCode:false,source:"https://example.com/"})'),/href="https:\/\/example\.com\/"/);
 run('current={...offers[0],source:"https://example.com/promo",code:"TEST"};copyNotice=false');
 assert.match(run('detail()'),/ps-reveal/);
 assert.doesNotMatch(run('detail()'),/Kampanya sayfasına git|Satıcı sayfasına git/);
@@ -217,6 +220,9 @@ assert.doesNotMatch(run('detail()'),/Kampanya sayfasına git|Satıcı sayfasına
 assert.match(run('detailSource({brand:"Fixture",source:""})'),/Kaynak bilgileri/);
 assert.match(run('detailSource({brand:"Fixture",source:"https://example.com",raw:{lastSourceVerifiedAt:1733061600}})'), /Son doğrulama: <time datetime="2024-12-01T14:00:00.000Z">1 Aralık 2024, 17.00<\/time>/);
 assert.doesNotMatch(run('detailSource({brand:"Fixture",source:"",raw:{publishedAt:1733061600}})'),/Son doğrulama:/);
+assert.match(run('detailSource({brand:"Fixture",raw:{lastSourceScannedAt:1733061601,lastSourceVerifiedAt:1733061600}})'),/Son tarama: <time datetime="2024-12-01T14:00:01.000Z">/);
+assert.match(run('detailSource({brand:"Fixture",raw:{lastSourceVerifiedAt:1733061600}})'),/Son tarama: <time datetime="2024-12-01T14:00:00.000Z">/);
+assert.match(run('detailSource({brand:"Fixture",raw:{publishedAt:1733061600}})'),/Son tarama: İlk yayın kaydı/);
 assert.doesNotMatch(run('detailSource({brand:"Fixture",source:"",raw:{lastSourceVerifiedAt:Date.now()}})'),/Son doğrulama:/);
 
 run('copyNotice=false;current=null');
