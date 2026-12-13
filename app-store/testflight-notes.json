@@ -1,11 +1,11 @@
 {
-  "_targetBuild": "346.1",
+  "_targetBuild": "358.1",
   "tr": {
-    "whatToTest": "Trendyol ve Hepsiburada kampanyalarında Satıcı sayfasına git düğmesi mağazanın platformdaki ana sayfasını açar. Kampanya kodlu tekliflerde kodu görmek için sağa kaydırın, Kopyala düğmesini kullanın ve onay penceresini kapatın. Kaynak bilgileri bölümünden markanın ana sayfasını açabilirsiniz.",
-    "descriptionAddition": "Prime Ayrıcalıkları ekranında Kaynak bilgileri açılır alanında mevcut kampanya, ürün ve satıcı profili bağlantılarını görebilirsiniz. Doğrulanmış satıcı statüsü Prime tasarımıyla metin olarak gösterilir."
+    "whatToTest": "Bir kampanya açıp Kaynak bilgileri bölümünü genişletin. Son tarama satırında kayıtlı ilk yayın, son tarama ve son doğrulama tarihlerini kontrol edin. Aynı tarih ve saat bir kez görünür. Kategoriler, arama, filtreler, favoriler ve varsa kod kopyalamayı iPhone ve iPad’de deneyin. Ürün listesi açılamadığında kampanya düğmesinin markanın resmî ana sayfasını açtığını kontrol edin.",
+    "descriptionAddition": "Prime Ayrıcalıkları ekranında kaynak tarihleri tek bir Son tarama satırında gösterilir. Kaynak bağlantıları aynı bölümden açılır."
   },
   "en-US": {
-    "whatToTest": "On Trendyol and Hepsiburada offers, Satıcı sayfasına git (Go to seller page) opens the seller’s storefront on that marketplace. For offers with a code, swipe right to reveal it, tap Copy, and close the confirmation sheet. The brand homepage is available under Source information.",
-    "descriptionAddition": "In Prime Ayrıcalıkları, expand Kaynak bilgileri to see the available campaign, product and seller profile links. Verified marketplace seller status appears as a Prime-style text label."
+    "whatToTest": "Open an offer and expand Kaynak bilgileri (Source information). Check the recorded publication, scan, and verification times under Son tarama (Last scan). Identical displayed times appear once. Try categories, search, filters, favorites, and copying an available code on iPhone and iPad. When the product list is unavailable, check that the campaign button opens the brand's official homepage.",
+    "descriptionAddition": "Prime Ayrıcalıkları groups the recorded source timestamps under Son tarama (Last scan). Source links are available in the same section."
   }
 }
