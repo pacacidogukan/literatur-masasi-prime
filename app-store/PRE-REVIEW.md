@@ -1,0 +1,24 @@
+# Prime App Store ön incelemesi
+
+Her adayda GitHub Actions’taki **Prime iOS checks** sonucunu ve test edilen commit’i kaydedin.
+
+| Kontrol | Kanıt |
+| --- | --- |
+| Mağaza metni | Yerel taslağın alanları ve uzunlukları. Main üzerinde fastlane precheck ile App Store Connect’te kayıtlı metin. |
+| Kullanıcı akışları | Chromium ve WebKit sonuçları, iPhone ve iPad XCUITest sonuçları, uygulama ekran görüntüleri. |
+| Gizlilik | Release arşivinden `prime-archive-privacy.json`. Bu beyanı uygulamanın ve sunucunun veri işleme davranışı, gizlilik politikası ve App Store Connect’teki App Privacy cevaplarıyla kontrol edin. Xcode Organizer’da arşivden **Generate Privacy Report** ile Apple raporunu açın. |
+| TestFlight | Apple işleme durumu ve mevcut iç test grubuna dağıtım. Fiziksel cihazdaki kurulum sonucunu ayrıca kaydedin. |
+
+## Bağımsız cihaz incelemesi
+
+Adayı iPhone ve iPad’e TestFlight’tan temiz kurun. Mağaza açıklaması ve görsellerini okuyup uygulamayı inceleme notlarına bakmadan açın. Takıldığınız noktaları kaydedin.
+
+- **2.1** · Hesap girişi olmadan açılış, Wi‑Fi ve mobil veri, bağlantı kesilmesi ve yeniden deneme. Ana Sayfa, Kampanyalar, kategori ve marka geçişleri, arama, filtreler, sıralama, favoriler ve boş sonuç.
+- **2.1 ve 2.3** · Kampanya koşulları, gerçek veya tahmini bitiş bilgisi, kaynak bağlantıları, kod açma ve kopyalama, ilgili teklif veya satıcıya geçiş ve uygulamaya dönüş. “Kaynak bilgileri” altında yalnızca bir “Son tarama” satırı bulunur. İlk yayın, son tarama ve son doğrulama tarihleri aynı satırda gösterilir. Görünen saatler aynıysa tarih tekrarlanmaz. Zamanlar Türkiye saatindedir.
+- **2.3.3** · Mağaza görsellerindeki ekran ve davranışların bu sürümde yeniden üretilebilmesi. Her cihaz ailesini kendi mağaza görselleriyle karşılaştırın.
+- **4.2, 4.3(a), 4.3(b), 4.2.6** · Kampanya keşfi, filtreleme, kaynak doğrulama ve favori akışlarında kullanıcı değerini gösteren gerçek bir örnek kaydedin. Önceki inceleme mesajındaki dokuz soruya ürün, kod/şablon kökeni ve yayıncı hakkında doğrulanabilir kanıtlarla yanıt verin.
+- **5.1 ve 5.2** · Profilde gizlilik, isteğe bağlı geri bildirim ve veri silme. App Privacy etiketleri, canlı destek, marka görselleri ve satıcı statüsü metni için kullanım izni/kaynak kayıtları.
+
+Her bulguya build numarasını, cihaz ve işletim sistemini, Apple maddesini, önem derecesini, adımları, beklenen ve gerçekleşen sonucu, ekran görüntüsünü ve yeniden test sonucunu yazın. Açılmayan uygulama, ana işlev kaybı, yanlış mağaza beyanı ve eksik yetki kanıtını gönderimden önce çözün.
+
+[App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [Cihaz kontrolü](https://developer.apple.com/help/app-review/before-submitting-for-review/test-compatible-devices/) · [App Privacy](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy)

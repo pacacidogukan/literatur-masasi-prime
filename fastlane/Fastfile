@@ -1,0 +1,9 @@
+lane :prime_metadata do
+  passed = precheck(
+    app_identifier: "com.literaturmasasi.prime",
+    api_key_path: ENV.fetch("PRIME_PRECHECK_KEY_PATH"),
+    include_in_app_purchases: false,
+    default_rule_level: :error
+  )
+  UI.user_error!("App Store Connect metadata failed precheck") unless passed
+end
