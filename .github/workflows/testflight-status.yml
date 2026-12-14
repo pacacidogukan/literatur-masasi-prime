@@ -83,13 +83,22 @@ jobs:
               const note=notes[entry.attributes.locale];
               if(!note)continue;
               const current=entry.attributes.description||'';
-              if(current.includes(note.descriptionAddition))continue;
-              const description=[current.trim(),note.descriptionAddition].filter(Boolean).join('\n\n');
-              await api('/v1/betaAppLocalizations/'+entry.id,'PATCH',{data:{type:'betaAppLocalizations',id:entry.id,attributes:{description}}});
+              const description=note.description ?? (note.descriptionAddition && !current.includes(note.descriptionAddition)
+                ? [current.trim(),note.descriptionAddition].filter(Boolean).join('\n\n') : current);
+              if(current!==description)await api('/v1/betaAppLocalizations/'+entry.id,'PATCH',{data:{type:'betaAppLocalizations',id:entry.id,attributes:{description}}});
             }
             const verified=(await api('/v1/builds/'+build.id+'/betaBuildLocalizations?limit=200')).data;
             for(const [locale,note] of Object.entries(notes)){
               if(!verified.some(item=>item.attributes.locale===locale&&item.attributes.whatsNew===note.whatToTest))throw new Error('TestFlight What to Test could not be verified for '+locale);
+            }
+            const expectedDescriptions=Object.entries(notes).filter(([,note])=>typeof note.description==='string');
+            if(expectedDescriptions.length){
+              const saved=(await api('/v1/apps/6823890365/betaAppLocalizations?limit=200')).data;
+              for(const [locale,note] of expectedDescriptions){
+                const entry=saved.find(item=>item.attributes.locale===locale);
+                if(!entry || entry.attributes.description!==note.description)throw new Error('TestFlight description was not verified for '+locale);
+              }
+              console.log('TESTFLIGHT_DESCRIPTIONS_VERIFIED '+expectedDescriptions.map(([locale])=>locale).join(','));
             }
             console.log('TESTFLIGHT_TEXT_UPDATED '+build.attributes.version);
           }
