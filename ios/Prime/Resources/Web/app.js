@@ -1066,7 +1066,7 @@ else if(d.nativeSearch){const input=root.querySelector('#ps-native-query');if(in
 else if(d.brand){brand=d.brand;type='Tümü';query='';view='brand';}
 else if(d.offer){returnView=view;current=offers.find(o=>o.id===d.offer);if(!current)return;view='detail';codeSheetOpen=false;codeCopied=false;}
 else if(d.closeCopy){closeCopySheet();return;}
-else if(d.reveal){revealCode();return;}
+else if(d.reveal){if(!e.detail||!ignoreRevealClick)revealCode();return;}
 else if(d.type){categoryScroll=root.querySelector('.ps-rounds')?.scrollLeft||0;selectedCategories=[d.type];type='Tümü';query='';view='category';}
 else if(d.like){if(!toggleFavorite(d.like))return;}
 else if(d.action==='apply'){view=returnView;}
@@ -1088,7 +1088,7 @@ function refreshFocusedSearch(){
 }
 root.addEventListener('input',e=>{if(e.target.id==='ps-favorites-query'){favoriteQuery=e.target.value;const results=root.querySelector('#ps-favorites-results');if(results)results.innerHTML=favoritesContent();if(typeof lucide!=='undefined')lucide.createIcons();return;}if(e.target.id==='ps-native-query'&&['campaigns','category',...marketplaceViews,'newest','discount'].includes(view)){query=e.target.value;const results=root.querySelector('#ps-native-results');if(results)results.innerHTML=campaignFilterResults();syncArtworkFrames();return;}if(e.target.id==='ps-native-query'){query=e.target.value;const results=root.querySelector('#ps-native-results');results.className=query.trim()?'':'ps-nativegrid';results.innerHTML=query.trim()?searchResults():nativeGroups(matchingBrands().filter(n=>campaignBrand==='Tümü'||campaignBrand===n),offers);const filters=root.querySelector('.ps-nativefilters');if(filters)filters.hidden=!!query.trim();syncArtworkFrames();return;}if(e.target.id==='ps-search'){query=e.target.value;const discoveryEl=root.querySelector('#ps-discovery');if(discoveryEl){discoveryEl.innerHTML=discovery();const categories=root.querySelector('.ps-rounds');if(categories)categories.hidden=!!query.trim();}else if(view==='brands'){const content=root.querySelector('#ps-brand-results');if(content)content.innerHTML=brandContent();}syncArtworkFrames();if(typeof lucide!=='undefined')lucide.createIcons();}});
 
-let codeDrag=null;
+let codeDrag=null,revealPress=null,ignoreRevealClick=false;
 function codeSliderTravel(thumb){
  return Math.max(1,thumb.parentElement.clientWidth-2*thumb.offsetLeft-thumb.offsetWidth);
 }
@@ -1103,6 +1103,19 @@ function resetCodeDrag(){
  if(thumb.hasPointerCapture(id))thumb.releasePointerCapture(id);
  if(thumb.isConnected)moveCodeThumb(thumb,0,1);
 }
+root.addEventListener('pointerdown',e=>{
+ const button=e.target.closest('[data-reveal]');
+ if(!button||!e.isPrimary||e.button!==0)return;
+ revealPress={id:e.pointerId,x:e.clientX,y:e.clientY};
+ ignoreRevealClick=false;
+ button.setPointerCapture?.(e.pointerId);
+});
+function checkRevealPress(e){
+ if(revealPress?.id!==e.pointerId)return;
+ if(Math.hypot(e.clientX-revealPress.x,e.clientY-revealPress.y)>=8)ignoreRevealClick=true;
+ if(e.type!=='pointermove')revealPress=null;
+}
+for(const event of ['pointermove','pointerup','pointercancel'])root.addEventListener(event,checkRevealPress);
 root.addEventListener('pointerdown',e=>{
  if(codeDrag)return;
  const thumb=e.target.closest('.ps-code-thumb');

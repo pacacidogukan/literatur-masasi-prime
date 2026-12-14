@@ -557,9 +557,11 @@ async function assertSellerPill(page,market,width){
     assert.equal(await value(),'0',message);
     assert.equal((await thumb.boundingBox()).x,start.x,message);
    }
-   for(const tapX of [rail.x+rail.width*.45,rail.x+rail.width*.95,x,x]){
+   for(const tapX of [rail.x+rail.width*.45,x]){
     await page.touchscreen.tap(tapX,y);
-    await assertAtStart('Touching the track, thumb or arrow must not move the thumb');
+    await page.getByRole('dialog',{name:'Kampanya kodu'}).waitFor();
+    await page.getByRole('button',{name:'Kod penceresini kapat'}).tap();
+    await assertAtStart('Closing the coupon sheet resets the thumb');
    }
    for(const origin of [[rail.x+rail.width*.45,y],[start.x+1,start.y+1]]){
     await page.mouse.move(...origin);
@@ -590,7 +592,9 @@ async function assertSellerPill(page,market,width){
    await page.mouse.move(end,y,{steps:10});
    assert(await thumb.isVisible(),'Holding at the end must wait for release');
    await page.mouse.up();
-   await page.locator('.ps-realcodereveal strong').filter({hasText:/^TEST$/}).waitFor();
+   const coupon=page.getByRole('dialog',{name:'Kampanya kodu'});
+   await coupon.locator('.ps-code').filter({hasText:/^TEST$/}).waitFor();
+   await coupon.getByRole('button',{name:'Kod penceresini kapat'}).tap();
   }
   for(const g of await geometry('.ps-nativehero'))assert(Math.abs(g.w/g.h-1.5)<.002);await checkDetailLayout();
   await page.getByRole('button',{name:'Geri',exact:true}).tap();await page.getByRole('button',{name:'Ana Sayfa',exact:true}).tap();
