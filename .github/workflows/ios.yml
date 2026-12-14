@@ -199,7 +199,7 @@ jobs:
           app = pathlib.Path("build-release/Prime.xcarchive/Products/Applications/Prime.app")
           info = plistlib.loads((app / "Info.plist").read_bytes())
           executable = (app / info["CFBundleExecutable"]).read_bytes()
-          for marker in (b"--prime-ui-tests", b"--reset-test-state", b"prime-test-clipboard", b"ui-trace.log", b"Test: bildirim kaydedilemedi."):
+          for marker in (b"--prime-ui-tests", b"--reset-test-state", b"prime-test-clipboard", b"prime-test-external-url", b"ui-trace.log", b"Test: bildirim kaydedilemedi."):
               assert marker not in executable, f"Test control leaked into Release: {marker!r}"
           assert (app / "Web/index.html").is_file(), "Bundled UI missing"
           assert (app / "PrivacyInfo.xcprivacy").is_file(), "Privacy manifest missing"

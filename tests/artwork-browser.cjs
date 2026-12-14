@@ -31,7 +31,7 @@ async function assertSellerPill(page,market,width){
  for(const width of [320,390,440,768,1024]){
   const page=await browser.newPage({viewport:{width,height:1000},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://artwork.test/**',route=>{const slot=path.basename(new URL(route.request().url()).pathname,'.svg'),s=contract.slots[slot]||{width:600,height:1200};route.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" width="${s.width}" height="${s.height}"><rect width="100%" height="100%" fill="#dce9dd"/><rect x="6%" y="6%" width="88%" height="88%" fill="none" stroke="#154e2b" stroke-width="3"/><text x="10%" y="20%" font-size="30">${slot}</text></svg>`});});
-  await page.addInitScript(rows=>{window.webkit={messageHandlers:{primeAPI:{postMessage:async({path,body})=>{if(path==='ui/launch-state')window.primeHeaderIsRed=body.redHeader;if(path==='open-external')window.lastExternalURL=body.url;if(path==='feedback'){(window.feedbackRequests??=[]).push(body);return window.feedbackFail?{status:503,data:{error:'Geçici hata'}}:{status:201,data:{ok:true,id:body.id}};}return {status:200,data:path==='campaigns'?{campaigns:rows}:path==='reveal'?{code:'TEST'}:{authorized:true,ok:true}}}}}};},rows);
+  await page.addInitScript(rows=>{window.webkit={messageHandlers:{primeAPI:{postMessage:async({path,body})=>{if(path==='ui/launch-state')window.primeHeaderIsRed=body.redHeader;if(path==='open-external')window.lastExternalURL=body.url;if(path==='copy')window.lastCopiedCode=body.text;if(path==='feedback'){(window.feedbackRequests??=[]).push(body);return window.feedbackFail?{status:503,data:{error:'Geçici hata'}}:{status:201,data:{ok:true,id:body.id}};}return {status:200,data:path==='campaigns'?{campaigns:rows}:path==='reveal'?{code:'TEST'}:{authorized:true,ok:true}}}}}};},rows);
   await page.goto(url);await page.getByRole('button',{name:'Ana Sayfa',exact:true}).waitFor();await page.locator('.ps-poster.large').first().waitFor();
   await page.waitForFunction(()=>[...document.querySelectorAll('.ps-poster.large img')].every(i=>i.complete&&i.naturalWidth));
   assert.equal(await page.locator('.ps-marketplacefeature').count(),0,'Empty marketplaces do not render on Home');
@@ -150,6 +150,21 @@ async function assertSellerPill(page,market,width){
    await page.getByRole('button',{name:'Favoriler',exact:true}).tap();
    await page.locator('.ps-nativefavorite [data-campaign-group="Solgar"]').waitFor({state:'detached'});
    await page.getByRole('button',{name:'Ana Sayfa',exact:true}).tap();
+  }
+  if(width===390||width===768){
+   await page.locator('.ps-poster[data-offer="valid"]').first().tap();
+   const reveal=page.getByRole('button',{name:'Kodu görmek için sağa kaydır'});
+   await reveal.tap();
+   const sheet=page.getByRole('dialog',{name:'Kampanya kodu'});
+   await sheet.waitFor();
+   assert.equal(await sheet.locator('.ps-code').innerText(),'TEST');
+   await sheet.getByRole('button',{name:'Kopyala'}).tap();
+   await page.waitForFunction(()=>window.lastCopiedCode==='TEST'&&window.lastExternalURL==='https://example.com/');
+   assert.equal(await sheet.getByRole('status').innerText(),'Kod kopyalandı');
+   await sheet.getByRole('button',{name:'Kod penceresini kapat'}).tap();
+   await sheet.waitFor({state:'detached'});
+   await reveal.waitFor();
+   await page.getByRole('button',{name:'Geri',exact:true}).tap();
   }
   await page.waitForFunction(()=>document.querySelectorAll('.ps-brandrounds button>b').length>=2);
   const {circleGap,border}=await page.evaluate(()=>{
@@ -542,9 +557,11 @@ async function assertSellerPill(page,market,width){
     assert.equal(await value(),'0',message);
     assert.equal((await thumb.boundingBox()).x,start.x,message);
    }
-   for(const tapX of [rail.x+rail.width*.45,rail.x+rail.width*.95,x,x]){
+   for(const tapX of [rail.x+rail.width*.45,x]){
     await page.touchscreen.tap(tapX,y);
-    await assertAtStart('Touching the track, thumb or arrow must not move the thumb');
+    await page.getByRole('dialog',{name:'Kampanya kodu'}).waitFor();
+    await page.getByRole('button',{name:'Kod penceresini kapat'}).tap();
+    await assertAtStart('Closing the coupon sheet resets the thumb');
    }
    for(const origin of [[rail.x+rail.width*.45,y],[start.x+1,start.y+1]]){
     await page.mouse.move(...origin);
@@ -575,7 +592,9 @@ async function assertSellerPill(page,market,width){
    await page.mouse.move(end,y,{steps:10});
    assert(await thumb.isVisible(),'Holding at the end must wait for release');
    await page.mouse.up();
-   await page.locator('.ps-realcodereveal strong').filter({hasText:/^TEST$/}).waitFor();
+   const coupon=page.getByRole('dialog',{name:'Kampanya kodu'});
+   await coupon.locator('.ps-code').filter({hasText:/^TEST$/}).waitFor();
+   await coupon.getByRole('button',{name:'Kod penceresini kapat'}).tap();
   }
   for(const g of await geometry('.ps-nativehero'))assert(Math.abs(g.w/g.h-1.5)<.002);await checkDetailLayout();
   await page.getByRole('button',{name:'Geri',exact:true}).tap();await page.getByRole('button',{name:'Ana Sayfa',exact:true}).tap();

@@ -206,12 +206,12 @@ for(const [store,offer] of [
 }
 assert.match(run('detailAction({hasCode:false,source:"https://example.com/promo"})'),/href="https:\/\/example\.com\/promo"/);
 assert.match(run('detailAction({hasCode:false,source:"https://example.com/"})'),/href="https:\/\/example\.com\/"/);
-run('current={...offers[0],source:"https://example.com/promo",code:"TEST"};copyNotice=false');
+run('current={...offers[0],source:"https://example.com/promo",code:"TEST"};codeSheetOpen=false');
 assert.match(run('detail()'),/ps-reveal/);
 assert.doesNotMatch(run('detail()'),/Kampanya sayfasına git|Satıcı sayfasına git/);
 assert.match(run('detail()'),/<summary>Kaynak bilgileri<\/summary><div class="ps-sourcerows"><a href="https:\/\/example\.com\//);
-run('copyNotice=true');
-assert.match(run('detail()'),/Kod kopyalandı/);
+run('codeSheetOpen=true');
+assert.match(run('detail()'),/role="dialog" aria-modal="true" aria-label="Kampanya kodu"/);
 assert.doesNotMatch(run('detail()'),/Kampanya sayfasına git|Satıcı sayfasına git/);
 assert.match(run('detail()'),/<details class="ps-sheetsource"><summary>Kaynak bilgileri<\/summary>/);
 run('current.source="https://example.com/";current.alternateSource=""');
@@ -233,7 +233,7 @@ for(const [dates,expected] of [
  if(!expected.length)assert.match(source,/Son tarama: Tarih kaydı bulunamadı/);
 }
 
-run('copyNotice=false;current=null');
+run('codeSheetOpen=false;current=null');
 const sourceOffer={brand:'Lorexa Pharma',source:'https://www.hepsiburada.com/kampanyalar/promo',raw:{channel:'Hepsiburada · Resmi Satıcı'},sourceReferences:{product:'https://www.hepsiburada.com/product',seller:'https://www.hepsiburada.com/magaza/lorexa'}};
 const sourceMarkup=run('detailSource('+JSON.stringify(sourceOffer)+')');
 assert.equal((sourceMarkup.match(/<a /g)||[]).length,3);
@@ -252,6 +252,10 @@ for(const [market,hash] of currentMarketplaceArt){
  assert.match(markup,new RegExp('ps-detail-pill ps-seller-label">'+market+'’da Yetkili Satıcı'));
  assert.doesNotMatch(markup,/ps-detail-pending-art/);
 }
+const knownCard={...sourceOffer,source:'https://www.trendyol.com/magaza/aveda',raw:{channel:'Trendyol · Yetkili Satıcı'}};
+const knownImage='https://example.com/creative-r2-472a9eb1f4e29bee150bdebfd7631df55a120dbaa8d23b1fbdd17e591f670826-v1.webp';
+assert.match(run('artworkSellerPill('+JSON.stringify(knownCard)+','+JSON.stringify(knownImage)+',"large")'),/ps-artwork-seller ps-detail-pill.*Trendyol’da Yetkili Satıcı/);
+assert.equal(run('artworkSellerPill('+JSON.stringify(knownCard)+',"https://example.com/revised.webp","large")'),'');
 const futureArtwork={...sourceOffer,sourceReferences:{...sourceOffer.sourceReferences,detailArtworkStandard:'prime-seller-pill-v2'}};
 assert.match(run('detailArtwork('+JSON.stringify(futureArtwork)+')'),/ps-seller-label-overlay">/);
 
@@ -272,11 +276,16 @@ for(const page of ['home','brands','campaigns']){
  clickRoute({action:'back'});assert.equal(run('view'),page);assert.equal(run('query'),'Solgar');assert.equal(screen.scrollTop,90);
 }
 run("view='home';query='';navigation.length=0;render()");
-const prior=run('capturePage()');assert.equal(prior.view,'home');run("current=offers[1];view='detail';restorePage(capturePage())");assert.match(screen.innerHTML,/Kampanya sayfasına git/);assert.equal(screen.style.overflowY,'hidden');run("view='home';render()");assert.equal(screen.style.overflowY,'auto');const railHtml=run("codeFeature(Array.from({length:37},(_,i)=>({...offers[0],id:'coupon-'+i,brand:'Brand '+i})))");assert.equal((railHtml.match(/data-offer=/g)||[]).length,37);assert.equal((railHtml.match(/ps-nativecount ps-codecount/g)||[]).length,37);assert.match(railHtml,/>1\/37<\/span>/);assert.match(railHtml,/>37\/37<\/span>/);assert.doesNotMatch(railHtml,/ps-codedots|data-code-slide/);assert.match(run('codeFeature([offers[0]])'),/>1\/1<\/span>/);assert.equal(run('codeFeature([offers[1]])'),'');const lastDayHtml=run("lastDayFeature([{...offers[0],expires:Math.floor(Date.now()/1000)+3600},{...offers[1],expires:Math.floor(Date.now()/1000)+7200}])");assert.match(lastDayHtml,/>1\/2<\/span>/);assert.match(lastDayHtml,/>2\/2<\/span>/);assert.doesNotMatch(lastDayHtml,/ps-codedots|ps-lastdaydots/);assert.equal(run('lastDayFeature(offers)'), '');const previousTimerIds=[...timers.keys()];run('pauseCardMotion(bannerTouch)');assert.equal(timers.size,2);assert.equal(previousTimerIds.filter(id=>!timers.has(id)).length,1,'Touch resets one timer only');assert([...timers.values()].some(t=>t.delay===7000));assert(run('cardMotionPauseUntil-Date.now()')<=7000);assert(run('cardMotionPauseUntil-Date.now()')>6900);assert.match(run('detailAction(offers[1])'),/Kampanya sayfasına git/);assert.doesNotMatch(run('detailAction(offers[1])'),/ps-reveal|sağa kaydır/);assert.match(run('detailAction(offers[0])'),/ps-reveal/);for(const hasCode of [0,1]){run('var giftFixture={...offers[0],hasCode:'+hasCode+",benefitCategories:['Hediyeli Alışveriş']};revealed=false");const h=run('detailAction(giftFixture)');assert.equal(/ps-reveal/.test(h),!!hasCode);assert.equal(/Kampanya sayfasına git/.test(h),!hasCode);}assert.doesNotMatch(run('filter()'),/Kullanım yöntemi|Kodlu|Kodsuz/);
+const prior=run('capturePage()');assert.equal(prior.view,'home');run("current=offers[1];view='detail';restorePage(capturePage())");assert.match(screen.innerHTML,/Kampanya sayfasına git/);assert.equal(screen.style.overflowY,'hidden');run("view='home';render()");assert.equal(screen.style.overflowY,'auto');const railHtml=run("codeFeature(Array.from({length:37},(_,i)=>({...offers[0],id:'coupon-'+i,brand:'Brand '+i})))");assert.equal((railHtml.match(/data-offer=/g)||[]).length,37);assert.equal((railHtml.match(/ps-nativecount ps-codecount/g)||[]).length,37);assert.match(railHtml,/>1\/37<\/span>/);assert.match(railHtml,/>37\/37<\/span>/);assert.doesNotMatch(railHtml,/ps-codedots|data-code-slide/);assert.match(run('codeFeature([offers[0]])'),/>1\/1<\/span>/);assert.equal(run('codeFeature([offers[1]])'),'');const lastDayHtml=run("lastDayFeature([{...offers[0],expires:Math.floor(Date.now()/1000)+3600},{...offers[1],expires:Math.floor(Date.now()/1000)+7200}])");assert.match(lastDayHtml,/>1\/2<\/span>/);assert.match(lastDayHtml,/>2\/2<\/span>/);assert.doesNotMatch(lastDayHtml,/ps-codedots|ps-lastdaydots/);assert.equal(run('lastDayFeature(offers)'), '');const previousTimerIds=[...timers.keys()];run('pauseCardMotion(bannerTouch)');assert.equal(timers.size,2);assert.equal(previousTimerIds.filter(id=>!timers.has(id)).length,1,'Touch resets one timer only');assert([...timers.values()].some(t=>t.delay===7000));assert(run('cardMotionPauseUntil-Date.now()')<=7000);assert(run('cardMotionPauseUntil-Date.now()')>6900);assert.match(run('detailAction(offers[1])'),/Kampanya sayfasına git/);assert.doesNotMatch(run('detailAction(offers[1])'),/ps-reveal|sağa kaydır/);assert.match(run('detailAction(offers[0])'),/ps-reveal/);for(const hasCode of [0,1]){run('var giftFixture={...offers[0],hasCode:'+hasCode+",benefitCategories:['Hediyeli Alışveriş']};codeSheetOpen=false");const h=run('detailAction(giftFixture)');assert.equal(/ps-reveal/.test(h),!!hasCode);assert.equal(/Kampanya sayfasına git/.test(h),!hasCode);}assert.doesNotMatch(run('filter()'),/Kullanım yöntemi|Kodlu|Kodsuz/);
  assert.equal(run("imagePoster(offers[0],'small')"),'https://example.com/compact.png');assert(requests.some(x=>x.path==='access'));assert(!source.includes('LUMA50-DEMO'));assert(!source.includes('fetch('));assert(!source.includes('unpkg.com'));assert(!screen.innerHTML.includes('Uygulamada kal'));
-run("current=offers[0];view='detail';revealed=false");assert(!run('detail()').includes('SPRING26'));assert(run('categoriesFor(current)').includes('Kampanya Kodu'));assert(!run('categoriesFor(offers[1])').includes('Kampanya Kodu'));await run('revealCode()');assert.equal(run('revealed'),true);assert(run('detail()').includes('SPRING26'));await run('copyCurrentCode()');assert.equal(requests.filter(r=>r.path==='copy').at(-1).body.text,'SPRING26');assert.equal(requests.filter(r=>r.path==='ui/launch-state').at(-1).body.dimmed,true);assert(run('copyNotice'));assert(!run('detail()').includes('Uygulamada kal'));assert(run('detail()').includes('ps-copyhandle'));
-run("closeCopySheet()");assert.equal(requests.filter(r=>r.path==='ui/launch-state').at(-1).body.dimmed,false);await run('shareCampaign()');assert.match(run('detail()'),/Kampanyayı paylaş/);assert.equal(requests.at(-1).path,'share-campaign');assert.match(requests.at(-1).body.text,/Solgar/);assert(!JSON.stringify(requests.at(-1).body).includes('SPRING26'));copyFailure=true;await run('copyCurrentCode()');assert.equal(run('copyNotice'),false);copyFailure=false;
-run("revealed=false;current.code=''");revealFailure=true;await run('revealCode()');assert.equal(run('revealed'),false);revealFailure=false;
+run("current=offers[0];view='detail';codeSheetOpen=false");assert(!run('detail()').includes('SPRING26'));assert(run('categoriesFor(current)').includes('Kampanya Kodu'));assert(!run('categoriesFor(offers[1])').includes('Kampanya Kodu'));await run('revealCode()');assert.equal(run('codeSheetOpen'),true);assert(run('detail()').includes('SPRING26'));await run('copyCurrentCode()');assert.equal(requests.filter(r=>r.path==='copy').at(-1).body.text,'SPRING26');
+assert.equal(requests.filter(r=>r.path==='open-external').at(-1).body.url,'https://example.com/campaign');
+assert.match(run('detail()'),/Kod kopyalandı/);assert.equal(requests.filter(r=>r.path==='ui/launch-state').at(-1).body.dimmed,true);assert(run('codeSheetOpen'));assert(!run('detail()').includes('Uygulamada kal'));assert(run('detail()').includes('ps-copyhandle'));
+run("closeCopySheet()");assert.equal(requests.filter(r=>r.path==='ui/launch-state').at(-1).body.dimmed,false);await run('shareCampaign()');assert.match(run('detail()'),/Kampanyayı paylaş/);assert.equal(requests.at(-1).path,'share-campaign');assert.match(requests.at(-1).body.text,/Solgar/);assert(!JSON.stringify(requests.at(-1).body).includes('SPRING26'));await run('revealCode()');const openedBeforeFailure=requests.filter(r=>r.path==='open-external').length;
+copyFailure=true;await run('copyCurrentCode()');assert.equal(run('codeSheetOpen'),true);
+assert.equal(requests.filter(r=>r.path==='open-external').length,openedBeforeFailure);
+assert.equal(run('codeCopied'),false);copyFailure=false;run('closeCopySheet()');
+run("codeSheetOpen=false;current.code=''");revealFailure=true;await run('revealCode()');assert.equal(run('codeSheetOpen'),false);revealFailure=false;
 run("discountThreshold='25'");assert.equal(run('discountOffers().length'),1);run("selectedCategories=['Sepette İndirim']");assert(run('categorypage()').includes('no-code'));assert(!run('categorypage()').includes('data-offer-id="live"'));
 run("favorites.add('live');persistFavorites()");assert(store.get('lmprime-favorites').includes('live'));assert(run('nativeFavorites()').includes('Solgar'));
 // Favorites search must stay within saved offers and must not inherit another page's query.
@@ -287,7 +296,7 @@ run("favoriteQuery='';query=''");
 for(const page of ['brands()','nativeCampaigns()','nativeFavorites()']){const html=run(page);assert.match(html,/ps-pagesearchheader/);assert.equal((html.match(/<input/g)||[]).length,1);assert.doesNotMatch(html,/data-native-search|Profili aç/);}
 assert(run('copySheetDismissal(100,400,360)'));assert(!run('copySheetDismissal(-90,100,360)'));assert(!run('copySheetDismissal(0,10,360)'));
 fail=true;await run('start()');assert(screen.innerHTML.includes('Kampanyalar yüklenemedi'));assert(!screen.innerHTML.includes('Yeni ayrıcalıklar yakında'));fail=false;await run('start()');assert.equal(run('loaded'),true);assert.equal(run('loadError'),false);
-run("current=offers[0];current.expires=1;revealed=false");const before=requests.length;await run('revealCode()');assert.equal(before,requests.length);
+run("current=offers[0];current.expires=1;codeSheetOpen=false");const before=requests.length;await run('revealCode()');assert.equal(before,requests.length);
 
 // Storage failures must preserve the previous favorite state and show a retry error.
 const originalStorageWrite=box.localStorage.setItem;
@@ -574,12 +583,12 @@ await run('refreshCampaigns(true)');assert.equal(refreshCalls,beforeRefresh,'Rec
 refreshRows.push({...rows[0],id:'new',offer:'New offer'});
 run('lastCampaignAttempt=Date.now()-300001');await run('refreshCampaigns()');
 assert(run("offers.some(o=>o.id==='new')"));assert.equal(run('view'),'campaigns');assert.equal(run('query'),'Solgar');assert.equal(screen.scrollTop,123);assert.deepEqual(Array.from(run('campaignFilters.brands')),['Solgar']);
-run("view='detail';current=offers.find(o=>o.id==='live');current.code='VALID';revealed=true;copyNotice=true;navigation.push(capturePage())");
+run("view='detail';current=offers.find(o=>o.id==='live');current.code='VALID';codeSheetOpen=true;navigation.push(capturePage())");
 await refreshHome(refreshRows.map(r=>r.id==='live'?{...r,lastSourceScannedAt:1733061600}:r));
-assert.equal(run('current.code'),'VALID','A source-only refresh preserves the revealed code');
+assert.equal(run('current.code'),'VALID','A source-only refresh preserves the codeSheetOpen code');
 assert.match(screen.innerHTML,/Son tarama: <time datetime="2024-12-01T14:00:00.000Z">/);
 refreshRows=refreshRows.filter(r=>r.id!=='live');run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');
-assert.equal(run('view'),'home');assert.equal(run('current'),null);assert.equal(run('copyNotice'),false);assert.equal(run('revealed'),false);assert.match(run('favoritesContent()'),/Henüz favorin yok/);
+assert.equal(run('view'),'home');assert.equal(run('current'),null);assert.equal(run('codeSheetOpen'),false);assert.match(run('favoritesContent()'),/Henüz favorin yok/);
 run('restorePage(navigation.pop())');assert.equal(run('view'),'home','Back cannot resurrect an unpublished detail');
 const retained=run('JSON.stringify(offers)');refreshReject=true;run('lastCampaignAttempt=0');await run('refreshCampaigns()');assert.equal(run('JSON.stringify(offers)'),retained);assert.equal(run('loaded'),true);
 const failedCalls=refreshCalls;await run('refreshCampaigns(true)');assert.equal(refreshCalls,failedCalls,'Failure does not cause a tight retry loop');refreshReject=false;
@@ -587,10 +596,10 @@ box.document.hidden=true;run('lastCampaignAttempt=0');await run('refreshCampaign
 let releaseRefresh;refreshDeferred=new Promise(resolve=>{releaseRefresh=resolve});
 run('lastCampaignAttempt=0');const pendingRefresh=run('refreshCampaigns(true)');await run('refreshCampaigns(true)');assert.equal(refreshCalls,failedCalls+1,'Concurrent foreground events share one request');
 run('campaignEpoch++');releaseRefresh({status:200,data:{campaigns:[]}});await pendingRefresh;assert.equal(run('JSON.stringify(offers)'),retained,'An old session response cannot replace the current feed');refreshDeferred=null;
-// A changed offer loses the old revealed code and gets its updated end date.
-run("query='';view='detail';current=offers.find(o=>o.id==='new');current.code='OLD';revealed=true;copyNotice=true");
+// A changed offer loses the old codeSheetOpen code and gets its updated end date.
+run("query='';view='detail';current=offers.find(o=>o.id==='new');current.code='OLD';codeSheetOpen=true;codeSheetOpen=true");
 refreshRows=refreshRows.map(r=>r.id==='new'?{...r,offer:'Updated offer',expires:Math.floor(Date.now()/1000)+3600}:r);
-run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');assert.equal(run('current.title'),'Updated offer');assert.equal(run('current.code'),'');assert.equal(run('revealed'),false);assert.equal(run('copyNotice'),false);
+run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');assert.equal(run('current.title'),'Updated offer');assert.equal(run('current.code'),'');assert.equal(run('codeSheetOpen'),false);
 // Local expiry uses the same reconciliation for current and back-stack details.
 run("navigation.push(capturePage());applyCampaignRows(offers.filter(o=>o.id!=='new').map(o=>o.raw))");assert.equal(run('view'),'home');run('restorePage(navigation.pop())');assert.equal(run('view'),'home');
 let authorized=false;
