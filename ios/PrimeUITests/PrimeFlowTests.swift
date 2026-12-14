@@ -290,8 +290,10 @@ final class PrimeFlowTests: XCTestCase {
         let brandSearch = app.webViews.textFields["Marka veya kampanya ara"].firstMatch
         brandSearch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         brandSearch.typeText("Test ayrıcalığı")
-        XCTAssertTrue(button("Solgar: Test ayrıcalığı").waitForExistence(timeout: 15))
-        tap("Solgar: Test ayrıcalığı")
+        let brandResult = button("Solgar: Test ayrıcalığı")
+        XCTAssertTrue(brandResult.waitForExistence(timeout: 15))
+        // Use a physical tap while the WKWebView search field still has focus.
+        brandResult.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.webViews.staticTexts["Prime Ayrıcalıkları"].waitForExistence(timeout: 15))
     }
     func testFavoriteAppearsImmediatelyAndSettingsOpen() {
