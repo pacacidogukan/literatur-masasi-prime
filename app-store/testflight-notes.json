@@ -1,11 +1,11 @@
 {
-  "_targetBuild": "363.1",
+  "_targetBuild": "365.1",
   "tr": {
-    "whatToTest": "1.0.1 (363.1). Kodlu bir kampanyada alt düğmeye dokunun veya sağa kaydırın. Kod paneli aşağıdan açılır ve kapatılana kadar kalır. Kopyala düğmesi kodu panoya alır ve ilgili sayfayı açar. Prime’a dönüp paneli kapatın. Trendyol ve Hepsiburada’nın kare, dikey, yatay ve detay kartlarındaki gri satıcı etiketlerini de iPhone ve iPad’de kontrol edin.",
-    "description": "Literatür Masası Prime’da dermokozmetik, kişisel bakım, gıda takviyesi ve sporcu beslenmesi kampanyalarını marka ve platforma göre keşfedin, koşulları inceleyin ve favorilerinizi kaydedin. Kod panelini düğmeye dokunarak veya sağa kaydırarak açabilirsiniz. Kopyala düğmesi kodu panoya alır ve ilgili sayfayı açar. Trendyol ve Hepsiburada kartlarında gri satıcı etiketi kullanılır. Kaynak bilgileri bölümündeki Son tarama satırı tek bir tarih ve saat gösterir."
+    "whatToTest": "1.0.1 (365.1). Kodlu bir kampanyada Kodu görmek için sağa kaydır kontrolünü kullanın. Alttan açılan panelde Kod kopyalandı bilgisini ve panoyu kontrol edin. Kampanya sayfasına git düğmesiyle ilgili sayfayı açın. Trendyol ve Hepsiburada kampanya detaylarında doğrulanmış satıcı statüsünü marka ve web sitesi kapsüllerinin yanında kontrol edin.",
+    "description": "Literatür Masası Prime’da dermokozmetik, kişisel bakım, gıda takviyesi ve sporcu beslenmesi kampanyalarını marka ve platforma göre keşfedin. Kampanya kodu açıldığında panoya kopyalanır. İlgili sayfaya kod panelindeki Kampanya sayfasına git düğmesiyle geçebilirsiniz. Doğrulanmış pazaryeri satıcı statüsü, marka ve web sitesi bilgilerinin yanında kampanya detayında gösterilir. Son tarama tek bir tarih ve saat gösterir."
   },
   "en-US": {
-    "whatToTest": "1.0.1 (363.1). Tap or swipe the code control to open the bottom sheet. Tap Copy and verify that the code is on the clipboard and the related offer or seller page opens. Return to Prime and dismiss the sheet. Check the grey seller labels on the marketplace cards and details on iPhone and iPad.",
-    "description": "Discover dermocosmetic, personal care, supplement and sports nutrition offers by brand and marketplace, read their terms, and save favorites. Tap or swipe the code control to open the coupon sheet. Copy places the code on the clipboard and opens the related page. Trendyol and Hepsiburada cards use a grey seller label. The Son tarama row in Source information shows one date and time."
+    "whatToTest": "1.0.1 (365.1). Swipe the code control on a coded campaign. Check that the code is copied to the clipboard when the sheet opens. Tap Kampanya sayfasına git in the sheet to open the related page. On verified Trendyol and Hepsiburada offers, check the third seller pill next to the brand and website.",
+    "description": "Discover dermocosmetic, personal care, supplement and sports nutrition offers by brand and marketplace. Coupon codes copy to the clipboard when revealed. Open the related page from the separate button in the coupon sheet. Verified marketplace seller status appears next to the brand and website in campaign details. Son tarama shows one date and time."
   }
 }
