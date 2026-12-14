@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import {createHash, createPrivateKey, sign} from 'node:crypto';
-import {readFileSync, readdirSync} from 'node:fs';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
 
 const appId = '6823890365';
 const origin = 'https://api.appstoreconnect.apple.com';
 const key = createPrivateKey(process.env.ASC_KEY.trim());
 const directory = new URL('./', import.meta.url);
 const draft = JSON.parse(readFileSync(new URL('metadata.tr.json', directory), 'utf8'));
+const reviewBuildFile = new URL('review-build.txt', directory);
+const reviewBuild = existsSync(reviewBuildFile) ? readFileSync(reviewBuildFile, 'utf8').trim() : draft.baseBuild;
+assert.match(reviewBuild, /^\d+\.\d+$/, 'Invalid App Store draft build number');
 const editable = new Set(['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY']);
 const base64url = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 
@@ -86,8 +89,8 @@ async function saveProduct(version, localization, app) {
   await update('/v1/appStoreReviewDetails/', review, {notes: draft.reviewNotes, demoAccountRequired: false});
 
   let build = await optional(`/v1/appStoreVersions/${version.id}/build`);
-  if (build?.attributes?.version !== draft.baseBuild) {
-    const expected = await api(`/v1/builds?filter[app]=${appId}&filter[version]=${encodeURIComponent(draft.baseBuild)}&include=preReleaseVersion&limit=10`);
+  if (build?.attributes?.version !== reviewBuild) {
+    const expected = await api(`/v1/builds?filter[app]=${appId}&filter[version]=${encodeURIComponent(reviewBuild)}&include=preReleaseVersion&limit=10`);
     const candidate = expected.data.find(row => row.attributes.processingState === 'VALID' && !row.attributes.expired &&
       expected.included?.some(train => train.id === row.relationships?.preReleaseVersion?.data?.id &&
         train.attributes.version === draft.version && train.attributes.platform === 'IOS'));
@@ -96,7 +99,7 @@ async function saveProduct(version, localization, app) {
     await api(`/v1/appStoreVersions/${version.id}/relationships/build`, 'PATCH', {type: 'builds', id: candidate.id});
     build = await optional(`/v1/appStoreVersions/${version.id}/build`);
   }
-  assert.equal(build?.attributes.version, draft.baseBuild);
+  assert.equal(build?.attributes.version, reviewBuild);
   const [saved, shared, reviewed, age, category] = await Promise.all([
     api(versionPath + localization.id), api(infoPath + localizedInfo.id), api('/v1/appStoreReviewDetails/' + review.id),
     api(`/v1/appInfos/${info.id}/ageRatingDeclaration`), api(`/v1/appInfos/${info.id}/primaryCategory`),
