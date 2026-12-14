@@ -3,6 +3,24 @@ const {chromium,webkit}=require('playwright'),fs=require('node:fs'),path=require
 const ctx={};vm.runInNewContext(fs.readFileSync('ios/ui/artwork-contract.js','utf8'),ctx);const contract=ctx.primeArtworkContract;
 const artwork=Object.fromEntries(Object.keys(contract.slots).map(s=>[s,'https://artwork.test/'+s+'.svg']));
 const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'Test ayrıcalığı',discountPercent:25,asset:'solgar.png',hasCode:1,channel:'https://example.com',expires:Math.floor(Date.now()/1000)+3600,publishedAt:Math.floor(Date.now()/1000),cardArtwork:artwork},{id:'other',benefitCategories:['Sepette İndirim'],productCategories:['care'],name:'Other',offer:'İkinci kampanya',hasCode:0,cardArtwork:artwork},{id:'legacy',productCategories:['sports'],name:'Eski format',offer:'Görseli hazırlanıyor',photo:'https://artwork.test/legacy.svg',channel:'https://example.com/campaign/legacy',hasCode:0}];
+async function assertSellerPill(page,market,width){
+ const label=page.locator('.ps-seller-label');
+ await label.waitFor();
+ assert.equal(await label.innerText(),market+'’da Yetkili Satıcı');
+ const result=await page.evaluate(()=>{
+  const seller=document.querySelector('.ps-seller-label'),brand=document.querySelector('.ps-sheetpills .ps-detail-pill');
+  const keys=['backgroundColor','color','fontFamily','fontSize','fontWeight','borderRadius','padding'];
+  const style=element=>keys.map(key=>getComputedStyle(element)[key]);
+  const image=seller.closest('.ps-nativehero').getBoundingClientRect(),badge=seller.getBoundingClientRect();
+  return {seller:style(seller),brand:style(brand),fits:badge.left>=image.left&&badge.right<=image.right&&badge.bottom<=image.bottom};
+ });
+ assert.deepEqual(result.seller,result.brand,market+' seller pill at '+width+'px');
+ assert(result.fits,market+' seller pill stays inside the artwork at '+width+'px');
+ await page.locator('.ps-sheetsource summary').tap();
+ const time=page.locator('.ps-sourcerows time');
+ assert.equal(await time.count(),1);
+ assert.equal(await time.getAttribute('datetime'),'2024-12-01T14:00:00.000Z');
+}
 (async()=>{
  const base=path.resolve('ios/Prime/Resources/Web');
  const server=http.createServer((req,res)=>{const file=path.resolve(base,'.'+req.url.split('?')[0]);if(!file.startsWith(base+path.sep)){res.writeHead(403).end();return;}try{res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':file.endsWith('.woff2')?'font/woff2':'application/octet-stream');res.end(fs.readFileSync(file));}catch{res.writeHead(404).end();}});
@@ -133,11 +151,13 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
    await page.locator('.ps-nativefavorite [data-campaign-group="Solgar"]').waitFor({state:'detached'});
    await page.getByRole('button',{name:'Ana Sayfa',exact:true}).tap();
   }
-  const circleGap=await page.locator('.ps-brandrounds button>b').evaluateAll(nodes=>{const a=nodes[0].getBoundingClientRect(),b=nodes[1].getBoundingClientRect();return b.left-a.right;});
-  assert.equal(await page.locator('.ps-brandrounds button>b').first().evaluate(el=>{
-   const style=getComputedStyle(el);
-   return [style.borderTopWidth,style.borderTopColor].join(' ');
-  }),'1px rgb(237, 237, 239)');
+  await page.waitForFunction(()=>document.querySelectorAll('.ps-brandrounds button>b').length>=2);
+  const {circleGap,border}=await page.evaluate(()=>{
+   const [first,second]=document.querySelectorAll('.ps-brandrounds button>b');
+   const style=getComputedStyle(first);
+   return {circleGap:second.getBoundingClientRect().left-first.getBoundingClientRect().right,border:[style.borderTopWidth,style.borderTopColor].join(' ')};
+  });
+  assert.equal(border,'1px rgb(237, 237, 239)');
   assert(Math.abs(circleGap-12)<.5,'Visible brand-circle gap must be halved from 24px to 12px');
   // Category artwork is a four-column square grid after the brand campaign carousel.
   const grid=page.locator('.ps-categorygrid');assert.equal(await grid.locator('button').count(),12);
@@ -578,7 +598,7 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
   {...rows[0],id:'trend-1',discountPercent:40,name:'SOVITAL',offer:'Sepette %40 indirim',hasCode:0,expires:0},
   {...rows[0],id:'trend-2',discountPercent:20,name:'Sovital',offer:'Sepette %20 indirim',hasCode:0,expires:0},
   {...rows[0],id:'trend-3',discountPercent:10,name:'TheLifeCo',offer:'Sepette %10 indirim',hasCode:0,expires:0}
- ].map(row=>({...row,channel:'Trendyol · Yetkili Satıcı',campaignPage:'https://www.trendyol.com/sr?prm=12&mid=34'}));
+ ].map(row=>({...row,channel:'Trendyol · Yetkili Satıcı',lastSourceScannedAt:1733061600,lastSourceVerifiedAt:1733061660,sourceReferences:{detailArtworkStandard:'prime-seller-pill-v2'},campaignPage:'https://www.trendyol.com/sr?prm=12&mid=34'}));
  const discountRows=[1,2].map(i=>({...rows[0],id:'discount-'+i,discountPercent:50,hasCode:0,expires:0}));
  for(const width of [320,390,768,1024]){
   const page=await browser.newPage({viewport:{width,height:900},isMobile:true,hasTouch:true});
@@ -620,6 +640,10 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
   assert(railGeometry.scroll&&Math.abs(railGeometry.ratio-1)<0.02);
   await sovital.locator('[data-offer-id="trend-1"]').tap();
   assert.equal(await page.locator('.ps-nativelist [data-offer]').count(),2);
+  await page.locator('.ps-nativelist [data-offer]').first().tap();
+  await assertSellerPill(page,'Trendyol',width);
+  await page.getByRole('button',{name:'Geri',exact:true}).tap();
+
   await page.getByRole('button',{name:'Geri',exact:true}).tap();
   const search=page.locator('#ps-native-query');
   await search.fill('TheLifeCo');
@@ -649,6 +673,12 @@ const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'T
    assert.equal(await page.locator('.ps-nativegroup').count(),2);
    const group=page.locator('.ps-nativegroup').filter({has:page.locator('[data-offer-id="'+scope+'-trend-1"]')});
    assert.equal(await group.locator('.ps-nativecount').innerText(),'1/2');
+   await group.locator('[data-offer-id="hepsiburada-trend-1"]').tap();
+   await page.locator('.ps-nativelist [data-offer]').first().tap();
+   await assertSellerPill(page,'Hepsiburada',width);
+   await page.getByRole('button',{name:'Geri',exact:true}).tap();
+   await page.getByRole('button',{name:'Geri',exact:true}).tap();
+
    await page.waitForFunction(id=>{
     const rail=document.querySelector(`[data-offer-id="${id}"]`)?.closest('.ps-nativerail');
     if(!rail||!rail.clientWidth||rail.scrollWidth<=rail.clientWidth)return false;

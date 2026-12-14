@@ -562,8 +562,14 @@ function sellerReference(o){
  const url=sellerHomepage(o,market);
  return {url,label:`${market.name}’da ${role.replace('Resmî','Resmi')}`};
 }
-// Reviewed badge bounds on the 360 by 240 reference view of each legacy detail asset.
+// Reviewed badge bounds on the 360 by 240 reference view of each previously published detail asset.
 const legacyDetailBadges={
+ 'creative-r2-ec5ee6da6e2406e74e6771da1f16797281479e3268bdeb5f4420bfb1c299a854-v1.webp':[64,64,80,18],
+ 'creative-r2-bf5c4d4c08016fe41209ec0ddd76d8e86fae4568e94bf2a4cde142246fba0542-v1.webp':[56,190,139,27],
+ 'creative-r2-0b6dae443369207bc6642f4ea9ed9712d80829f8168035e358a27941dbe89fde-v1.webp':[21,201,148,29],
+ 'creative-r2-f5cdce79c74417257024738bccdb61a3cf47b58fe2d1258b4a21e240fa69cdda-v1.webp':[100,16,115,22],
+ 'creative-r2-d4eeea305e25629a605227ab1b80644bd8c246925214b22670bd3160f4d641ff-v1.webp':[110,17,115,23],
+ 'creative-r2-d0b460228074e1437386ae1ae8faaef5c4e3eb1c286c31acda4d4834c82a7aed-v1.webp':[12,93,155,27],
  'creative-r2-b9eed19e3f0c25a90ed69882a3b6f9d2f2ecf6b81113800ac2ec98225d5d578d-v1.webp':[72,37,103,23],
  'creative-r2-cf3376e741b2c4652f9cfd628347e1eed357cd6993b32ba7bb4cc7a1ef6eef00-v1.webp':[68,46,105,21],
  'creative-r2-3586be7b88570544111d431d49b235191ad4e872b3334f193579d6dc6f89775d-v1.webp':[65,53,107,22],
@@ -587,18 +593,15 @@ function detailArtwork(o){
  if(!seller)return campaignImage(o,'detail');
  const detail=campaignArt[o.id]?.detail;
  const bounds=detail&&legacyDetailBadges[detail.split('/').at(-1)];
- if(!bounds){
-  return o.sourceReferences?.detailArtworkStandard==='prime-seller-text-v1'
-   ?campaignImage(o,'detail')
-   :`<div class="ps-detail-pending-art"><strong>${esc(o.brand)}</strong><span>${esc(o.title)}</span><span class="ps-seller-label">${esc(seller.label)}</span></div>`;
+ const label=`<span class="ps-detail-pill ps-seller-label">${esc(seller.label)}</span>`;
+ if(!bounds&&o.sourceReferences?.detailArtworkStandard!=='prime-seller-pill-v2'){
+  return `<div class="ps-detail-pending-art"><strong>${esc(o.brand)}</strong><span>${esc(o.title)}</span>${label}</div>`;
  }
- const [x,y,w,h]=bounds;
- const layout=`--label-x:${x/3.6}%;--label-y:${y/2.4}%;--label-w:${w/3.6}%;--label-h:${h/2.4}%`;
- return `${campaignImage(o,'detail')}<span class="ps-seller-label ps-seller-label-overlay" style="${layout}">${esc(seller.label)}</span>`;
+ const layout=bounds?bounds.map((value,index)=>`--label-${'xywh'[index]}:${value/(index%2?2.4:3.6)}%`).join(';'):'';
+ return `${campaignImage(o,'detail')}<div class="ps-seller-label-overlay"${layout?` style="${layout}"`:''}>${label}</div>`;
 }
-const sourceVerificationDate=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'long'});
-const compactSourceDate=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'});
-const sourceVerificationTime=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const sourceScanDate=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'long'});
+const sourceScanTime=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function detailSource(o){
  if(o.demo)return '';
  const home=brandHomepage(o);
@@ -610,17 +613,12 @@ function detailSource(o){
  ].filter(([url])=>url);
  const links=entries.map(([url,label])=>`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} <span aria-hidden="true">↗</span></a>`).join('');
  const isRecordedTime=timestamp=>Number.isSafeInteger(timestamp)&&timestamp>0&&timestamp*1000<=Date.now();
- const timestamps=[o.raw?.publishedAt,o.raw?.lastSourceScannedAt,o.raw?.lastSourceVerifiedAt].filter(isRecordedTime);
- const byMinute=new Map(timestamps.map(timestamp=>[Math.floor(timestamp/60),timestamp]));
- const dateFormat=byMinute.size>1?compactSourceDate:sourceVerificationDate;
- const scanTime=[...byMinute.values()].map(timestamp=>{
-  const date=new Date(timestamp*1000);
-  const shortTime=sourceVerificationTime.format(date).replace(':','.');
-  return `<time datetime="${date.toISOString()}">${esc(dateFormat.format(date))}${byMinute.size>1?' ':', '}${esc(shortTime)}</time>`;
- }).join(' · ')||'Tarih kaydı bulunamadı.';
+ const timestamp=[o.raw?.lastSourceScannedAt,o.raw?.lastSourceVerifiedAt,o.raw?.publishedAt].find(isRecordedTime);
+ const date=timestamp?new Date(timestamp*1000):null;
+ const scanTime=date?`<time datetime="${date.toISOString()}">${esc(sourceScanDate.format(date))}, ${esc(sourceScanTime.format(date).replace(':','.'))}</time>`:'Tarih kaydı bulunamadı.';
  return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary><div class="ps-sourcerows">${links||'<div>Markanın internet adresi doğrulanmadı.</div>'}<div>Son tarama: ${scanTime}</div><div>Kampanya koşulları değişebilir.</div></div></details>`;
 }
-function detail(){const o=current;const action=detailAction(o);const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"><div class="ps-nativehero">${detailArtwork(o)}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span>${esc(o.brand)}</span><span>${esc(channel)}</span></div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p>${detailSource(o)}<div class="ps-sheetdate">${icon('calendar-days')}<span>${esc(o.expiryLabel)}<strong>${esc(o.expiry)}</strong></span></div></div></section></div>${action?`<div class="ps-slidefooter">${action}</div>`:''}${copyNotice?`<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kod kopyalandı"><button data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kod kopyalandı</h2><p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div></section></div>`:''}</main>`}
+function detail(){const o=current;const action=detailAction(o);const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"><div class="ps-nativehero">${detailArtwork(o)}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span class="ps-detail-pill">${esc(o.brand)}</span><span class="ps-detail-pill">${esc(channel)}</span></div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p>${detailSource(o)}<div class="ps-sheetdate">${icon('calendar-days')}<span>${esc(o.expiryLabel)}<strong>${esc(o.expiry)}</strong></span></div></div></section></div>${action?`<div class="ps-slidefooter">${action}</div>`:''}${copyNotice?`<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kod kopyalandı"><button data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kod kopyalandı</h2><p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div></section></div>`:''}</main>`}
 function brandContent(){const arr=filteredCampaigns(campaignFilters,'brands');const names=[...new Set(arr.map(o=>o.brand))];const heading=browseResultHeading('Markalar',names.length+' marka');if(query.trim())return heading+campaignRows(arr,'Aramana uygun kampanya bulunamadı.');return heading+`<div class="ps-brandgrid">${names.map(n=>`<button class="ps-brandtile cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><img class="ps-tilelogo" loading="lazy" decoding="async" src="${logos[n]}" alt="${esc(n)} logosu"></button>`).join('')}</div>`;}
 function pageSearchHeader(inputId='ps-search',value=query){
  const hint='<span class="ps-searchhint" aria-hidden="true"><span><strong class="ps-wordmark">Prime</strong> içinde ara</span></span>';

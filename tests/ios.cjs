@@ -221,9 +221,7 @@ assert.match(run('detailSource({brand:"Fixture",source:""})'),/Kaynak bilgileri/
 for(const [dates,expected] of [
  [{lastSourceVerifiedAt:1733061600},['2024-12-01T14:00:00.000Z']],
  [{lastSourceScannedAt:1733061600,lastSourceVerifiedAt:1733061600,publishedAt:1733061600},['2024-12-01T14:00:00.000Z']],
- [{lastSourceScannedAt:1733148000,lastSourceVerifiedAt:1733148060,publishedAt:1733061600},[
-  '2024-12-01T14:00:00.000Z','2024-12-02T14:00:00.000Z','2024-12-02T14:01:00.000Z'
- ]],
+ [{lastSourceScannedAt:1733148000,lastSourceVerifiedAt:1733148060,publishedAt:1733061600},['2024-12-02T14:00:00.000Z']],
  [{publishedAt:1733061600,lastSourceVerifiedAt:Date.now()},['2024-12-01T14:00:00.000Z']],
  [{},[]]
 ]){
@@ -231,8 +229,7 @@ for(const [dates,expected] of [
  assert.equal((source.match(/Son tarama:/g)||[]).length,1);
  assert.doesNotMatch(source,/Son doğrulama|İlk yayın kaydı/);
  assert.deepEqual([...source.matchAll(/<time datetime="([^"]+)">/g)].map(match=>match[1]),expected);
- if(expected.length===1)assert.match(source,/1 Aralık 2024, 17\.00/);
- if(expected.length===3)assert.match(source,/01\.12\.2024 17\.00<\/time> · <time/);
+ if(expected.length)assert.match(source,/[12] Aralık 2024, 17\.00/);
  if(!expected.length)assert.match(source,/Son tarama: Tarih kaydı bulunamadı/);
 }
 
@@ -242,6 +239,22 @@ const sourceMarkup=run('detailSource('+JSON.stringify(sourceOffer)+')');
 assert.equal((sourceMarkup.match(/<a /g)||[]).length,3);
 assert.match(sourceMarkup,/Hepsiburada’da Resmi Satıcı/);
 assert.match(run('detailArtwork('+JSON.stringify({...sourceOffer,title:'%20 indirim'})+')'),/ps-detail-pending-art/);
+const currentMarketplaceArt=[
+ ['Trendyol','0b6dae443369207bc6642f4ea9ed9712d80829f8168035e358a27941dbe89fde'],
+ ['Hepsiburada','f5cdce79c74417257024738bccdb61a3cf47b58fe2d1258b4a21e240fa69cdda']
+];
+for(const [market,hash] of currentMarketplaceArt){
+ const card={...sourceOffer,id:'tracked-seller',source:`https://www.${market.toLowerCase()}.com/magaza/example`,raw:{channel:market+' · Yetkili Satıcı'}};
+ const detail='https://example.com/creative-r2-'+hash+'-v1.webp';
+ run('campaignArt["tracked-seller"]={detail:'+JSON.stringify(detail)+'}');
+ const markup=run('detailArtwork('+JSON.stringify(card)+')');
+ assert.match(markup,/ps-seller-label-overlay" style="--label-x:/);
+ assert.match(markup,new RegExp('ps-detail-pill ps-seller-label">'+market+'’da Yetkili Satıcı'));
+ assert.doesNotMatch(markup,/ps-detail-pending-art/);
+}
+const futureArtwork={...sourceOffer,sourceReferences:{...sourceOffer.sourceReferences,detailArtworkStandard:'prime-seller-pill-v2'}};
+assert.match(run('detailArtwork('+JSON.stringify(futureArtwork)+')'),/ps-seller-label-overlay">/);
+
 assert.doesNotMatch(run('detailSource('+JSON.stringify({...sourceOffer,sourceReferences:{seller:'https://example.org/magaza/fake'}})+')'),/Resmi Satıcı|example\.org/);
 run('hydrate('+JSON.stringify(rows)+');campaignFilters=emptyCampaignFilters();selectedCategories=[];view="home";query="";navigation.length=0');
 // The native frame reserves each exact ratio with an in-flow replaced element, even before images load.

@@ -3,7 +3,7 @@ name: Save App Store text draft
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/store-draft.yml', 'app-store/metadata.tr.json', 'app-store/sync-connect.mjs']
+    paths: ['.github/workflows/store-draft.yml', 'app-store/metadata.tr.json', 'app-store/review-build.txt', 'app-store/sync-connect.mjs']
   workflow_dispatch:
 
 permissions:
