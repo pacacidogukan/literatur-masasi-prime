@@ -391,14 +391,15 @@ final class PrimeFlowTests: XCTestCase {
         let end = window.withOffset(CGVector(dx: trackEnd - app.frame.minX, dy: offsetY))
         start.press(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue(app.webViews.staticTexts["SPRING26"].waitForExistence(timeout: 15))
-        let copy = button("Kopyala")
-        XCTAssertTrue(copy.waitForExistence(timeout: 15))
-        // Use window coordinates for the fixed WKWebView footer's physical tap.
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: copy.frame.midX, dy: copy.frame.midY)).tap()
         let clipboard = app.staticTexts["prime-test-clipboard"]
         XCTAssertTrue(clipboard.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertEqual(clipboard.label, "SPRING26")
+        XCTAssertTrue(app.webViews.staticTexts["Kod kopyalandı"].waitForExistence(timeout: 15))
         let destination = app.staticTexts["prime-test-external-url"]
+        XCTAssertFalse(destination.exists)
+        let visit = app.webViews.links["Kampanya sayfasına git"].firstMatch
+        XCTAssertTrue(visit.waitForExistence(timeout: 15))
+        visit.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(destination.waitForExistence(timeout: 15))
         XCTAssertEqual(destination.label, "https://example.com/prime-test")
         XCTAssertTrue(code.exists)

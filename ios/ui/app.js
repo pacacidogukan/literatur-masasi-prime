@@ -142,7 +142,7 @@ function campaignEnd(c){
 function asset(value){const v=String(value||'');if(/^[\w.-]+\.(png|jpg|jpeg|webp|svg)$/.test(v))return 'assets/'+v;if(/^assets\/[\w.\/-]+$/.test(v))return v;try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}}
 function website(value){try{const u=new URL(String(value||''));return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}}
 function showError(message){const note=document.createElement('p');note.className='ps-copyerror';note.setAttribute('role','alert');note.textContent=message;(screen.querySelector('.ps-copydialog')||screen.querySelector('.ps-slidefooter')||screen).append(note);}
-async function revealCode(){if(revealBusy||codeSheetOpen||!current?.hasCode||expired(current))return;const campaign=current;revealBusy=true;try{const r=await server('reveal',{id:campaign.id,analytics:analyticsContext()});if(!offers.includes(campaign)||r.expired||expired(campaign))throw Error('Kampanya sona erdi.');if(!String(r.code||'').trim())throw Error('Kampanya kodu bulunamadı.');campaign.code=String(r.code);if(current===campaign&&view==='detail'){codeSheetOpen=true;codeCopied=false;render();const sheet=screen.querySelector('.ps-copydialog');if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)sheet?.animate?.([{translate:'0 100%'},{translate:'0 0'}],{duration:180,easing:'ease-out'});screen.querySelector('.ps-copyhandle')?.focus();}}catch(e){trackAnalytics('reveal_error',campaign.id);if(current===campaign&&view==='detail')showError(e.message);}finally{revealBusy=false;}}
+async function revealCode(){if(revealBusy||codeSheetOpen||!current?.hasCode||expired(current))return;const campaign=current;revealBusy=true;try{const r=await server('reveal',{id:campaign.id,analytics:analyticsContext()});if(!offers.includes(campaign)||r.expired||expired(campaign))throw Error('Kampanya sona erdi.');if(!String(r.code||'').trim())throw Error('Kampanya kodu bulunamadı.');campaign.code=String(r.code);if(current===campaign&&view==='detail'){codeSheetOpen=true;codeCopied=false;render();const sheet=screen.querySelector('.ps-copydialog');if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)sheet?.animate?.([{translate:'0 100%'},{translate:'0 0'}],{duration:180,easing:'ease-out'});screen.querySelector('.ps-copyhandle')?.focus();await copyCurrentCode();}}catch(e){trackAnalytics('reveal_error',campaign.id);if(current===campaign&&view==='detail')showError(e.message);}finally{revealBusy=false;}}
 function inferBenefits(c){if(Array.isArray(c.benefitCategories))return c.benefitCategories;const text=(c.offer+' '+c.description+' '+c.conditions).toLocaleLowerCase('tr');const rules=[['Sepette İndirim',/sepette.{0,30}indirim|sepet.{0,25}tl indirim/],['Ürün İndirimleri',/%\s*\d+.{0,15}indirim/],['İkinci Ürüne İndirim',/ikinci ürün|2\. ürün/],['Çoklu Alım ve Setler',/\bset|çoklu alım|\d+ alana/],['Hediyeli Alışveriş',/hediye/],['İlk Alışveriş',/ilk (alışveriş|sipariş)/],['Puan ve Para İadesi',/puan|para iadesi|cashback/],['Kargo Avantajı',/ücretsiz kargo|kargo bedava/],['Üyelere Özel',/üyelere özel|yeni üye/],['Ödeme Avantajları',/havale|taksit/]];return rules.filter(([,r])=>r.test(text)).map(([name])=>name);}
 function isRetiredMarketplace(c){
  const channel=String(c.channel||'').trim();
@@ -218,27 +218,22 @@ async function copyCurrentCode(){
  const campaign=current;
  if(copyBusy||view!=='detail'||!codeSheetOpen||!campaign?.code||expired(campaign))return;
  copyBusy=true;
+ let copySucceeded=false;
  try{
-  try{await server('copy',{text:campaign.code});}
-  catch{
-   trackAnalytics('copy_error',campaign.id);
-   if(codeSheetOpen&&view==='detail'&&current?.id===campaign.id)showError('Kod panoya kopyalanamadı. Tekrar deneyebilirsin.');
-   return;
-  }
+  await server('copy',{text:campaign.code});
+  copySucceeded=true;
   trackAnalytics('copy_success',campaign.id);
-  if(!codeSheetOpen||view!=='detail'||current?.id!==campaign.id||current.code!==campaign.code||expired(current))return;
-  codeCopied=true;
-  const status=screen.querySelector('.ps-coupon-status');
-  if(status)status.textContent='Kod kopyalandı';
-  const destination=campaign.demo?null:campaignLink(current);
-  if(!destination?.url)return;
-  trackAnalytics('store_click',campaign.id);
-  try{await server('open-external',destination);trackAnalytics('store_open',campaign.id);}
-  catch(e){
-   trackAnalytics('store_error',campaign.id);
-   if(codeSheetOpen&&view==='detail'&&current?.id===campaign.id)showError(e.message);
-  }
+ }catch{
+  trackAnalytics('copy_error',campaign.id);
  }finally{copyBusy=false;}
+ if(!codeSheetOpen||view!=='detail'||current?.id!==campaign.id||current.code!==campaign.code||expired(current))return;
+ codeCopied=copySucceeded;
+ const dialog=screen.querySelector('.ps-copydialog');
+ const status=dialog?.querySelector('.ps-coupon-status');
+ if(status)status.textContent=codeCopied?'Kod kopyalandı':'Kod panoya kopyalanamadı. Tekrar deneyebilirsin.';
+ const retry=dialog?.querySelector('[data-copy-preview]');
+ if(retry)retry.hidden=codeCopied;
+ if(codeCopied&&document.activeElement===retry)dialog?.querySelector('a, [data-close-copy]')?.focus();
 }
 const icon=n=>iconMarkup[n]||iconMarkup.tag||'';
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -302,80 +297,97 @@ const posterHeadlines={
 'justin-club':['Her 1 TL’ye','1 puan']
 };
 function imagePoster(o,size="large"){const format=size==="square"?"square":size==="detail"?"detail":size==="large"?"large":"compact";return campaignArt[o.id]?.[format]||'';}
-// Bundled artwork updates are bound to the exact previously approved feed files.
-const trendyolSourcePrefix='https://prime-campaign-editor.pacacidogukan.chatgpt.site/assets/';
-const composedTrendyolArtwork=new Map([
- ['thelifeco-trendyol-30931485-compact-v1.webp','trendyol-30931485-compact-composed-v1.webp'],
- ['thelifeco-trendyol-30931485-detail-v1.webp','trendyol-30931485-detail-composed-v1.webp'],
- ['thelifeco-trendyol-30931485-large-v1.webp','trendyol-30931485-large-composed-v1.webp'],
- ['thelifeco-trendyol-31197362-compact-v1.webp','trendyol-31197362-compact-composed-v1.webp'],
- ['thelifeco-trendyol-31197362-detail-v1.webp','trendyol-31197362-detail-composed-v1.webp'],
- ['thelifeco-trendyol-31197362-large-v1.webp','trendyol-31197362-large-composed-v1.webp'],
- ['thelifeco-trendyol-31197363-compact-v1.webp','trendyol-31197363-compact-composed-v1.webp'],
- ['thelifeco-trendyol-31197363-detail-v1.webp','trendyol-31197363-detail-composed-v1.webp'],
- ['thelifeco-trendyol-31197363-large-v1.webp','trendyol-31197363-large-composed-v1.webp'],
- ['thelifeco-trendyol-31197364-compact-v1.webp','trendyol-31197364-compact-composed-v1.webp'],
- ['thelifeco-trendyol-31197364-detail-v1.webp','trendyol-31197364-detail-composed-v1.webp'],
- ['thelifeco-trendyol-31197364-large-v1.webp','trendyol-31197364-large-composed-v1.webp'],
- ['creative-sovital-31702571-compact-v1.webp','trendyol-31702571-compact-composed-v1.webp'],
- ['creative-sovital-31702571-detail-v1.webp','trendyol-31702571-detail-composed-v1.webp'],
- ['creative-sovital-31702571-large-v1.webp','trendyol-31702571-large-composed-v1.webp'],
- ['creative-sovital-31702571-lastday-v1.webp','trendyol-31702571-lastDay-composed-v1.webp'],
- ['creative-sovital-31702571-square-v1.webp','trendyol-31702571-square-composed-v1.webp'],
- ['thelifeco-trendyol-31197363-lastday-v1.webp','trendyol-31197363-lastDay-composed-v1.webp'],
- ['thelifeco-trendyol-31197363-square-v1.webp','trendyol-31197363-square-composed-v1.webp'],
- ['thelifeco-trendyol-31197364-lastday-v1.webp','trendyol-31197364-lastDay-composed-v1.webp'],
- ['thelifeco-trendyol-31197364-square-v1.webp','trendyol-31197364-square-composed-v1.webp'],
- ['thelifeco-trendyol-30931485-lastday-v1.webp','trendyol-30931485-lastDay-composed-v1.webp'],
- ['thelifeco-trendyol-30931485-square-v1.webp','trendyol-30931485-square-composed-v1.webp'],
- ['thelifeco-trendyol-31197362-lastday-v1.webp','trendyol-31197362-lastDay-composed-v1.webp'],
- ['thelifeco-trendyol-31197362-square-v1.webp','trendyol-31197362-square-composed-v1.webp']
-].map(([source,bundled])=>[trendyolSourcePrefix+source,bundled]));
-// Exact immutable artwork files whose previous seller marks were reviewed at card size.
-const publishedCardSellerBounds={
- 'creative-r2-0a01fd81fbae0b9829f5c29de805bb0ee082172c2919e3d14361e7ad1901e36a-v1.webp':[37,204,264,122],
- 'creative-r2-472a9eb1f4e29bee150bdebfd7631df55a120dbaa8d23b1fbdd17e591f670826-v1.webp':[68,133,591,64],
- 'creative-r2-17ecc2ca521de75bd4cac72b7321fb3ca75366bdcd66cd267d2aff47b2b26578-v1.webp':[58,127,602,64],
- 'creative-r2-84f2802e9cdb95005aceba588c930ae1841d3af54ea4d9296471552fcdf27b1c-v1.webp':[44,153,353,61],
- 'creative-r2-003c23ad2ee0e173adc26ee46c25859c949f6b70bff1abe392938f41801c1a8d-v1.webp':[75,796,349,173],
- 'creative-r2-5f12894f0431940f8400122e59421e70798c601f116cf1af30e10566922265c8-v1.webp':[159,876,686,94],
- 'creative-r2-b7b153ff1a1d65fbe9f3dce54f61c00048654f61155f6c1b727e44f9e750cfed-v1.webp':[91,870,805,103],
- 'creative-r2-19511d70cc0d95eefb01dc29cbea9da749b52a1ba6b09ae4f490fd30689fb143-v1.webp':[64,854,603,105],
- 'creative-r2-d9ec0ce0fdbe38ea5b16dc3b8dac3632801997256309680987e075319dd69a6a-v1.webp':[556,745,319,204],
- 'creative-r2-90ad6e5600fff69644938dd7c8326af90b17070f4e554860a3d6dc818f81405e-v1.webp':[191,424,645,85],
- 'creative-r2-33ebf635122828bf399d20269d5a92d957ddc366a906aeda4b4f59f9258ce576-v1.webp':[108,879,793,112],
- 'creative-r2-7d5269d626cc667d3cdc501f1008d9b3deece4b129e93de057e2f46e25a5cf54-v1.webp':[241,847,522,102],
- 'creative-r2-e4636e9d0d83b11ab7ce3f245e67c8088fcd1382af31631e824b4497372b935e-v1.webp':[417,0,325,204],
- 'creative-r2-c6f3e67733135a4ea56f30b145aee1c26eadf81d3edf9454a756b674a28562a7-v1.webp':[505,61,468,58],
- 'creative-r2-966ff1a156a96b0513ae13265667c0839b9a212618e4f38344bb20ac155b0ebe-v1.webp':[378,27,581,88],
- 'creative-r2-1fb77cc8c06ab7f04e10fc612707849eee6e419eb1952b8080fb9f8858a0f32a-v1.webp':[420,58,519,105],
- 'creative-r2-6b1d716f5a79df3f77301f828d94af83ee085d98ea5d8e4a3e802c8c611e8a3f-v1.webp':[224,31,325,163],
- 'creative-r2-43b287c79185004396d27f4797aba35128c2142146769febe4ce71ec55017d55-v1.webp':[341,48,586,82],
- 'creative-r2-65dc113c856c3f54199b9f0004dfdc34ff4786146655d15e222d06754ce5b972-v1.webp':[373,15,581,91],
- 'creative-r2-de3c202b946cec22ebe5f29fe8a2bd9e937b7b62c01b5b30ce15af5361cc61aa-v1.webp':[363,58,522,98],
- 'creative-r2-84cb1cbda68c129b490cd6fbb5b587cb1d4630090a19ad27a9f084124d72cbfe-v1.webp':[495,663,403,245],
- 'creative-r2-881477711c302826fd37960bd623038b3587b63d860a438ef5fba07e6da33ba9-v1.webp':[164,452,668,91],
- 'creative-r2-9b8ca9d5e3d9ede44412cd645f3dd3f77eac286af683036bc95964f107faaa32-v1.webp':[116,873,763,112],
- 'creative-r2-a56d01bc500024301bcb5bbee04b0ffb7375c7b3913375ce5f0461c1d7af9d02-v1.webp':[420,431,539,136],
-};
-function artworkSellerPill(o,url,slot){
- if(!url||slot==='detail')return '';
- const bounds=publishedCardSellerBounds[url.split('/').at(-1)];
- const seller=bounds&&sellerReference(o);
- if(!seller)return '';
- const layout=bounds.map((value,index)=>`--label-${'xywh'[index]}:${value/10}%`).join(';');
- return `<span aria-hidden="true" class="ps-artwork-seller ps-detail-pill" style="${layout}">${esc(seller.label)}</span>`;
+// Immutable files reviewed under the former artwork policy contain seller badges.
+const artworkWithSellerBadges=new Set([
+ 'creative-r2-0a01fd81fbae0b9829f5c29de805bb0ee082172c2919e3d14361e7ad1901e36a-v1.webp',
+ 'creative-r2-472a9eb1f4e29bee150bdebfd7631df55a120dbaa8d23b1fbdd17e591f670826-v1.webp',
+ 'creative-r2-17ecc2ca521de75bd4cac72b7321fb3ca75366bdcd66cd267d2aff47b2b26578-v1.webp',
+ 'creative-r2-84f2802e9cdb95005aceba588c930ae1841d3af54ea4d9296471552fcdf27b1c-v1.webp',
+ 'creative-r2-003c23ad2ee0e173adc26ee46c25859c949f6b70bff1abe392938f41801c1a8d-v1.webp',
+ 'creative-r2-5f12894f0431940f8400122e59421e70798c601f116cf1af30e10566922265c8-v1.webp',
+ 'creative-r2-b7b153ff1a1d65fbe9f3dce54f61c00048654f61155f6c1b727e44f9e750cfed-v1.webp',
+ 'creative-r2-19511d70cc0d95eefb01dc29cbea9da749b52a1ba6b09ae4f490fd30689fb143-v1.webp',
+ 'creative-r2-d9ec0ce0fdbe38ea5b16dc3b8dac3632801997256309680987e075319dd69a6a-v1.webp',
+ 'creative-r2-90ad6e5600fff69644938dd7c8326af90b17070f4e554860a3d6dc818f81405e-v1.webp',
+ 'creative-r2-33ebf635122828bf399d20269d5a92d957ddc366a906aeda4b4f59f9258ce576-v1.webp',
+ 'creative-r2-7d5269d626cc667d3cdc501f1008d9b3deece4b129e93de057e2f46e25a5cf54-v1.webp',
+ 'creative-r2-e4636e9d0d83b11ab7ce3f245e67c8088fcd1382af31631e824b4497372b935e-v1.webp',
+ 'creative-r2-c6f3e67733135a4ea56f30b145aee1c26eadf81d3edf9454a756b674a28562a7-v1.webp',
+ 'creative-r2-966ff1a156a96b0513ae13265667c0839b9a212618e4f38344bb20ac155b0ebe-v1.webp',
+ 'creative-r2-1fb77cc8c06ab7f04e10fc612707849eee6e419eb1952b8080fb9f8858a0f32a-v1.webp',
+ 'creative-r2-6b1d716f5a79df3f77301f828d94af83ee085d98ea5d8e4a3e802c8c611e8a3f-v1.webp',
+ 'creative-r2-43b287c79185004396d27f4797aba35128c2142146769febe4ce71ec55017d55-v1.webp',
+ 'creative-r2-65dc113c856c3f54199b9f0004dfdc34ff4786146655d15e222d06754ce5b972-v1.webp',
+ 'creative-r2-de3c202b946cec22ebe5f29fe8a2bd9e937b7b62c01b5b30ce15af5361cc61aa-v1.webp',
+ 'creative-r2-84cb1cbda68c129b490cd6fbb5b587cb1d4630090a19ad27a9f084124d72cbfe-v1.webp',
+ 'creative-r2-881477711c302826fd37960bd623038b3587b63d860a438ef5fba07e6da33ba9-v1.webp',
+ 'creative-r2-9b8ca9d5e3d9ede44412cd645f3dd3f77eac286af683036bc95964f107faaa32-v1.webp',
+ 'creative-r2-a56d01bc500024301bcb5bbee04b0ffb7375c7b3913375ce5f0461c1d7af9d02-v1.webp',
+ 'creative-r2-ec5ee6da6e2406e74e6771da1f16797281479e3268bdeb5f4420bfb1c299a854-v1.webp',
+ 'creative-r2-bf5c4d4c08016fe41209ec0ddd76d8e86fae4568e94bf2a4cde142246fba0542-v1.webp',
+ 'creative-r2-0b6dae443369207bc6642f4ea9ed9712d80829f8168035e358a27941dbe89fde-v1.webp',
+ 'creative-r2-f5cdce79c74417257024738bccdb61a3cf47b58fe2d1258b4a21e240fa69cdda-v1.webp',
+ 'creative-r2-d4eeea305e25629a605227ab1b80644bd8c246925214b22670bd3160f4d641ff-v1.webp',
+ 'creative-r2-d0b460228074e1437386ae1ae8faaef5c4e3eb1c286c31acda4d4834c82a7aed-v1.webp',
+ 'creative-r2-b9eed19e3f0c25a90ed69882a3b6f9d2f2ecf6b81113800ac2ec98225d5d578d-v1.webp',
+ 'creative-r2-cf3376e741b2c4652f9cfd628347e1eed357cd6993b32ba7bb4cc7a1ef6eef00-v1.webp',
+ 'creative-r2-3586be7b88570544111d431d49b235191ad4e872b3334f193579d6dc6f89775d-v1.webp',
+ 'creative-r2-9d5f90d7bed0e4833c97afd776a4cd60f877012a5eb4cda0d00031aba1c27491-v1.webp',
+ 'creative-r2-c8c2da43ba169f3feffb9f4e11296537288ba73bb096573f24581db84f6fd2f6-v1.webp',
+ 'creative-r2-6b6cd7ca4f9890ede7a153d79acf1a2263149b41bdd3bd7bbe463deca977e0dd-v1.webp',
+ 'creative-r2-16174271eef0ffd243ce21dc66f3f6b80218d8260f7d659ffd9c808efff094da-v1.webp',
+ 'creative-r2-011e2002a617eed1f1bc621c82106e368e4cc1bb7c608b1f3188848978ce9e8f-v1.webp',
+ 'creative-r2-5d6624aa291a111c0afefb0e435c1dcd9483362798613836b887b2c2ebf30d5e-v1.webp',
+ 'creative-r2-2ff3fe5a2f5d6e2d4a68748d6f876bcbe5f1d6273f2c54e5c1b7c4f4d261ba51-v1.webp',
+ 'creative-r2-a157b4404c8a89ab44b277b26b31ab10d7abd1375f492486b27f0a211bc98ead-v1.webp',
+ 'creative-r2-99181a22aec557302a80b47a15229742e7fe0fe084981c7c13da54bb74131828-v1.webp',
+ 'creative-r2-f3b2f12160a7143bd3bc8d1bf46b92d1224a554e01dd03219e3815cb74efcf9e-v1.webp',
+ 'creative-r2-81f5016b84aa740bda8e942fa53ddfaa4530a03124616a1d8fc2fdea89643a58-v1.webp',
+ 'creative-r2-aeabb6f25dd5454ef024a1d097cc74f8e5093250f7d573679595b933b5bc54c7-v1.webp',
+ 'creative-r2-82ce4fce9a47e03d0f12d633bcc92ffc8981e5de0036af7a2a0c6bbda67b8504-v1.webp',
+ 'creative-r2-ecf48b56a34569b470697153c57f76458eca4e436bbd7b372eede42d39a79555-v1.webp',
+ 'thelifeco-trendyol-30931485-compact-v1.webp',
+ 'thelifeco-trendyol-30931485-detail-v1.webp',
+ 'thelifeco-trendyol-30931485-large-v1.webp',
+ 'thelifeco-trendyol-31197362-compact-v1.webp',
+ 'thelifeco-trendyol-31197362-detail-v1.webp',
+ 'thelifeco-trendyol-31197362-large-v1.webp',
+ 'thelifeco-trendyol-31197363-compact-v1.webp',
+ 'thelifeco-trendyol-31197363-detail-v1.webp',
+ 'thelifeco-trendyol-31197363-large-v1.webp',
+ 'thelifeco-trendyol-31197364-compact-v1.webp',
+ 'thelifeco-trendyol-31197364-detail-v1.webp',
+ 'thelifeco-trendyol-31197364-large-v1.webp',
+ 'creative-sovital-31702571-compact-v1.webp',
+ 'creative-sovital-31702571-detail-v1.webp',
+ 'creative-sovital-31702571-large-v1.webp',
+ 'creative-sovital-31702571-lastday-v1.webp',
+ 'creative-sovital-31702571-square-v1.webp',
+ 'thelifeco-trendyol-31197363-lastday-v1.webp',
+ 'thelifeco-trendyol-31197363-square-v1.webp',
+ 'thelifeco-trendyol-31197364-lastday-v1.webp',
+ 'thelifeco-trendyol-31197364-square-v1.webp',
+ 'thelifeco-trendyol-30931485-lastday-v1.webp',
+ 'thelifeco-trendyol-30931485-square-v1.webp',
+ 'thelifeco-trendyol-31197362-lastday-v1.webp',
+ 'thelifeco-trendyol-31197362-square-v1.webp',
+]);
+function artworkForDisplay(o,source,slot){
+ if(!source)return '';
+ const standard=o.sourceReferences?.detailArtworkStandard;
+ const hasLegacyBadge=artworkWithSellerBadges.has(source.split('/').at(-1))
+  ||standard==='prime-seller-text-v1'||(standard==='prime-seller-pill-v2'&&slot!=='detail');
+ return hasLegacyBadge&&campaignMarket(o)?'':source;
 }
 function campaignImage(o,slot,extra=''){
  const m=artworkContract.slots[slot];
  const source=slot==='code'?codeBannerArt[o.id]:slot==='lastDay'?lastDayArt[o.id]:campaignArt[o.id]?.[slot];
- const composed=o.raw.channel==='Trendyol · Yetkili Satıcı'?composedTrendyolArtwork.get(source):undefined;
- const url=o.artworkReady?asset(composed||source):'';
+ const url=o.artworkReady?asset(artworkForDisplay(o,source,slot)):'';
  const spacer=`<svg class="ps-artwork-spacer" width="${m.width}" height="${m.height}" viewBox="0 0 ${m.width} ${m.height}" aria-hidden="true" focusable="false"></svg>`;
  const fallback=`<span class="ps-artworkfallback" role="img" aria-label="${esc(o.brand+' kampanya görseli hazırlanıyor')}"><b>${esc(o.brand)}</b><span>${esc(o.title)}</span></span>`;
  // A brand logo is a safe list thumbnail while a complete reviewed set is pending.
  if(!url&&slot==='square'&&logos[o.brand])return `<span class="ps-artwork-frame ps-logo-fallback ${extra}" data-artwork-slot="square">${spacer}<img src="${esc(logos[o.brand])}" alt="${esc(o.brand)} logosu" loading="lazy">${fallback}</span>`;
- return `<span class="ps-artwork-frame ${extra}" data-artwork-slot="${slot}" data-artwork-state="${url?'pending':'unavailable'}">${spacer}${url?`<img width="${m.width}" height="${m.height}" loading="${slot==='detail'?'eager':'lazy'}" decoding="async" data-validate-artwork="${slot}" src="${esc(url)}" alt="${esc(o.brand+' · '+o.title)}">`:''}${fallback}${artworkSellerPill(o,url,slot)}</span>`;
+ return `<span class="ps-artwork-frame ${extra}" data-artwork-slot="${slot}" data-artwork-state="${url?'pending':'unavailable'}">${spacer}${url?`<img width="${m.width}" height="${m.height}" loading="${slot==='detail'?'eager':'lazy'}" decoding="async" data-validate-artwork="${slot}" src="${esc(url)}" alt="${esc(o.brand+' · '+o.title)}">`:''}${fallback}</span>`;
 }
 function poster(o,size){if(!o.artworkReady)return '';const slot=size==='large'?'large':size==='square'?'square':size==='detail'?'detail':'compact';return `<button type="button" class="ps-poster ${size} cursor-interaction" data-offer="${esc(o.id)}" data-card-brand="${esc(o.brand)}" aria-label="${esc(o.brand+': '+o.title)}">${campaignImage(o,slot)}</button>`}
 function carousel(arr,size){return `<div class="ps-carousel ${size}" aria-label="${size==='large'?'Öne çıkan kampanyalar':'Diğer kampanyalar'}">${arr.map(o=>poster(o,size)).join('')}</div>`}
@@ -603,7 +615,7 @@ function campaignMarket(o){return marketplaceForUrl(website(o.source))||marketpl
 function campaignLink(o,market=campaignMarket(o)){return market?{url:sellerHomepage(o,market)}:campaignDestination(o);}
 function campaignPageAction(o){
  const market=campaignMarket(o);
- const label=market?'Satıcı sayfasına git':'Kampanya sayfasına git';
+ const label=market&&!o.hasCode?'Satıcı sayfasına git':'Kampanya sayfasına git';
  const destination=campaignLink(o,market);
  if(!destination?.url)return `<button type="button" class="ps-cta" disabled>${label}</button>`;
  const fallback=destination.fallback?` data-home-fallback="${esc(destination.fallback)}"`:'';
@@ -614,7 +626,7 @@ function detailAction(o){
  return `<div class="ps-slide ps-realtrack"><button type="button" class="ps-tracklabel cursor-interaction" data-reveal="1">Kodu görmek için sağa kaydır</button><span id="ps-reveal" class="ps-code-thumb" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Kodu açmak için sağa kaydır veya sağ ok tuşunu kullan">${icon('chevron-right')}</span></div>`;
 }
 function couponSheet(o){
- return `<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kampanya kodu"><button type="button" data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kampanya kodu</h2><p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div><button type="button" data-copy-preview="1" class="ps-cta cursor-interaction">Kopyala</button><p class="ps-coupon-status" role="status">${codeCopied?'Kod kopyalandı':''}</p></section></div>`;
+ return `<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kampanya kodu"><button type="button" data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kampanya kodu</h2><p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div><p class="ps-coupon-status" role="status">${codeCopied?'Kod kopyalandı':''}</p><button type="button" data-copy-preview="1" class="ps-copyretry cursor-interaction"${codeCopied?' hidden':''}>Kopyala</button>${o.demo?'':campaignPageAction(o)}</section></div>`;
 }
 function sellerReference(o){
  const record=String(o.raw?.channel||'').trim();
@@ -629,44 +641,6 @@ function sellerReference(o){
  if(!['Yetkili Satıcı','Resmi Satıcı','Resmî Satıcı'].includes(role))return null;
  const url=sellerHomepage(o,market);
  return {url,label:`${market.name}’da ${role.replace('Resmî','Resmi')}`};
-}
-// Reviewed badge bounds on the 360 by 240 reference view of each previously published detail asset.
-const legacyDetailBadges={
- 'creative-r2-ec5ee6da6e2406e74e6771da1f16797281479e3268bdeb5f4420bfb1c299a854-v1.webp':[64,64,80,18],
- 'creative-r2-bf5c4d4c08016fe41209ec0ddd76d8e86fae4568e94bf2a4cde142246fba0542-v1.webp':[50,190,145,28],
- 'creative-r2-0b6dae443369207bc6642f4ea9ed9712d80829f8168035e358a27941dbe89fde-v1.webp':[21,201,148,29],
- 'creative-r2-f5cdce79c74417257024738bccdb61a3cf47b58fe2d1258b4a21e240fa69cdda-v1.webp':[99,16,120,23],
- 'creative-r2-d4eeea305e25629a605227ab1b80644bd8c246925214b22670bd3160f4d641ff-v1.webp':[109,10,121,31],
- 'creative-r2-d0b460228074e1437386ae1ae8faaef5c4e3eb1c286c31acda4d4834c82a7aed-v1.webp':[11,93,156,29],
- 'creative-r2-b9eed19e3f0c25a90ed69882a3b6f9d2f2ecf6b81113800ac2ec98225d5d578d-v1.webp':[72,37,103,23],
- 'creative-r2-cf3376e741b2c4652f9cfd628347e1eed357cd6993b32ba7bb4cc7a1ef6eef00-v1.webp':[68,46,105,21],
- 'creative-r2-3586be7b88570544111d431d49b235191ad4e872b3334f193579d6dc6f89775d-v1.webp':[65,53,107,22],
- 'creative-r2-9d5f90d7bed0e4833c97afd776a4cd60f877012a5eb4cda0d00031aba1c27491-v1.webp':[127,48,115,21],
- 'creative-r2-c8c2da43ba169f3feffb9f4e11296537288ba73bb096573f24581db84f6fd2f6-v1.webp':[78,43,108,22],
- 'creative-r2-6b6cd7ca4f9890ede7a153d79acf1a2263149b41bdd3bd7bbe463deca977e0dd-v1.webp':[78,43,110,22],
- 'creative-r2-16174271eef0ffd243ce21dc66f3f6b80218d8260f7d659ffd9c808efff094da-v1.webp':[74,201,119,23],
- 'creative-r2-011e2002a617eed1f1bc621c82106e368e4cc1bb7c608b1f3188848978ce9e8f-v1.webp':[76,50,132,25],
- 'creative-r2-5d6624aa291a111c0afefb0e435c1dcd9483362798613836b887b2c2ebf30d5e-v1.webp':[79,203,104,22],
- 'creative-r2-2ff3fe5a2f5d6e2d4a68748d6f876bcbe5f1d6273f2c54e5c1b7c4f4d261ba51-v1.webp':[72,59,110,17],
- 'creative-r2-a157b4404c8a89ab44b277b26b31ab10d7abd1375f492486b27f0a211bc98ead-v1.webp':[65,58,110,17],
- 'creative-r2-99181a22aec557302a80b47a15229742e7fe0fe084981c7c13da54bb74131828-v1.webp':[63,57,107,20],
- 'creative-r2-f3b2f12160a7143bd3bc8d1bf46b92d1224a554e01dd03219e3815cb74efcf9e-v1.webp':[91,32,102,21],
- 'creative-r2-81f5016b84aa740bda8e942fa53ddfaa4530a03124616a1d8fc2fdea89643a58-v1.webp':[151,15,122,25],
- 'creative-r2-aeabb6f25dd5454ef024a1d097cc74f8e5093250f7d573679595b933b5bc54c7-v1.webp':[163,7,115,25],
- 'creative-r2-82ce4fce9a47e03d0f12d633bcc92ffc8981e5de0036af7a2a0c6bbda67b8504-v1.webp':[76,57,125,27],
- 'creative-r2-ecf48b56a34569b470697153c57f76458eca4e436bbd7b372eede42d39a79555-v1.webp':[77,204,112,23]
-};
-function detailArtwork(o){
- const seller=sellerReference(o);
- if(!seller)return campaignImage(o,'detail');
- const detail=campaignArt[o.id]?.detail;
- const bounds=detail&&legacyDetailBadges[detail.split('/').at(-1)];
- const label=`<span class="ps-detail-pill ps-seller-label">${esc(seller.label)}</span>`;
- if(!bounds&&o.sourceReferences?.detailArtworkStandard!=='prime-seller-pill-v2'){
-  return `<div class="ps-detail-pending-art"><strong>${esc(o.brand)}</strong><span>${esc(o.title)}</span>${label}</div>`;
- }
- const layout=bounds?bounds.map((value,index)=>`--label-${'xywh'[index]}:${value/(index%2?2.4:3.6)}%`).join(';'):'';
- return `${campaignImage(o,'detail')}<div class="ps-seller-label-overlay"${layout?` style="${layout}"`:''}>${label}</div>`;
 }
 const sourceScanDate=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'long'});
 const sourceScanTime=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -686,7 +660,7 @@ function detailSource(o){
  const scanTime=date?`<time datetime="${date.toISOString()}">${esc(sourceScanDate.format(date))}, ${esc(sourceScanTime.format(date).replace(':','.'))}</time>`:'Tarih kaydı bulunamadı.';
  return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary><div class="ps-sourcerows">${links||'<div>Markanın internet adresi doğrulanmadı.</div>'}<div>Son tarama: ${scanTime}</div><div>Kampanya koşulları değişebilir.</div></div></details>`;
 }
-function detail(){const o=current;const action=detailAction(o);const modalControls=codeSheetOpen?' inert':'';const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"${modalControls}><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"${modalControls}><div class="ps-nativehero">${detailArtwork(o)}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span class="ps-detail-pill">${esc(o.brand)}</span><span class="ps-detail-pill">${esc(channel)}</span></div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p>${detailSource(o)}<div class="ps-sheetdate">${icon('calendar-days')}<span>${esc(o.expiryLabel)}<strong>${esc(o.expiry)}</strong></span></div></div></section></div>${action?`<div class="ps-slidefooter"${modalControls}>${action}</div>`:''}${codeSheetOpen?couponSheet(o):''}</main>`}
+function detail(){const o=current;const action=detailAction(o);const seller=sellerReference(o);const modalControls=codeSheetOpen?' inert':'';const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"${modalControls}><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"${modalControls}><div class="ps-nativehero">${campaignImage(o,'detail')}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span class="ps-detail-pill">${esc(o.brand)}</span><span class="ps-detail-pill">${esc(channel)}</span>${seller?'<span class="ps-detail-pill">'+esc(seller.label)+'</span>':''}</div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p>${detailSource(o)}<div class="ps-sheetdate">${icon('calendar-days')}<span>${esc(o.expiryLabel)}<strong>${esc(o.expiry)}</strong></span></div></div></section></div>${action?`<div class="ps-slidefooter"${modalControls}>${action}</div>`:''}${codeSheetOpen?couponSheet(o):''}</main>`}
 function brandContent(){const arr=filteredCampaigns(campaignFilters,'brands');const names=[...new Set(arr.map(o=>o.brand))];const heading=browseResultHeading('Markalar',names.length+' marka');if(query.trim())return heading+campaignRows(arr,'Aramana uygun kampanya bulunamadı.');return heading+`<div class="ps-brandgrid">${names.map(n=>`<button class="ps-brandtile cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><img class="ps-tilelogo" loading="lazy" decoding="async" src="${logos[n]}" alt="${esc(n)} logosu"></button>`).join('')}</div>`;}
 function pageSearchHeader(inputId='ps-search',value=query){
  const hint='<span class="ps-searchhint" aria-hidden="true"><span><strong class="ps-wordmark">Prime</strong> içinde ara</span></span>';
@@ -1198,7 +1172,7 @@ root.addEventListener('scroll',e=>{
  count.textContent=(i+1)+'/'+total;count.setAttribute('aria-label',(i+1)+'. kampanya, toplam '+total);
  rail.parentElement.querySelectorAll('.ps-nativedots span').forEach((dot,n)=>dot.classList.toggle('current',n===i));
 },true);
-root.addEventListener('keydown',e=>{const rail=e.target.closest('.ps-nativerail');if(!codeSheetOpen&&rail&&e.target===rail&&['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();rail.scrollBy({left:(e.key==='ArrowRight'?1:-1)*rail.clientWidth,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}if(!codeSheetOpen)return;if(e.key==='Escape'){e.preventDefault();closeCopySheet();return;}if(e.key==='Tab'){const all=[...screen.querySelectorAll('.ps-copydialog button,.ps-copydialog a')];const first=all[0],last=all[all.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
+root.addEventListener('keydown',e=>{const rail=e.target.closest('.ps-nativerail');if(!codeSheetOpen&&rail&&e.target===rail&&['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();rail.scrollBy({left:(e.key==='ArrowRight'?1:-1)*rail.clientWidth,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}if(!codeSheetOpen)return;if(e.key==='Escape'){e.preventDefault();closeCopySheet();return;}if(e.key==='Tab'){const all=[...screen.querySelectorAll('.ps-copydialog button:not([hidden]):not(:disabled),.ps-copydialog a[href]')];const first=all[0],last=all[all.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
 function failCampaignImage(img,reason){
  const frame=img.closest('.ps-artwork-frame');
  if(frame){frame.dataset.artworkState=reason;img.hidden=true;return;}

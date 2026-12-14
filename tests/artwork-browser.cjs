@@ -4,18 +4,17 @@ const ctx={};vm.runInNewContext(fs.readFileSync('ios/ui/artwork-contract.js','ut
 const artwork=Object.fromEntries(Object.keys(contract.slots).map(s=>[s,'https://artwork.test/'+s+'.svg']));
 const rows=[{id:'valid',productCategories:['supplements'],name:'Solgar',offer:'Test ayrıcalığı',discountPercent:25,asset:'solgar.png',hasCode:1,channel:'https://example.com',expires:Math.floor(Date.now()/1000)+3600,publishedAt:Math.floor(Date.now()/1000),cardArtwork:artwork},{id:'other',benefitCategories:['Sepette İndirim'],productCategories:['care'],name:'Other',offer:'İkinci kampanya',hasCode:0,cardArtwork:artwork},{id:'legacy',productCategories:['sports'],name:'Eski format',offer:'Görseli hazırlanıyor',photo:'https://artwork.test/legacy.svg',channel:'https://example.com/campaign/legacy',hasCode:0}];
 async function assertSellerPill(page,market,width){
- const label=page.locator('.ps-seller-label');
- await label.waitFor();
- assert.equal(await label.innerText(),market+'’da Yetkili Satıcı');
- const result=await page.evaluate(()=>{
-  const seller=document.querySelector('.ps-seller-label'),brand=document.querySelector('.ps-sheetpills .ps-detail-pill');
+ const pills=page.locator('.ps-sheetpills .ps-detail-pill');
+ await pills.last().waitFor();
+ assert.equal(await pills.count(),3);
+ assert.equal(await pills.last().innerText(),market+'’da Yetkili Satıcı');
+ const styles=await pills.evaluateAll(elements=>elements.map(element=>{
   const keys=['backgroundColor','color','fontFamily','fontSize','fontWeight','borderRadius','padding'];
-  const style=element=>keys.map(key=>getComputedStyle(element)[key]);
-  const image=seller.closest('.ps-nativehero').getBoundingClientRect(),badge=seller.getBoundingClientRect();
-  return {seller:style(seller),brand:style(brand),fits:badge.left>=image.left&&badge.right<=image.right&&badge.bottom<=image.bottom};
- });
- assert.deepEqual(result.seller,result.brand,market+' seller pill at '+width+'px');
- assert(result.fits,market+' seller pill stays inside the artwork at '+width+'px');
+  return keys.map(key=>getComputedStyle(element)[key]);
+ }));
+ assert.deepEqual(styles[2],styles[0],market+' seller and brand pills at '+width+'px');
+ assert.deepEqual(styles[2],styles[1],market+' seller and website pills at '+width+'px');
+ assert.equal(await page.locator('.ps-nativehero').getByText(market+'’da Yetkili Satıcı').count(),0);
  await page.locator('.ps-sheetsource summary').tap();
  const time=page.locator('.ps-sourcerows time');
  assert.equal(await time.count(),1);
@@ -158,9 +157,11 @@ async function assertSellerPill(page,market,width){
    const sheet=page.getByRole('dialog',{name:'Kampanya kodu'});
    await sheet.waitFor();
    assert.equal(await sheet.locator('.ps-code').innerText(),'TEST');
-   await sheet.getByRole('button',{name:'Kopyala'}).tap();
-   await page.waitForFunction(()=>window.lastCopiedCode==='TEST'&&window.lastExternalURL==='https://example.com/');
+   await page.waitForFunction(()=>window.lastCopiedCode==='TEST');
+   assert.equal(await page.evaluate(()=>window.lastExternalURL),undefined);
    assert.equal(await sheet.getByRole('status').innerText(),'Kod kopyalandı');
+   await sheet.getByRole('link',{name:'Kampanya sayfasına git'}).tap();
+   await page.waitForFunction(()=>window.lastExternalURL==='https://example.com/');
    await sheet.getByRole('button',{name:'Kod penceresini kapat'}).tap();
    await sheet.waitFor({state:'detached'});
    await reveal.waitFor();
@@ -617,7 +618,7 @@ async function assertSellerPill(page,market,width){
   {...rows[0],id:'trend-1',discountPercent:40,name:'SOVITAL',offer:'Sepette %40 indirim',hasCode:0,expires:0},
   {...rows[0],id:'trend-2',discountPercent:20,name:'Sovital',offer:'Sepette %20 indirim',hasCode:0,expires:0},
   {...rows[0],id:'trend-3',discountPercent:10,name:'TheLifeCo',offer:'Sepette %10 indirim',hasCode:0,expires:0}
- ].map(row=>({...row,channel:'Trendyol · Yetkili Satıcı',lastSourceScannedAt:1733061600,lastSourceVerifiedAt:1733061660,sourceReferences:{detailArtworkStandard:'prime-seller-pill-v2'},campaignPage:'https://www.trendyol.com/sr?prm=12&mid=34'}));
+ ].map(row=>({...row,channel:'Trendyol · Yetkili Satıcı',lastSourceScannedAt:1733061600,lastSourceVerifiedAt:1733061660,sourceReferences:{detailArtworkStandard:'prime-artwork-no-seller-badge-v3'},campaignPage:'https://www.trendyol.com/sr?prm=12&mid=34'}));
  const discountRows=[1,2].map(i=>({...rows[0],id:'discount-'+i,discountPercent:50,hasCode:0,expires:0}));
  for(const width of [320,390,768,1024]){
   const page=await browser.newPage({viewport:{width,height:900},isMobile:true,hasTouch:true});

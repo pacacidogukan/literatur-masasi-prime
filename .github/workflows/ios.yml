@@ -157,11 +157,13 @@ jobs:
           xcodebuild -project ios/Prime.xcodeproj -scheme Prime -configuration Debug -destination "platform=iOS Simulator,id=$PRIME_SIMULATOR_ID" -derivedDataPath build-ci -resultBundlePath ci-artifacts/PrimeUI.xcresult -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" test
       - name: Collect isolated UI trace
         timeout-minutes: 1
+        continue-on-error: true
         if: always()
         run: |
-          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys,os; d=json.load(sys.stdin); devices=[x for group in d["devices"].values() for x in group if x["name"].startswith(os.environ["PRIME_SIMULATOR_FAMILY"])]; print(next((x["udid"] for x in devices if x["name"].endswith("Pro Max")),devices[0]["udid"]))')
-          CONTAINER=$(xcrun simctl get_app_container "$DEVICE_ID" com.literaturmasasi.prime data)
-          if [ -f "$CONTAINER/Documents/ui-trace.log" ]; then cat "$CONTAINER/Documents/ui-trace.log"; fi
+          DATA="$HOME/Library/Developer/CoreSimulator/Devices/$PRIME_SIMULATOR_ID/data/Containers/Data/Application"
+          if [ -d "$DATA" ]; then
+            find "$DATA" -path '*/Documents/ui-trace.log' -exec cat {} \;
+          fi
       - name: Collect real app screenshots
         if: always()
         run: |
