@@ -3,7 +3,7 @@ name: TestFlight processing status
 on:
   push:
     branches: [main]
-    paths: ['app-store/testflight-notes.json']
+    paths: ['app-store/testflight-notes.json', '.github/workflows/testflight-status.yml']
   workflow_run:
     workflows: ['Prime TestFlight upload']
     types: [completed]
@@ -79,13 +79,19 @@ jobs:
                 await api('/v1/betaBuildLocalizations','POST',{data:{type:'betaBuildLocalizations',attributes:{...attributes,locale},relationships:{build:{data:{type:'builds',id:build.id}}}}});
               }
             }
-            for(const entry of appLocalizations){
-              const note=notes[entry.attributes.locale];
-              if(!note)continue;
-              const current=entry.attributes.description||'';
+            const base=appLocalizations.find(entry=>entry.attributes.locale==='tr')?.attributes;
+            for(const [locale,note] of Object.entries(notes)){
+              const entry=appLocalizations.find(item=>item.attributes.locale===locale);
+              const current=entry?.attributes.description||'';
               const description=note.description ?? (note.descriptionAddition && !current.includes(note.descriptionAddition)
                 ? [current.trim(),note.descriptionAddition].filter(Boolean).join('\n\n') : current);
-              if(current!==description)await api('/v1/betaAppLocalizations/'+entry.id,'PATCH',{data:{type:'betaAppLocalizations',id:entry.id,attributes:{description}}});
+              if(!entry && typeof note.description==='string'){
+                const attributes={locale,description};
+                for(const key of ['feedbackEmail','marketingUrl','privacyPolicyUrl'])if(base?.[key])attributes[key]=base[key];
+                await api('/v1/betaAppLocalizations','POST',{data:{type:'betaAppLocalizations',attributes,relationships:{app:{data:{type:'apps',id:'6823890365'}}}}});
+              }else if(entry && current!==description){
+                await api('/v1/betaAppLocalizations/'+entry.id,'PATCH',{data:{type:'betaAppLocalizations',id:entry.id,attributes:{description}}});
+              }
             }
             const verified=(await api('/v1/builds/'+build.id+'/betaBuildLocalizations?limit=200')).data;
             for(const [locale,note] of Object.entries(notes)){
