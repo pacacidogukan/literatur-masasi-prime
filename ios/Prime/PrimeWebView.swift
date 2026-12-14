@@ -272,6 +272,16 @@ struct PrimeWebView: UIViewRepresentable {
                     home.user == nil && home.password == nil &&
                     (home.path.isEmpty || home.path == "/") && home.query == nil && home.fragment == nil ? home : nil
                 }
+                #if DEBUG
+                if host == "example.com", ProcessInfo.processInfo.arguments.contains("--prime-ui-tests"), let view = message.webView {
+                    let label = UILabel(frame: CGRect(x: 8, y: 95, width: 360, height: 24))
+                    label.accessibilityIdentifier = "prime-test-external-url"
+                    label.text = url.absoluteString
+                    (view.window ?? view).addSubview(label)
+                    replyHandler(["status":200, "data":["ok":true]], nil)
+                    return
+                }
+                #endif
                 Task { @MainActor in
                     var target = url
                     if let fallback, !(await Self.catalogueAvailable(url)) {

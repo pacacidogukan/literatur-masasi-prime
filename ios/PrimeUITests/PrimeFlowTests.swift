@@ -376,13 +376,15 @@ final class PrimeFlowTests: XCTestCase {
         let window = app.coordinate(withNormalizedOffset: .zero)
         let trackEnd = app.webViews.firstMatch.frame.maxX - 44
         let offsetY = initialFrame.midY - app.frame.minY
-        for trackX in [(initialFrame.midX + trackEnd) / 2, trackEnd] {
-            window.withOffset(CGVector(dx: trackX - app.frame.minX, dy: offsetY)).tap()
-            XCTAssertEqual(thumb.frame, initialFrame)
-            XCTAssertFalse(app.webViews.staticTexts["SPRING26"].exists)
-        }
-        thumb.tap()
-        XCTAssertEqual(thumb.frame, initialFrame)
+        let trigger = button("Kodu görmek için sağa kaydır")
+        let code = app.webViews.staticTexts["SPRING26"]
+        let close = button("Kod penceresini kapat")
+        XCTAssertFalse(code.exists)
+        trigger.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(code.waitForExistence(timeout: 15))
+        close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(thumb.waitForExistence(timeout: 15))
+        XCTAssertFalse(code.exists)
         let start = thumb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let end = window.withOffset(CGVector(dx: trackEnd - app.frame.minX, dy: offsetY))
         start.press(forDuration: 0.1, thenDragTo: end)
@@ -394,6 +396,11 @@ final class PrimeFlowTests: XCTestCase {
         let clipboard = app.staticTexts["prime-test-clipboard"]
         XCTAssertTrue(clipboard.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertEqual(clipboard.label, "SPRING26")
+        let destination = app.staticTexts["prime-test-external-url"]
+        XCTAssertTrue(destination.waitForExistence(timeout: 15))
+        XCTAssertEqual(destination.label, "https://example.com/prime-test")
+        XCTAssertTrue(code.exists)
+        XCTAssertTrue(close.exists)
     }
 }
 
