@@ -1,11 +1,11 @@
 {
-  "_targetBuild": "359.1",
+  "_targetBuild": "363.1",
   "tr": {
-    "whatToTest": "1.0.1 (359.1). Trendyol ve Hepsiburada kampanyalarında gri satıcı kapsülünü marka ve site etiketleriyle karşılaştırın. Kaynak bilgilerini açıp Son tarama satırında Türkiye saatiyle tek bir tarih ve saat olduğunu kontrol edin. iPhone ve iPad’de kategori, arama, filtre, sıralama, favori, kod kopyalama, satıcı bağlantısı ve uygulamaya dönüşü deneyin.",
-    "description": "Literatür Masası Prime, dermokozmetik, kişisel bakım, gıda takviyesi ve sporcu beslenmesi kampanyalarını keşfetmenizi sağlar. Markaya ve platforma göre filtreleyebilir, teklif koşullarını inceleyebilir ve favorilerinizi kaydedebilirsiniz. Prime Ayrıcalıkları ekranında Trendyol ve Hepsiburada satıcı etiketleri marka ve siteyle aynı gri kapsülü kullanır. Kaynak bilgilerinde Son tarama tek bir tarih ve saat gösterir."
+    "whatToTest": "1.0.1 (363.1). Kodlu bir kampanyada alt düğmeye dokunun veya sağa kaydırın. Kod paneli aşağıdan açılır ve kapatılana kadar kalır. Kopyala düğmesi kodu panoya alır ve ilgili sayfayı açar. Prime’a dönüp paneli kapatın. Trendyol ve Hepsiburada’nın kare, dikey, yatay ve detay kartlarındaki gri satıcı etiketlerini de iPhone ve iPad’de kontrol edin.",
+    "description": "Literatür Masası Prime’da dermokozmetik, kişisel bakım, gıda takviyesi ve sporcu beslenmesi kampanyalarını marka ve platforma göre keşfedin, koşulları inceleyin ve favorilerinizi kaydedin. Kod panelini düğmeye dokunarak veya sağa kaydırarak açabilirsiniz. Kopyala düğmesi kodu panoya alır ve ilgili sayfayı açar. Trendyol ve Hepsiburada kartlarında gri satıcı etiketi kullanılır. Kaynak bilgileri bölümündeki Son tarama satırı tek bir tarih ve saat gösterir."
   },
   "en-US": {
-    "whatToTest": "1.0.1 (359.1). Open Trendyol and Hepsiburada offers and compare the grey seller pill with the brand and website pills. Expand Kaynak bilgileri and check that Son tarama shows one timestamp in Türkiye time. On iPhone and iPad, try categories, search, filters, sorting, favorites, code copying, opening a seller link, and returning to the app.",
-    "description": "Literatür Masası Prime helps you discover dermocosmetic, personal care, supplement, and sports nutrition offers. Filter by brand or marketplace, inspect offer terms, and save favorites. On Prime Ayrıcalıkları, the seller labels use the same grey pill as the brand and website labels. The Son tarama row in Source information shows one timestamp."
+    "whatToTest": "1.0.1 (363.1). Tap or swipe the code control to open the bottom sheet. Tap Copy and verify that the code is on the clipboard and the related offer or seller page opens. Return to Prime and dismiss the sheet. Check the grey seller labels on the marketplace cards and details on iPhone and iPad.",
+    "description": "Discover dermocosmetic, personal care, supplement and sports nutrition offers by brand and marketplace, read their terms, and save favorites. Tap or swipe the code control to open the coupon sheet. Copy places the code on the clipboard and opens the related page. Trendyol and Hepsiburada cards use a grey seller label. The Son tarama row in Source information shows one date and time."
   }
 }
