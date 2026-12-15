@@ -9,7 +9,9 @@ Her adayda GitHub Actions’taki **Prime iOS checks** sonucunu ve test edilen co
 | Gizlilik | Release arşivinden `prime-archive-privacy.json`. Bu beyanı uygulamanın ve sunucunun veri işleme davranışı, gizlilik politikası ve App Store Connect’teki App Privacy cevaplarıyla kontrol edin. Xcode Organizer’da arşivden **Generate Privacy Report** ile Apple raporunu açın. |
 | TestFlight | Apple işleme durumu ve mevcut iç test grubuna dağıtım. Fiziksel cihazdaki kurulum sonucunu ayrıca kaydedin. |
 
-Prime’ın kullanım olayları kalıcı, takma adlı bir kurulum kimliğiyle tutulur. Arşivde `ProductInteraction` ve `DeviceID` bağlantılı olarak beyan edilir. App Store Connect’te **App Privacy → Usage Data → Product Interaction** cevabını bu beyanla eşleştirin. Reklam amaçlı takip beyanı ayrıca kontrol edilir.
+Kullanım analitiği varsayılan olarak kapalıdır. Profil → Gizlilik bölümünde açık izin verilince ekran ve kampanya etkileşimleri rastgele bir analitik kimliğiyle toplanabilir. İzin geri çekildiğinde kuyruk temizlenir ve yeni olay gönderilmez. Temiz kurulumda ve önceki sürümden güncellemede, analitik kapalıyken kod açma isteğine analitik bilgisi eklenmediğini doğrulayın.
+
+Arşiv ve App Store Connect’te `ProductInteraction` ve `DeviceID` için kullanıcıyla bağlantı beyanı ile `Analytics` ve `App Functionality` amaçlarını karşılaştırın. Reklam amaçlı takip kapalıdır. Profil → Gizlilik bağlantısını ve Profil → Kullanıcı Sözleşmesi içindeki Apple standart lisansını açın. App Store Connect → App Information → License Agreement alanında standart lisansı doğrulayın.
 
 ## Bağımsız cihaz incelemesi
 

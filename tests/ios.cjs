@@ -5,6 +5,8 @@ assert.equal(fs.readFileSync('ios/ui/outfit-OFL.txt','utf8'),fs.readFileSync('io
 const listeners={};class El{constructor(){this.style={};this.dataset={};this.classList={contains(){return false},add(){},remove(){}};this.innerHTML='';this.scrollTop=0;this.clientHeight=800;this.isConnected=true;this.notes=[]}querySelector(s){return s==='#ps-screen'?screen:s==='.ps-slidefooter'?this:null}querySelectorAll(){return []}addEventListener(k,f){(listeners[k]??=[]).push(f)}append(x){this.notes.push(x)}setAttribute(){}focus(){}}
 let timerId=0;const timers=new Map();const screen=new El,root=new El,store=new Map,requests=[];let fail=false,revealFailure=false,copyFailure=false,deleteAcknowledged=true,revealWait=null,hasSession=false;const rows=[{cardArtwork:{large:'https://example.com/portrait.png',compact:'https://example.com/compact.png',square:'https://example.com/square.png',detail:'https://example.com/detail.png',code:'https://example.com/ticket.png',lastDay:'https://example.com/lastday.png'},id:'live',name:'Solgar',offer:'%25 indirim',description:'Seçili ürünler',conditions:'Geçerli koşullar',asset:'assets/solgar.png',photo:'https://example.com/detail.png',squarePhoto:'https://example.com/square.png',verticalPhoto:'https://example.com/portrait.png',latestPhoto:'https://example.com/compact.png',channel:'https://example.com/campaign',expires:0,hasCode:1,demo:0,benefitCategories:['Ürün İndirimleri'],discountPercent:25},{id:'no-code',name:'Other',offer:'200 TL indirim',channel:'https://example.com/promo',photo:'https://example.com/photo.png',expires:0,hasCode:0,demo:0,benefitCategories:['Sepette İndirim']},{id:'demo',demo:1},{id:'expired',expires:1,demo:0}];
 const box={console,URL,Intl,Date,Set,Map,JSON,ResizeObserver:class{observe(){}},setInterval:()=>1,clearInterval(){},setTimeout:(fn,delay)=>{const id=++timerId;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},document:{hidden:false,getElementById:()=>root,querySelectorAll:()=>[],createElement:()=>new El,addEventListener(){}},window:{matchMedia:()=>({matches:false}),webkit:{messageHandlers:{primeAPI:{async postMessage({path,body}){requests.push({path,body});if(fail&&path==='campaigns')throw Error('offline');if(path==='me')return {status:200,data:{authorized:false}};if(path==='access'){hasSession=true;return {status:201,data:{authorized:true}};}if(path==='campaigns')return hasSession?{status:200,data:{campaigns:rows}}:{status:401,data:{}};if(path==='reveal'){await revealWait;return {status:200,data:revealFailure?{expired:true}:{code:'SPRING26'}};}if(path==='delete-account')return {status:200,data:{ok:true,deleted:deleteAcknowledged}};if(path==='copy'&&copyFailure)throw Error('clipboard');return {status:200,data:{ok:true}};}}}}}};
+store.set('lmprime-analytics-device',JSON.stringify('00000000-0000-4000-8000-000000000001'));
+store.set('lmprime-analytics-queue',JSON.stringify([{id:'legacy',created:Date.now()/1000}]));
 vm.createContext(box);vm.runInContext(fs.readFileSync('ios/ui/artwork-contract.js','utf8'),box);vm.runInContext(fs.readFileSync('ios/Prime/Resources/Web/icons.js','utf8'),box);let source=fs.readFileSync('ios/Prime/Resources/Web/app.js','utf8');vm.runInContext(source.replace(/^\(\(\)=>\{/,'').replace(/\}\)\(\);\s*$/,''),box);const run=s=>vm.runInContext(s,box);
 (async()=>{await new Promise(r=>setImmediate(r));assert.equal(run('loaded'),true);assert.equal(run('offers.length'),2);
 assert.deepEqual(requests.filter(x=>['me','campaigns','access'].includes(x.path)).map(x=>x.path),['campaigns','access','campaigns']);
@@ -365,6 +367,52 @@ await run('sendFeedback()');assert.equal(run('feedbackSuccess'),false);assert.eq
 feedbackFail=false;await run('sendFeedback()');assert.equal(run('feedbackSuccess'),true);assert.equal(run('feedbackDraft.message'),'');assert.equal(feedbackIds[0],feedbackIds[1]);assert.match(run('feedbackPage()'),/Mesajın başarıyla gönderildi/);assert.match(run('feedbackPage()'),/<form[^>]* inert>/);run('closeFeedbackDialog()');assert.equal(run('feedbackSuccess'),false);
 run('feedbackSuccess=false;view='+JSON.stringify(priorFeedbackView));feedbackBridge.postMessage=priorFeedbackBridge;
 
+assert.match(run('settingsTerms'),/https:\/\/www\.apple\.com\/legal\/internet-services\/itunes\/dev\/stdeula\//);
+const viewBeforePrivacy=run('view');
+run("view='privacy';analyticsVersion='1.0.1 (test)'");
+assert.match(run('settingsSubpage()'),/https:\/\/literaturmasasi\.com\/prime\/gizlilik/);
+assert.equal(run('analyticsAllowed'),false);
+assert.equal(run('analyticsContext()'),undefined);
+assert.doesNotMatch(run('settingsSubpage()'),/id="ps-analytics-consent"[^>]* checked/);
+const beforeConsent=requests.length;
+run("trackAnalytics('campaign_view','live')");
+await run('flushAnalytics()');
+assert.equal(requests.length,beforeConsent,'No analytics request before consent');
+assert.equal(run("readLocal(analyticsDeviceKey,'')"),'');
+assert.equal(run('setAnalyticsAllowed(true)'),true);
+assert.equal(run('readLocal(analyticsConsentKey,false)'),true);
+assert.match(run('settingsSubpage()'),/id="ps-analytics-consent"[^>]* checked/);
+run("trackAnalytics('campaign_view','live')");
+await run('flushAnalytics()');
+assert(requests.slice(beforeConsent).some(x=>x.path==='analytics/events'&&x.body.events.some(event=>event.type==='campaign_view')));
+// A 401 response can retry an already-built coupon request after consent changes.
+const originalPrivacyBridge=box.window.webkit.messageHandlers.primeAPI.postMessage;
+const revealBodies=[];
+box.window.webkit.messageHandlers.primeAPI.postMessage=async request=>{
+ if(request.path!=='reveal')return originalPrivacyBridge(request);
+ revealBodies.push(request.body);
+ if(revealBodies.length===1){
+  assert.equal(run('setAnalyticsAllowed(false)'),true);
+  return {status:401,data:{}};
+ }
+ return {status:200,data:{code:'SPRING26'}};
+};
+await run("server('reveal',{id:'live',analytics:analyticsContext()})");
+box.window.webkit.messageHandlers.primeAPI.postMessage=originalPrivacyBridge;
+assert(revealBodies[0].analytics);
+assert(!('analytics' in revealBodies[1]),'Session recovery may not resend withdrawn analytics');
+
+assert.equal(run('readLocal(analyticsConsentKey,true)'),false);
+assert.equal(run('analyticsContext()'),undefined);
+assert.equal(run('analyticsQueue.length'),0);
+assert.equal(run("readLocal(analyticsDeviceKey,'')"),'');
+const afterWithdrawal=requests.length;
+run("trackAnalytics('campaign_view','live')");
+await run('flushAnalytics()');
+assert.equal(requests.length,afterWithdrawal,'Withdrawal stops new analytics requests');
+assert(requests.filter(x=>x.path==='reveal').every(x=>!('analytics' in x.body)),'Coupon reveal works before opt-in');
+run('view='+JSON.stringify(viewBeforePrivacy));
+console.log('PASS: analytics opt-in, no pre-consent collection, withdrawal and legal links.');
 assert.match(run('settingsTerms'),/Prime Kullanıcı Sözleşmesi/);
 assert.doesNotMatch(run('settingsPrivacy'),/Literatür Masası Prime/);
 

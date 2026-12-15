@@ -621,6 +621,9 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #prime-square-campaigns .ps-profilecontent .document h1,#prime-square-campaigns .ps-profilecontent .document h2{font-size:16px;line-height:1.4;font-weight:500;color:var(--ps-title-color);margin:20px 0 12px}
 #prime-square-campaigns .ps-profilecontent .document h1{margin-top:0}
 #prime-square-campaigns .ps-profilecontent .document p{margin:0 0 14px;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+#prime-square-campaigns .ps-profilecontent .document a{color:var(--ps-ink);text-decoration:underline}
+#prime-square-campaigns .ps-analytics-choice{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:14px;color:var(--ps-ink);cursor:pointer}
+#prime-square-campaigns .ps-analytics-choice input{width:20px;height:20px;flex:none;accent-color:var(--ps-red)}
 #prime-square-campaigns .ps-profilecontent .text-link{display:block;min-height:44px;margin:10px auto 0;padding:10px 14px;color:var(--ps-muted);background:none;border:0;font-size:14px}
 
 #prime-square-campaigns .ps-homeheader {
