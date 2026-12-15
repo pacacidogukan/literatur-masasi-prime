@@ -69,7 +69,8 @@ struct PrimeWebView: UIViewRepresentable {
     @Binding var isLaunching: Bool
     @Binding var usesRedHeader: Bool
     @Binding var headerDimOpacity: Double
-    func makeCoordinator() -> Coordinator { Coordinator(isLaunching: $isLaunching, usesRedHeader: $usesRedHeader, headerDimOpacity: $headerDimOpacity) }
+    @Binding var couponSheetVisible: Bool
+    func makeCoordinator() -> Coordinator { Coordinator(isLaunching: $isLaunching, usesRedHeader: $usesRedHeader, headerDimOpacity: $headerDimOpacity, couponSheetVisible: $couponSheetVisible) }
     func makeUIView(context: Context) -> PrimeWebContainer {
         let configuration = WKWebViewConfiguration()
         configuration.ignoresViewportScaleLimits = false
@@ -122,6 +123,7 @@ struct PrimeWebView: UIViewRepresentable {
         context.coordinator.isLaunching = $isLaunching
         context.coordinator.usesRedHeader = $usesRedHeader
         context.coordinator.headerDimOpacity = $headerDimOpacity
+        context.coordinator.couponSheetVisible = $couponSheetVisible
         container.updateSurface(isLaunching: isLaunching, redHeader: usesRedHeader, dimOpacity: headerDimOpacity)
     }
     static func dismantleUIView(_ container: PrimeWebContainer, coordinator: Coordinator) {
@@ -137,10 +139,12 @@ struct PrimeWebView: UIViewRepresentable {
         var isLaunching: Binding<Bool>
         var usesRedHeader: Binding<Bool>
         var headerDimOpacity: Binding<Double>
-        init(isLaunching: Binding<Bool>, usesRedHeader: Binding<Bool>, headerDimOpacity: Binding<Double>) {
+        var couponSheetVisible: Binding<Bool>
+        init(isLaunching: Binding<Bool>, usesRedHeader: Binding<Bool>, headerDimOpacity: Binding<Double>, couponSheetVisible: Binding<Bool>) {
             self.isLaunching = isLaunching
             self.usesRedHeader = usesRedHeader
             self.headerDimOpacity = headerDimOpacity
+            self.couponSheetVisible = couponSheetVisible
             super.init()
         }
         private weak var foregroundWebView: WKWebView?
@@ -192,11 +196,13 @@ struct PrimeWebView: UIViewRepresentable {
                     replyHandler(nil, "Geçersiz ekran durumu."); return
                 }
                 let redHeader = body["redHeader"] as? Bool ?? false
+                let couponSheetVisible = body["couponSheetVisible"] as? Bool ?? false
                 let dimOpacity = body["dimOpacity"] as? Double ?? ((body["dimmed"] as? Bool == true) ? 0.4 : 0)
                 Task { @MainActor in
                     self.isLaunching.wrappedValue = visible
                     self.usesRedHeader.wrappedValue = redHeader
                     self.headerDimOpacity.wrappedValue = min(1, max(0, dimOpacity))
+                    self.couponSheetVisible.wrappedValue = couponSheetVisible
                     replyHandler(["status":200, "data":["ok":true]], nil)
                 }
                 return

@@ -232,7 +232,7 @@ final class PrimeFlowTests: XCTestCase {
         source.tap()
         let time = web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 Aralık 2024, 17.00")).firstMatch
         XCTAssertTrue(time.waitForExistence(timeout: 15), app.debugDescription)
-        XCTAssertEqual(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Son tarama")).count, 1)
+        XCTAssertEqual(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Son güncelleme")).count, 1)
         XCTAssertFalse(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 Aralık 2024, 17.01")).firstMatch.exists)
         XCTAssertFalse(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Son doğrulama")).firstMatch.exists)
         XCTAssertFalse(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "İlk yayın kaydı")).firstMatch.exists)
@@ -375,7 +375,7 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(app.webViews.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "kampanyalarını aç")).firstMatch.waitForExistence(timeout: 15))
         try capture("03-brands")
     }
-    func testSwipeRevealsAndCopiesCampaignCode() {
+    func testSwipeRevealsAndCopiesCampaignCode() throws {
         login(); home(); openSolgarCampaign()
         let thumb = app.webViews.sliders["Kodu açmak için beyaz düğmeyi sağa sürükle"].firstMatch
         XCTAssertTrue(thumb.waitForExistence(timeout: 15))
@@ -398,6 +398,23 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(clipboard.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertEqual(clipboard.label, "SPRING26")
         XCTAssertTrue(app.webViews.staticTexts["Kod kopyalandı"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.webViews.staticTexts["Kampanya kodu hazırlanıyor…"].exists)
+        let screenshot = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+        let scaleX = CGFloat(screenshot.width) / app.frame.width
+        let scaleY = CGFloat(screenshot.height) / app.frame.height
+        let bottom = CGRect(x: (app.frame.width / 2 - 80) * scaleX, y: CGFloat(screenshot.height) - 14 * scaleY,
+                            width: 4 * scaleX, height: 4 * scaleY).integral
+        let swatch = try XCTUnwrap(screenshot.cropping(to: bottom))
+        var rgb = [UInt8](repeating: 0, count: 4)
+        try rgb.withUnsafeMutableBytes { bytes in
+            let context = try XCTUnwrap(CGContext(
+                data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+            ))
+            context.draw(swatch, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        XCTAssertTrue(rgb.prefix(3).allSatisfy { $0 >= 252 }, "The coupon panel bottom must remain white, including the iOS safe area.")
         let destination = app.staticTexts["prime-test-external-url"]
         XCTAssertFalse(destination.exists)
         let visit = app.webViews.links["Kampanya sayfasına git"].firstMatch

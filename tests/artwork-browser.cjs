@@ -16,6 +16,7 @@ async function assertSellerPill(page,market,width){
  assert.deepEqual(styles[2],styles[1],market+' seller and website pills at '+width+'px');
  assert.equal(await page.locator('.ps-nativehero').getByText(market+'’da Yetkili Satıcı').count(),0);
  await page.locator('.ps-sheetsource summary').tap();
+ await page.getByText('Son güncelleme:',{exact:false}).waitFor();
  const time=page.locator('.ps-sourcerows time');
  assert.equal(await time.count(),1);
  assert.equal(await time.getAttribute('datetime'),'2024-12-01T14:00:00.000Z');
@@ -30,7 +31,7 @@ async function assertSellerPill(page,market,width){
  for(const width of [320,390,440,768,1024]){
   const page=await browser.newPage({viewport:{width,height:1000},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://artwork.test/**',route=>{const slot=path.basename(new URL(route.request().url()).pathname,'.svg'),s=contract.slots[slot]||{width:600,height:1200};route.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" width="${s.width}" height="${s.height}"><rect width="100%" height="100%" fill="#dce9dd"/><rect x="6%" y="6%" width="88%" height="88%" fill="none" stroke="#154e2b" stroke-width="3"/><text x="10%" y="20%" font-size="30">${slot}</text></svg>`});});
-  await page.addInitScript(rows=>{window.webkit={messageHandlers:{primeAPI:{postMessage:async({path,body})=>{if(path==='ui/launch-state')window.primeHeaderIsRed=body.redHeader;if(path==='open-external')window.lastExternalURL=body.url;if(path==='copy')window.lastCopiedCode=body.text;if(path==='reveal'){window.revealCount=(window.revealCount||0)+1;if(window.deferReveal)await window.deferReveal;}if(path==='feedback'){(window.feedbackRequests??=[]).push(body);return window.feedbackFail?{status:503,data:{error:'Geçici hata'}}:{status:201,data:{ok:true,id:body.id}};}return {status:200,data:path==='campaigns'?{campaigns:rows}:path==='reveal'?{code:'TEST'}:{authorized:true,ok:true}}}}}};},rows);
+  await page.addInitScript(rows=>{window.webkit={messageHandlers:{primeAPI:{postMessage:async({path,body})=>{if(path==='ui/launch-state'){window.primeHeaderIsRed=body.redHeader;window.primeCouponSheetVisible=body.couponSheetVisible;}if(path==='open-external')window.lastExternalURL=body.url;if(path==='copy')window.lastCopiedCode=body.text;if(path==='reveal'){window.revealCount=(window.revealCount||0)+1;if(window.deferReveal)await window.deferReveal;}if(path==='feedback'){(window.feedbackRequests??=[]).push(body);return window.feedbackFail?{status:503,data:{error:'Geçici hata'}}:{status:201,data:{ok:true,id:body.id}};}return {status:200,data:path==='campaigns'?{campaigns:rows}:path==='reveal'?{code:'TEST'}:{authorized:true,ok:true}}}}}};},rows);
   await page.goto(url);await page.getByRole('button',{name:'Ana Sayfa',exact:true}).waitFor();await page.locator('.ps-poster.large').first().waitFor();
   await page.waitForFunction(()=>[...document.querySelectorAll('.ps-poster.large img')].every(i=>i.complete&&i.naturalWidth));
   assert.equal(await page.locator('.ps-marketplacefeature').count(),0,'Empty marketplaces do not render on Home');
@@ -165,9 +166,13 @@ async function assertSellerPill(page,market,width){
    await page.mouse.move(rail.x+rail.width-14,y,{steps:9});
    assert.equal(await sheet.count(),0);
    await page.mouse.up();
-   await sheet.getByRole('status').filter({hasText:'Kampanya kodu hazırlanıyor'}).waitFor();
+   await page.waitForFunction(()=>window.revealCount===1);
+   assert.equal(await track.getAttribute('aria-busy'),'true');
+   assert.equal(await sheet.count(),0);
+   assert.equal(await page.getByText('Kampanya kodu hazırlanıyor…',{exact:true}).count(),0);
    await page.evaluate(()=>window.finishReveal());
    await sheet.locator('.ps-code').filter({hasText:/^TEST$/}).waitFor();
+   await page.waitForFunction(()=>window.primeCouponSheetVisible===true);
    await page.waitForFunction(()=>window.lastCopiedCode==='TEST');
    assert.equal(await page.evaluate(()=>window.lastExternalURL),undefined);
    assert.equal(await sheet.getByRole('status').innerText(),'Kod kopyalandı');
@@ -175,6 +180,7 @@ async function assertSellerPill(page,market,width){
    await page.waitForFunction(()=>window.lastExternalURL==='https://example.com/');
    await sheet.getByRole('button',{name:'Kod penceresini kapat'}).tap();
    await sheet.waitFor({state:'detached'});
+   await page.waitForFunction(()=>window.primeCouponSheetVisible===false);
    await thumb.waitFor();
    await page.getByRole('button',{name:'Geri',exact:true}).tap();
   }
