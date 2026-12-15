@@ -686,7 +686,7 @@ function campaignPageAction(o){
 }
 function detailAction(o){
  if(!o.hasCode)return campaignPageAction(o);
- return `<div class="ps-slide ps-realtrack" aria-hidden="true"${revealBusy?' aria-busy="true"':''}><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span class="ps-code-thumb">${icon('chevron-right')}</span></div><button type="button" data-reveal-code="1" class="ps-coupon-open cursor-interaction"${revealBusy?' aria-disabled="true"':''}>Kampanya kodunu göster</button>`;
+ return `<div class="ps-slide ps-realtrack"${revealBusy?' aria-busy="true"':''}><span class="ps-tracklabel" aria-hidden="true">Kodu görmek için sağa kaydır</span><button type="button" data-reveal-code="1" class="ps-code-thumb" aria-label="Kampanya kodunu göster"${revealBusy?' aria-disabled="true"':''}>${icon('chevron-right')}</button></div>`;
 }
 function couponContent(o){
  if(couponError)return `<p role="alert" tabindex="-1">${esc(couponError)}</p>`;
@@ -717,12 +717,11 @@ function syncCouponPanel(){
   detail.querySelector('.ps-copyoverlay')?.remove();
   detail.querySelector('.ps-realtrack')?.removeAttribute('aria-busy');
   const opener=detail.querySelector('[data-reveal-code]');
-  opener?.removeAttribute('aria-disabled');
-  opener?.focus({preventScroll:true});
-  const thumb=detail.querySelector('.ps-code-thumb');
-  if(thumb){
-   thumb.classList.remove('ps-code-settling');
-   moveCodeThumb(thumb,0);
+  if(opener){
+   opener.removeAttribute('aria-disabled');
+   opener.classList.remove('ps-code-settling');
+   moveCodeThumb(opener,0);
+   opener.focus({preventScroll:true});
   }
  }
  syncLaunchSurface();
@@ -1123,7 +1122,15 @@ if(d.homeCategories){
 }
 if(d.retry){start();return;}if(d.lastdaySlide!==undefined||d.settingsDelete||d.removeSettingsPhoto||d.profilePickPhoto||d.profileSaveName)return;
 if(d.codeSlide!==undefined){moveCodeBanner(Number(d.codeSlide));return;}
-if(d.revealCode){void revealCode();return;}
+if(d.revealCode){
+ if(revealBusy||codeSheetOpen)return;
+ if(e.detail===0){void revealCode();return;}
+ // WebKit may synthesize a pointer-style click for a VoiceOver activation.
+ void server('ui/voiceover').then(({enabled})=>{
+  if(enabled&&b.isConnected&&view==='detail')void revealCode();
+ }).catch(()=>{});
+ return;
+}
 if(d.copyPreview){copyCurrentCode();return;}
 if(d.shareCampaign){shareCampaign();return;}
 if(d.reviewApp){void openContact('open-external',{url:'https://apps.apple.com/tr/app/id6823890365?action=write-review'},'#ps-review-status');return;}
