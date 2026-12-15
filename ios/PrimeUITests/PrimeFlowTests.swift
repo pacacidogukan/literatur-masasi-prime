@@ -12,8 +12,8 @@ final class PrimeFlowTests: XCTestCase {
     func tap(_ label: String) {
         let element = button(label)
         XCTAssertTrue(element.waitForExistence(timeout: 15), "Missing button: \(label)")
-        if label == "Profili aç" || label == "Geri" {
-            // WKWebView accessibility activation can miss header controls on iPad.
+        if label == "Profili aç" || label == "Geri" || label.contains(" favori kampanya") {
+            // WKWebView accessibility activation can miss controls on iPad.
             // Touch the element itself so window positioning is respected.
             element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         } else {
@@ -31,7 +31,7 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(app.webViews.switches[nextLabel].firstMatch.waitForExistence(timeout: 15),
                       "Favorite state did not change after the tap.")
     }
-    func login() { home(); XCTAssertFalse(button("Giriş yap").exists); XCTAssertEqual(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH %@", "Kodun ")).count, 0) }
+    func login() { home() }
     func relaunch() {
         app.terminate()
         app.launchArguments.removeAll { $0 == "--reset-test-state" }
@@ -259,7 +259,12 @@ final class PrimeFlowTests: XCTestCase {
         relaunch(); home()
         XCTAssertEqual(app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bildirimlerim")).count, 0)
     }
-    func testNoCredentialInputOnOpening() { login(); XCTAssertFalse(button("Giriş yap").exists) }
+    func testNoCredentialInputOnOpening() {
+        home()
+        XCTAssertFalse(button("Giriş yap").exists)
+        let accessCode = app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH %@", "Kodun ")).firstMatch
+        XCTAssertFalse(accessCode.exists)
+    }
     func testFavoritesPersistAndCanBeRemoved() {
         login(); home(); openSolgarCampaign()
         toggleFavorite("Solgar favorilere ekle"); relaunch(); home(); tap("Favoriler")
