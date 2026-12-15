@@ -31,7 +31,7 @@ async function assertSellerPill(page,market,width){
  for(const width of [320,390,440,768,1024]){
   const page=await browser.newPage({viewport:{width,height:1000},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://artwork.test/**',route=>{const slot=path.basename(new URL(route.request().url()).pathname,'.svg'),s=contract.slots[slot]||{width:600,height:1200};route.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" width="${s.width}" height="${s.height}"><rect width="100%" height="100%" fill="#dce9dd"/><rect x="6%" y="6%" width="88%" height="88%" fill="none" stroke="#154e2b" stroke-width="3"/><text x="10%" y="20%" font-size="30">${slot}</text></svg>`});});
-  await page.addInitScript(rows=>{window.webkit={messageHandlers:{primeAPI:{postMessage:async({path,body})=>{if(path==='ui/launch-state'){window.primeHeaderIsRed=body.redHeader;window.primeCouponSheetVisible=body.couponSheetVisible;}if(path==='open-external')window.lastExternalURL=body.url;if(path==='copy')window.lastCopiedCode=body.text;if(path==='reveal'){window.revealCount=(window.revealCount||0)+1;if(window.deferReveal)await window.deferReveal;}if(path==='feedback'){(window.feedbackRequests??=[]).push(body);return window.feedbackFail?{status:503,data:{error:'Geçici hata'}}:{status:201,data:{ok:true,id:body.id}};}return {status:200,data:path==='campaigns'?{campaigns:rows}:path==='reveal'?{code:'TEST'}:{authorized:true,ok:true}}}}}};},rows);
+  await page.addInitScript(rows=>{window.webkit={messageHandlers:{primeAPI:{postMessage:async({path,body})=>{if(path==='ui/launch-state'){window.primeHeaderIsRed=body.redHeader;window.primeCouponSheetVisible=body.couponSheetVisible;}if(path==='ui/voiceover')return {status:200,data:{enabled:window.voiceOverEnabled===true}};if(path==='open-external')window.lastExternalURL=body.url;if(path==='copy')window.lastCopiedCode=body.text;if(path==='reveal'){window.revealCount=(window.revealCount||0)+1;if(window.deferReveal)await window.deferReveal;}if(path==='feedback'){(window.feedbackRequests??=[]).push(body);return window.feedbackFail?{status:503,data:{error:'Geçici hata'}}:{status:201,data:{ok:true,id:body.id}};}return {status:200,data:path==='campaigns'?{campaigns:rows}:path==='reveal'?{code:'TEST'}:{authorized:true,ok:true}}}}}};},rows);
   await page.goto(url);await page.getByRole('button',{name:'Ana Sayfa',exact:true}).waitFor();await page.locator('.ps-poster.large').first().waitFor();
   await page.waitForFunction(()=>[...document.querySelectorAll('.ps-poster.large img')].every(i=>i.complete&&i.naturalWidth));
   assert.equal(await page.locator('.ps-marketplacefeature').count(),0,'Empty marketplaces do not render on Home');
@@ -187,7 +187,8 @@ async function assertSellerPill(page,market,width){
    assert(await page.evaluate(()=>window.couponHero===document.querySelector('.ps-nativehero')));
    assert.equal(await page.locator('.ps-detail-scroll').getAttribute('inert'),null);
    await thumb.waitFor();
-   const accessible=page.getByRole('button',{name:'Kampanya kodunu göster',exact:true});
+   const accessible=track.getByRole('button',{name:'Kampanya kodunu göster',exact:true});
+   assert.equal(await page.locator('.ps-slidefooter button').count(),1);
    assert(await accessible.evaluate(el=>document.activeElement===el),'Closing restores focus to the accessible opener');
    await page.evaluate(()=>{window.deferReveal=new Promise(resolve=>window.finishReveal=resolve);});
    await accessible.press('Enter');
@@ -201,6 +202,12 @@ async function assertSellerPill(page,market,width){
    await sheet.locator('.ps-code').press('Escape');
    await sheet.waitFor({state:'detached'});
    assert(await accessible.evaluate(el=>document.activeElement===el));
+   await page.evaluate(()=>{window.deferReveal=null;window.voiceOverEnabled=true;});
+   await accessible.dispatchEvent('click',{detail:1});
+   await page.waitForFunction(()=>window.revealCount===3);
+   await sheet.locator('.ps-code').waitFor();
+   await sheet.getByRole('button',{name:'Kod penceresini kapat'}).tap();
+   await sheet.waitFor({state:'detached'});
    await page.getByRole('button',{name:'Geri',exact:true}).tap();
   }
   await page.waitForFunction(()=>document.querySelectorAll('.ps-brandrounds button>b').length>=2);

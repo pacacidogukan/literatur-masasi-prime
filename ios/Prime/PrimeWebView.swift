@@ -207,6 +207,12 @@ struct PrimeWebView: UIViewRepresentable {
                 }
                 return
             }
+            if path == "ui/voiceover" {
+                Task { @MainActor in
+                    replyHandler(["status":200, "data":["enabled":UIAccessibility.isVoiceOverRunning]], nil)
+                }
+                return
+            }
             if path == "ui/app-info" {
                 let info = Bundle.main.infoDictionary ?? [:]
                 replyHandler(["status":200, "data":[

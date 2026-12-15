@@ -381,14 +381,14 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(opener.waitForExistence(timeout: 15))
         let window = app.coordinate(withNormalizedOffset: .zero)
         let frame = opener.frame
-        let trackEnd = frame.maxX - app.frame.minX - 31
-        let offsetY = frame.minY - app.frame.minY - 33
+        let trackEnd = app.webViews.firstMatch.frame.maxX - app.frame.minX - 44
+        let offsetY = frame.midY - app.frame.minY
         let code = app.webViews.staticTexts["SPRING26"]
         let close = button("Kod penceresini kapat")
         XCTAssertFalse(close.exists)
         window.withOffset(CGVector(dx: trackEnd - 20, dy: offsetY)).tap()
         XCTAssertFalse(close.exists, "Tapping the red track should not reveal a code.")
-        let start = window.withOffset(CGVector(dx: frame.minX - app.frame.minX + 31, dy: offsetY))
+        let start = window.withOffset(CGVector(dx: frame.midX - app.frame.minX, dy: offsetY))
         start.tap()
         XCTAssertFalse(close.exists, "Tapping the white thumb should not reveal a code.")
         let end = window.withOffset(CGVector(dx: trackEnd, dy: offsetY))
@@ -428,20 +428,14 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(opener.waitForExistence(timeout: 15))
         XCTAssertFalse(close.exists)
     }
-    func testAccessibleCouponButtonRevealsAndCopiesCode() {
+    func testSwipeThumbIsExposedAsTheOnlyAccessibleCouponControl() {
         login(); openSolgarCampaign()
-        let opener = button("Kampanya kodunu göster")
-        XCTAssertTrue(opener.waitForExistence(timeout: 15))
-        opener.tap()
-        let code = app.webViews.staticTexts["SPRING26"]
-        XCTAssertTrue(code.waitForExistence(timeout: 15))
-        let copied = app.webViews.staticTexts["Kod kopyalandı"]
-        XCTAssertTrue(copied.waitForExistence(timeout: 15))
-        let clipboard = app.staticTexts["prime-test-clipboard"]
-        XCTAssertTrue(clipboard.waitForExistence(timeout: 15))
-        XCTAssertEqual(clipboard.label, "SPRING26")
-        tap("Kod penceresini kapat")
-        XCTAssertTrue(opener.waitForExistence(timeout: 15))
+        let openers = app.webViews.buttons.matching(identifier: "Kampanya kodunu göster")
+        XCTAssertTrue(openers.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertEqual(openers.count, 1)
+        XCTAssertLessThanOrEqual(openers.firstMatch.frame.width, 52,
+                                "Only the visible white thumb should expose the code action.")
+        XCTAssertFalse(button("Kod penceresini kapat").exists)
     }
 
 }
