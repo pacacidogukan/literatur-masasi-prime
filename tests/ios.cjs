@@ -225,11 +225,11 @@ for(const [dates,expected] of [
  [{},[]]
 ]){
  const source=run('detailSource('+JSON.stringify({brand:'Fixture',raw:dates})+')');
- assert.equal((source.match(/Son tarama:/g)||[]).length,1);
+ assert.equal((source.match(/Son güncelleme:/g)||[]).length,1);
  assert.doesNotMatch(source,/Son doğrulama|İlk yayın kaydı/);
  assert.deepEqual([...source.matchAll(/<time datetime="([^"]+)">/g)].map(match=>match[1]),expected);
  if(expected.length)assert.match(source,/[12] Aralık 2024, 17\.00/);
- if(!expected.length)assert.match(source,/Son tarama: Tarih kaydı bulunamadı/);
+ if(!expected.length)assert.match(source,/Son güncelleme: Tarih kaydı bulunamadı/);
 }
 
 run('codeSheetOpen=false;current=null');
@@ -286,8 +286,13 @@ run("codeSheetOpen=false;current.code=''");revealFailure=true;await run('revealC
 assert.match(run('detail()'),/Kampanya artık kullanılamıyor/);run('closeCopySheet()');revealFailure=false;
 let resolveReveal;revealWait=new Promise(resolve=>resolveReveal=resolve);
 const copiesBeforeClose=requests.filter(x=>x.path==='copy').length;
+const revealsBeforeWait=requests.filter(x=>x.path==='reveal').length;
 const awaitingReveal=run('revealCode()');
-assert.match(run('detail()'),/Kampanya kodu hazırlanıyor/);
+assert.equal(run('codeSheetOpen'),false);
+assert.match(run('detail()'),/aria-busy="true"/);
+assert.doesNotMatch(run('detail()'),/ps-copydialog|Kampanya kodu hazırlanıyor/);
+await run('revealCode()');
+assert.equal(requests.filter(x=>x.path==='reveal').length,revealsBeforeWait+1);
 run('closeCopySheet()');resolveReveal();await awaitingReveal;revealWait=null;
 assert.equal(run('codeSheetOpen'),false);assert.equal(requests.filter(x=>x.path==='copy').length,copiesBeforeClose);
 run("discountThreshold='25'");assert.equal(run('discountOffers().length'),1);run("selectedCategories=['Sepette İndirim']");assert(run('categorypage()').includes('no-code'));assert(!run('categorypage()').includes('data-offer-id="live"'));
@@ -592,7 +597,7 @@ await refreshHome(refreshRows.map(r=>r.id==='live'?{...r,lastSourceScannedAt:173
 assert.equal(run('current.code'),'VALID','A source-only refresh preserves the codeSheetOpen code');
 assert.equal(run('deferredCampaignRows.find(r=>r.id==="live").lastSourceScannedAt'),1733061600);
 run('closeCopySheet()');
-assert.match(screen.innerHTML,/Son tarama: <time datetime="2024-12-01T14:00:00.000Z">/);
+assert.match(screen.innerHTML,/Son güncelleme: <time datetime="2024-12-01T14:00:00.000Z">/);
 run("current.code='VALID';codeSheetOpen=true;render()");
 refreshRows=refreshRows.filter(r=>r.id!=='live');run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');
 assert.equal(run('view'),'detail');assert.equal(run('codeSheetOpen'),true);

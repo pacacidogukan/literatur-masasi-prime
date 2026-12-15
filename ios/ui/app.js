@@ -143,30 +143,32 @@ function asset(value){const v=String(value||'');if(/^[\w.-]+\.(png|jpg|jpeg|webp
 function website(value){try{const u=new URL(String(value||''));return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}}
 function showError(message){const note=document.createElement('p');note.className='ps-copyerror';note.setAttribute('role','alert');note.textContent=message;(screen.querySelector('.ps-copydialog')||screen.querySelector('.ps-slidefooter')||screen).append(note);}
 async function revealCode(){
- if(codeSheetOpen||!current?.hasCode||expired(current))return;
- const campaign=current,request={};
+ if(revealBusy||codeSheetOpen||!current?.hasCode||expired(current))return;
+ const campaign=current,request={campaign};
  couponRequest=request;
- codeSheetOpen=true;codeCopied=false;couponError='';revealBusy=true;campaign.code='';
- render();
- const sheet=screen.querySelector('.ps-copydialog');
- if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)sheet?.animate?.([{translate:'0 100%'},{translate:'0 0'}],{duration:120,easing:'ease-out'});
- screen.querySelector('.ps-copyhandle')?.focus({preventScroll:true});
+ revealBusy=true;
+ const response=server('reveal',{id:campaign.id,analytics:analyticsContext()});
+ screen.querySelector('.ps-realtrack')?.setAttribute('aria-busy','true');
+ let code='',error='';
  try{
-  const result=await server('reveal',{id:campaign.id,analytics:analyticsContext()});
-  if(couponRequest!==request||couponError)return;
-  if(result.expired||couponUnavailable(campaign))throw Error('Kampanya artık kullanılamıyor.');
-  const code=String(result.code||'');
+  const result=await response;
+  if(result.expired||couponUnavailable(current)||!sameCouponOffer(campaign.raw,current?.raw))throw Error('Kampanya artık kullanılamıyor.');
+  code=String(result.code||'');
   if(!code.trim())throw Error('Kampanya kodu bulunamadı.');
-  campaign.code=code;
-  revealBusy=false;
-  updateCouponContent();
-  await copyCurrentCode();
- }catch(error){
-  if(couponRequest!==request)return;
-  trackAnalytics('reveal_error',campaign.id);
-  revealBusy=false;couponError=error.message;
-  updateCouponContent();
+ }catch(failure){
+  error=failure.message||'Kampanya kodu alınamadı.';
  }
+ if(couponRequest!==request)return;
+ revealBusy=false;
+ codeCopied=false;
+ couponError=error;
+ current.code=error?'':code;
+ codeSheetOpen=true;
+ if(error)trackAnalytics('reveal_error',campaign.id);
+ const copying=error?null:copyCurrentCode();
+ render();
+ screen.querySelector('.ps-copyhandle')?.focus({preventScroll:true});
+ await copying;
 }
 function inferBenefits(c){if(Array.isArray(c.benefitCategories))return c.benefitCategories;const text=(c.offer+' '+c.description+' '+c.conditions).toLocaleLowerCase('tr');const rules=[['Sepette İndirim',/sepette.{0,30}indirim|sepet.{0,25}tl indirim/],['Ürün İndirimleri',/%\s*\d+.{0,15}indirim/],['İkinci Ürüne İndirim',/ikinci ürün|2\. ürün/],['Çoklu Alım ve Setler',/\bset|çoklu alım|\d+ alana/],['Hediyeli Alışveriş',/hediye/],['İlk Alışveriş',/ilk (alışveriş|sipariş)/],['Puan ve Para İadesi',/puan|para iadesi|cashback/],['Kargo Avantajı',/ücretsiz kargo|kargo bedava/],['Üyelere Özel',/üyelere özel|yeni üye/],['Ödeme Avantajları',/havale|taksit/]];return rules.filter(([,r])=>r.test(text)).map(([name])=>name);}
 function isRetiredMarketplace(c){
@@ -184,12 +186,15 @@ function offerTicket(o){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComp
 const campaignRefreshInterval=15000;
 let campaignRefreshPending=null,lastCampaignAttempt=0,campaignEpoch=0;
 let campaignSignature='',deferredCampaignRows=null;
+function sameCouponOffer(a,b){
+ return a&&b&&['offer','conditions','channel','campaignPage','expires'].every(key=>a[key]===b[key]);
+}
 function couponUnavailable(campaign){
- if(expired(campaign))return true;
+ if(!campaign||!campaign.hasCode||expired(campaign))return true;
  if(!deferredCampaignRows)return false;
  const fresh=deferredCampaignRows.find(row=>String(row.id)===campaign.id);
  return !fresh||fresh.active===0||!fresh.hasCode||expired(fresh)
-  ||['offer','conditions','channel','campaignPage','expires'].some(key=>fresh[key]!==campaign.raw?.[key]);
+  ||!sameCouponOffer(fresh,campaign.raw);
 }
 function handleCouponUpdate(){
  if(!codeSheetOpen||!current||couponError||!couponUnavailable(current))return;
@@ -681,12 +686,11 @@ function campaignPageAction(o){
 }
 function detailAction(o){
  if(!o.hasCode)return campaignPageAction(o);
- return `<div class="ps-slide ps-realtrack"><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span id="ps-reveal" class="ps-code-thumb" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Kodu açmak için beyaz düğmeyi sağa sürükle">${icon('chevron-right')}</span></div>`;
+ return `<div class="ps-slide ps-realtrack"${revealBusy?' aria-busy="true"':''}><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span id="ps-reveal" class="ps-code-thumb" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Kodu açmak için beyaz düğmeyi sağa sürükle">${icon('chevron-right')}</span></div>`;
 }
 function couponContent(o){
  if(couponError)return `<p role="alert">${esc(couponError)}</p>`;
- if(revealBusy)return '<p role="status">Kampanya kodu hazırlanıyor…</p>';
- return `<p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div><p class="ps-coupon-status" role="status">${codeCopied?'Kod kopyalandı':''}</p><button type="button" data-copy-preview="1" class="ps-copyretry cursor-interaction"${codeCopied?' hidden':''}>Kopyala</button>${o.demo?'':campaignPageAction(o)}`;
+ return `<p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div><p class="ps-coupon-status" role="status">${codeCopied?'Kod kopyalandı':''}</p><button type="button" data-copy-preview="1" class="ps-copyretry cursor-interaction"${codeCopied||copyBusy?' hidden':''}>Kopyala</button>${o.demo?'':campaignPageAction(o)}`;
 }
 function updateCouponContent(){
  const content=screen.querySelector('.ps-coupon-content');
@@ -725,7 +729,7 @@ function detailSource(o){
  const timestamp=[o.raw?.lastSourceScannedAt,o.raw?.lastSourceVerifiedAt,o.raw?.publishedAt].find(isRecordedTime);
  const date=timestamp?new Date(timestamp*1000):null;
  const scanTime=date?`<time datetime="${date.toISOString()}">${esc(sourceScanDate.format(date))}, ${esc(sourceScanTime.format(date).replace(':','.'))}</time>`:'Tarih kaydı bulunamadı.';
- return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary><div class="ps-sourcerows">${links||'<div>Markanın internet adresi doğrulanmadı.</div>'}<div>Son tarama: ${scanTime}</div><div>Kampanya koşulları değişebilir.</div></div></details>`;
+ return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary><div class="ps-sourcerows">${links||'<div>Markanın internet adresi doğrulanmadı.</div>'}<div>Son güncelleme: ${scanTime}</div><div>Kampanya koşulları değişebilir.</div></div></details>`;
 }
 function detail(){const o=current;const action=detailAction(o);const seller=sellerReference(o);const modalControls=codeSheetOpen?' inert':'';const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"${modalControls}><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"${modalControls}><div class="ps-nativehero">${campaignImage(o,'detail')}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span class="ps-detail-pill">${esc(o.brand)}</span><span class="ps-detail-pill">${esc(channel)}</span>${seller?'<span class="ps-detail-pill">'+esc(seller.label)+'</span>':''}</div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p>${detailSource(o)}<div class="ps-sheetdate">${icon('calendar-days')}<span>${esc(o.expiryLabel)}<strong>${esc(o.expiry)}</strong></span></div></div></section></div>${action?`<div class="ps-slidefooter"${modalControls}>${action}</div>`:''}${codeSheetOpen?couponSheet(o):''}</main>`}
 function brandContent(){const arr=filteredCampaigns(campaignFilters,'brands');const names=[...new Set(arr.map(o=>o.brand))];const heading=browseResultHeading('Markalar',names.length+' marka');if(query.trim())return heading+campaignRows(arr,'Aramana uygun kampanya bulunamadı.');return heading+`<div class="ps-brandgrid">${names.map(n=>`<button class="ps-brandtile cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><img class="ps-tilelogo" loading="lazy" decoding="async" src="${logos[n]}" alt="${esc(n)} logosu"></button>`).join('')}</div>`;}
@@ -1057,15 +1061,21 @@ function syncLaunchSurface(){
  const redHeader=loaded&&(view==='home'
   ? screen.scrollTop<(screen.querySelector('.ps-homeheader')?.offsetHeight??Infinity)
   : ['brands','brand','campaigns','campaignGroup','category','newest',...marketplaceViews,'discount','favorites','detail','settings','personal','notifications','privacy','terms','deleteAccount','feedback','contact'].includes(view));
- const dimOpacity=loaded&&view==='detail'&&codeSheetOpen?0.4:0;
+ const couponSheetVisible=loaded&&view==='detail'&&codeSheetOpen;
+ const dimOpacity=couponSheetVisible?0.4:0;
  const dimmed=dimOpacity>0;
- const state=JSON.stringify([visible,redHeader,dimOpacity]);
+ const state=JSON.stringify([visible,redHeader,dimOpacity,couponSheetVisible]);
  if(lastLaunchSurface===state)return;
  lastLaunchSurface=state;
- server('ui/launch-state',{visible,redHeader,dimmed,dimOpacity}).catch(()=>{if(lastLaunchSurface===state)lastLaunchSurface=undefined;});
+ server('ui/launch-state',{visible,redHeader,dimmed,dimOpacity,couponSheetVisible}).catch(()=>{if(lastLaunchSurface===state)lastLaunchSurface=undefined;});
 }
 screen.addEventListener('scroll',syncLaunchSurface,{passive:true});
-function render(){screen.style.overflowY=loaded&&view==='detail'?'hidden':'auto';const loadingNav=root.querySelector('.ps-nav');if(loadingNav)loadingNav.style.display=!loaded?'none':'';if(!loaded){screen.innerHTML=loadError?'<div class="ps-nativeempty" role="alert"><h2>Kampanyalar yüklenemedi</h2><p>Bağlantını kontrol ederek tekrar dene.</p><button data-retry="1">Tekrar dene</button></div>':`<div class="launch-splash"><span class="launch-brand">Prime</span></div>`;syncLaunchSurface();return;}const nav=root.querySelector('.ps-nav');if(nav)nav.style.display=(view==='detail'||settingsViews.includes(view))?'none':'';const detailScroll=view==='detail'&&screen.querySelector('.ps-realdetail')?.dataset.detailId===current?.id?screen.querySelector('.ps-detail-scroll')?.scrollTop:0;screen.innerHTML=view==='home'?home():view==='brands'?brands():view==='brand'?brandpage():view==='category'?categorypage():['newest',...marketplaceViews,'discount'].includes(view)?campaignBrowsePage(view):view==='detail'?detail():view==='filter'?filter():view==='campaigns'?nativeCampaigns():view==='campaignGroup'?nativeCampaignGroup():view==='favorites'?nativeFavorites():view==='settings'?settingsPage():settingsViews.includes(view)?settingsSubpage():home();root.querySelectorAll('.ps-previewnav [data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));root.querySelectorAll('.ps-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===(view==='campaignGroup'||(view==='detail'&&returnView==='campaignGroup')?(campaignOrigin==='favorites'?'favorites':'campaigns'):view==='detail'?returnView:view)));screen.querySelectorAll('img').forEach(img=>{img.decoding='async';if(!img.closest('.ps-nativehero')&&!img.closest('.ps-carousel.large'))img.loading='lazy';});syncArtworkFrames();if(detailScroll)screen.querySelector('.ps-detail-scroll').scrollTop=detailScroll;if(filterOpen)redrawCampaignFilterSheet();syncLaunchSurface();if(typeof lucide!=='undefined')lucide.createIcons();}
+function render(){
+ if(revealBusy&&(!loaded||view!=='detail'||current?.id!==couponRequest?.campaign.id)){
+  couponRequest=null;
+  revealBusy=false;
+ }
+ screen.style.overflowY=loaded&&view==='detail'?'hidden':'auto';const loadingNav=root.querySelector('.ps-nav');if(loadingNav)loadingNav.style.display=!loaded?'none':'';if(!loaded){screen.innerHTML=loadError?'<div class="ps-nativeempty" role="alert"><h2>Kampanyalar yüklenemedi</h2><p>Bağlantını kontrol ederek tekrar dene.</p><button data-retry="1">Tekrar dene</button></div>':`<div class="launch-splash"><span class="launch-brand">Prime</span></div>`;syncLaunchSurface();return;}const nav=root.querySelector('.ps-nav');if(nav)nav.style.display=(view==='detail'||settingsViews.includes(view))?'none':'';const detailScroll=view==='detail'&&screen.querySelector('.ps-realdetail')?.dataset.detailId===current?.id?screen.querySelector('.ps-detail-scroll')?.scrollTop:0;screen.innerHTML=view==='home'?home():view==='brands'?brands():view==='brand'?brandpage():view==='category'?categorypage():['newest',...marketplaceViews,'discount'].includes(view)?campaignBrowsePage(view):view==='detail'?detail():view==='filter'?filter():view==='campaigns'?nativeCampaigns():view==='campaignGroup'?nativeCampaignGroup():view==='favorites'?nativeFavorites():view==='settings'?settingsPage():settingsViews.includes(view)?settingsSubpage():home();root.querySelectorAll('.ps-previewnav [data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));root.querySelectorAll('.ps-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===(view==='campaignGroup'||(view==='detail'&&returnView==='campaignGroup')?(campaignOrigin==='favorites'?'favorites':'campaigns'):view==='detail'?returnView:view)));screen.querySelectorAll('img').forEach(img=>{img.decoding='async';if(!img.closest('.ps-nativehero')&&!img.closest('.ps-carousel.large'))img.loading='lazy';});syncArtworkFrames();if(detailScroll)screen.querySelector('.ps-detail-scroll').scrollTop=detailScroll;if(filterOpen)redrawCampaignFilterSheet();syncLaunchSurface();if(typeof lucide!=='undefined')lucide.createIcons();}
 root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 // Keep the submit button attached until the browser dispatches the form submit.
 if(b.form?.id==='ps-feedback-form'&&b.type==='submit')return;
