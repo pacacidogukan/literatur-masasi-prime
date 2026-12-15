@@ -166,8 +166,7 @@ async function revealCode(){
  codeSheetOpen=true;
  if(error)trackAnalytics('reveal_error',campaign.id);
  const copying=error?null:copyCurrentCode();
- render();
- screen.querySelector('.ps-copyhandle')?.focus({preventScroll:true});
+ syncCouponPanel();
  await copying;
 }
 function inferBenefits(c){if(Array.isArray(c.benefitCategories))return c.benefitCategories;const text=(c.offer+' '+c.description+' '+c.conditions).toLocaleLowerCase('tr');const rules=[['Sepette İndirim',/sepette.{0,30}indirim|sepet.{0,25}tl indirim/],['Ürün İndirimleri',/%\s*\d+.{0,15}indirim/],['İkinci Ürüne İndirim',/ikinci ürün|2\. ürün/],['Çoklu Alım ve Setler',/\bset|çoklu alım|\d+ alana/],['Hediyeli Alışveriş',/hediye/],['İlk Alışveriş',/ilk (alışveriş|sipariş)/],['Puan ve Para İadesi',/puan|para iadesi|cashback/],['Kargo Avantajı',/ücretsiz kargo|kargo bedava/],['Üyelere Özel',/üyelere özel|yeni üye/],['Ödeme Avantajları',/havale|taksit/]];return rules.filter(([,r])=>r.test(text)).map(([name])=>name);}
@@ -686,7 +685,7 @@ function campaignPageAction(o){
 }
 function detailAction(o){
  if(!o.hasCode)return campaignPageAction(o);
- return `<div class="ps-slide ps-realtrack"${revealBusy?' aria-busy="true"':''}><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span id="ps-reveal" class="ps-code-thumb" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Kodu açmak için beyaz düğmeyi sağa sürükle">${icon('chevron-right')}</span></div>`;
+ return `<div class="ps-slide ps-realtrack"${revealBusy?' aria-busy="true"':''}><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span id="ps-reveal" class="ps-code-thumb" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${revealBusy?100:0}" aria-label="Kodu açmak için beyaz düğmeyi sağa sürükle">${icon('chevron-right')}</span></div>`;
 }
 function couponContent(o){
  if(couponError)return `<p role="alert">${esc(couponError)}</p>`;
@@ -698,6 +697,32 @@ function updateCouponContent(){
 }
 function couponSheet(o){
  return `<div class="ps-copyoverlay"><section class="ps-copydialog" role="dialog" aria-modal="true" aria-label="Kampanya kodu"><button type="button" data-close-copy="1" class="ps-copyhandle cursor-interaction" aria-label="Kod penceresini kapat"><span></span></button><h2>Kampanya kodu</h2><div class="ps-coupon-content">${couponContent(o)}</div></section></div>`;
+}
+// Keep the detail image and scroll position in place when the code panel changes.
+function syncCouponPanel(){
+ const detail=screen.querySelector('.ps-realdetail');
+ if(!detail){render();return;}
+ for(const child of detail.children){
+  if(!child.classList.contains('ps-copyoverlay'))child.toggleAttribute('inert',codeSheetOpen);
+ }
+ if(codeSheetOpen){
+  detail.insertAdjacentHTML('beforeend',couponSheet(current));
+  const panel=detail.querySelector('.ps-copydialog');
+  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   panel.animate?.([{translate:'0 12px'},{translate:'0 0'}],{duration:90,easing:'ease-out'});
+  }
+  panel.querySelector('.ps-copyhandle').focus({preventScroll:true});
+ }else{
+  detail.querySelector('.ps-copyoverlay')?.remove();
+  detail.querySelector('.ps-realtrack')?.removeAttribute('aria-busy');
+  const thumb=detail.querySelector('.ps-code-thumb');
+  if(thumb){
+   thumb.classList.remove('ps-code-settling');
+   moveCodeThumb(thumb,0,1);
+   thumb.focus({preventScroll:true});
+  }
+ }
+ syncLaunchSurface();
 }
 function sellerReference(o){
  const record=String(o.raw?.channel||'').trim();
@@ -1143,15 +1168,18 @@ function codeSliderTravel(thumb){
  return Math.max(1,thumb.parentElement.clientWidth-2*thumb.offsetLeft-thumb.offsetWidth);
 }
 function moveCodeThumb(thumb,distance,travel){
- thumb.style.transform=`translateX(${distance}px)`;
+ thumb.style.transform=`translate3d(${distance}px,0,0)`;
  thumb.setAttribute('aria-valuenow',String(Math.round(100*distance/travel)));
 }
-function resetCodeDrag(){
+function finishCodeDrag(distance=0){
  if(!codeDrag)return;
- const {thumb,id}=codeDrag;
+ const {thumb,id,frame,travel,started}=codeDrag;
  codeDrag=null;
+ if(frame!==null)cancelAnimationFrame(frame);
  if(thumb.hasPointerCapture(id))thumb.releasePointerCapture(id);
- if(thumb.isConnected)moveCodeThumb(thumb,0,1);
+ if(!thumb.isConnected)return;
+ if(started||distance)thumb.classList.add('ps-code-settling');
+ moveCodeThumb(thumb,distance,travel);
 }
 root.addEventListener('pointerdown',e=>{
  if(codeDrag)return;
@@ -1161,7 +1189,9 @@ root.addEventListener('pointerdown',e=>{
  const x=e.clientX-bounds.left-bounds.width/2,y=e.clientY-bounds.top-bounds.height/2;
  if(Math.hypot(x,y)>bounds.width/2)return;
  e.preventDefault();
- codeDrag={thumb,id:e.pointerId,x:e.clientX,y:e.clientY,started:false,travel:codeSliderTravel(thumb)};
+ thumb.classList.remove('ps-code-settling');
+ moveCodeThumb(thumb,0,1);
+ codeDrag={thumb,id:e.pointerId,x:e.clientX,y:e.clientY,started:false,travel:codeSliderTravel(thumb),distance:0,frame:null};
  thumb.setPointerCapture(e.pointerId);
 });
 root.addEventListener('dragstart',e=>{if(e.target.closest('.ps-code-thumb'))e.preventDefault();});
@@ -1171,22 +1201,26 @@ root.addEventListener('pointermove',e=>{
  const dx=e.clientX-drag.x,dy=Math.abs(e.clientY-drag.y);
  if(!drag.started){
   if(Math.hypot(dx,dy)<6)return;
-  if(dx<=dy){resetCodeDrag();return;}
+  if(dx<=dy){finishCodeDrag();return;}
   drag.started=true;
  }
- const distance=Math.min(Math.max(0,dx),drag.travel);
- moveCodeThumb(drag.thumb,distance,drag.travel);
+ drag.distance=Math.min(Math.max(0,dx),drag.travel);
+ if(drag.frame!==null)return;
+ drag.frame=requestAnimationFrame(()=>{
+  drag.frame=null;
+  if(drag.thumb.isConnected)moveCodeThumb(drag.thumb,drag.distance,drag.travel);
+ });
 });
 root.addEventListener('pointerup',e=>{
  const drag=codeDrag;
  if(!drag||e.pointerId!==drag.id)return;
  const threshold=drag.travel*.85,dx=e.clientX-drag.x;
- const completed=drag.thumb.isConnected&&drag.started&&dx>=threshold&&dx>Math.abs(e.clientY-drag.y);
- resetCodeDrag();
+ const completed=drag.thumb.isConnected&&dx>=threshold&&dx>Math.abs(e.clientY-drag.y);
+ finishCodeDrag(completed?drag.travel:0);
  if(completed)void revealCode();
 });
 for(const type of ['pointercancel','lostpointercapture']){
- root.addEventListener(type,e=>{if(e.pointerId===codeDrag?.id)resetCodeDrag();});
+ root.addEventListener(type,e=>{if(e.pointerId===codeDrag?.id)finishCodeDrag();});
 }
 let copyDrag=null,copySuppressClickUntil=0;
 function closeCopySheet(){
@@ -1196,8 +1230,7 @@ function closeCopySheet(){
  if(current)current.code='';
  const rows=deferredCampaignRows;
  deferredCampaignRows=null;
- if(!rows||!applyCampaignRows(rows))render();
- screen.querySelector('.ps-code-thumb')?.focus({preventScroll:true});
+ if(!rows||!applyCampaignRows(rows))syncCouponPanel();
 }
 function copySheetDismissal(dy,elapsed,height){return dy>=Math.min(80,height*.25)||(dy>24&&dy/Math.max(elapsed,1)>.6);}
 root.addEventListener('click',e=>{if(Date.now()<copySuppressClickUntil&&e.target.closest('.ps-copydialog')){e.preventDefault();e.stopImmediatePropagation();return;}},true);

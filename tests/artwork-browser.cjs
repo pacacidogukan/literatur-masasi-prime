@@ -161,18 +161,21 @@ async function assertSellerPill(page,market,width){
    await page.touchscreen.tap(x,y);
    assert.equal(await sheet.count(),0);
    assert.equal(await page.evaluate(()=>window.revealCount||0),0);
-   await page.evaluate(()=>{window.deferReveal=new Promise(resolve=>window.finishReveal=resolve);});
+   await page.evaluate(()=>{window.couponHero=document.querySelector('.ps-nativehero');window.deferReveal=new Promise(resolve=>window.finishReveal=resolve);});
    await page.mouse.move(x,y);await page.mouse.down();
    await page.mouse.move(rail.x+rail.width-14,y,{steps:9});
    assert.equal(await sheet.count(),0);
    await page.mouse.up();
    await page.waitForFunction(()=>window.revealCount===1);
    assert.equal(await track.getAttribute('aria-busy'),'true');
+   assert.equal(await thumb.getAttribute('aria-valuenow'),'100');
    assert.equal(await sheet.count(),0);
    assert.equal(await page.getByText('Kampanya kodu hazırlanıyor…',{exact:true}).count(),0);
    await page.evaluate(()=>window.finishReveal());
    await sheet.locator('.ps-code').filter({hasText:/^TEST$/}).waitFor();
    await page.waitForFunction(()=>window.primeCouponSheetVisible===true);
+   assert(await page.evaluate(()=>window.couponHero===document.querySelector('.ps-nativehero')));
+   assert.equal(await page.locator('.ps-detail-scroll').getAttribute('inert'),'');
    await page.waitForFunction(()=>window.lastCopiedCode==='TEST');
    assert.equal(await page.evaluate(()=>window.lastExternalURL),undefined);
    assert.equal(await sheet.getByRole('status').innerText(),'Kod kopyalandı');
@@ -181,6 +184,8 @@ async function assertSellerPill(page,market,width){
    await sheet.getByRole('button',{name:'Kod penceresini kapat'}).tap();
    await sheet.waitFor({state:'detached'});
    await page.waitForFunction(()=>window.primeCouponSheetVisible===false);
+   assert(await page.evaluate(()=>window.couponHero===document.querySelector('.ps-nativehero')));
+   assert.equal(await page.locator('.ps-detail-scroll').getAttribute('inert'),null);
    await thumb.waitFor();
    await page.getByRole('button',{name:'Geri',exact:true}).tap();
   }
@@ -573,7 +578,7 @@ async function assertSellerPill(page,market,width){
    const value=()=>thumb.getAttribute('aria-valuenow');
    async function assertAtStart(message){
     assert.equal(await value(),'0',message);
-    assert.equal((await thumb.boundingBox()).x,start.x,message);
+    await page.waitForFunction(x=>Math.abs(document.querySelector('.ps-code-thumb').getBoundingClientRect().x-x)<.5,start.x);
    }
    for(const tapX of [rail.x+rail.width*.45,x]){
     await page.touchscreen.tap(tapX,y);
@@ -600,7 +605,7 @@ async function assertSellerPill(page,market,width){
    await page.mouse.move(x+3,y);
    await assertAtStart('Touch jitter must not move the thumb');
    await page.mouse.move(x+70,y,{steps:6});
-   assert(Number(await value())>0,'The thumb follows a rightward drag');
+   await page.waitForFunction(()=>Number(document.querySelector('.ps-code-thumb').getAttribute('aria-valuenow'))>0);
    assert((await thumb.boundingBox()).x>start.x);
    await page.mouse.up();
    await assertAtStart('Releasing an incomplete drag returns the thumb to the start');
