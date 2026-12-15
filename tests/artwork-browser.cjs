@@ -30,7 +30,7 @@ async function assertSellerPill(page,market,width){
  for(const width of [320,390,440,768,1024]){
   const page=await browser.newPage({viewport:{width,height:1000},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://artwork.test/**',route=>{const slot=path.basename(new URL(route.request().url()).pathname,'.svg'),s=contract.slots[slot]||{width:600,height:1200};route.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" width="${s.width}" height="${s.height}"><rect width="100%" height="100%" fill="#dce9dd"/><rect x="6%" y="6%" width="88%" height="88%" fill="none" stroke="#154e2b" stroke-width="3"/><text x="10%" y="20%" font-size="30">${slot}</text></svg>`});});
-  await page.addInitScript(rows=>{window.webkit={messageHandlers:{primeAPI:{postMessage:async({path,body})=>{if(path==='ui/launch-state')window.primeHeaderIsRed=body.redHeader;if(path==='open-external')window.lastExternalURL=body.url;if(path==='copy')window.lastCopiedCode=body.text;if(path==='feedback'){(window.feedbackRequests??=[]).push(body);return window.feedbackFail?{status:503,data:{error:'Geçici hata'}}:{status:201,data:{ok:true,id:body.id}};}return {status:200,data:path==='campaigns'?{campaigns:rows}:path==='reveal'?{code:'TEST'}:{authorized:true,ok:true}}}}}};},rows);
+  await page.addInitScript(rows=>{window.webkit={messageHandlers:{primeAPI:{postMessage:async({path,body})=>{if(path==='ui/launch-state')window.primeHeaderIsRed=body.redHeader;if(path==='open-external')window.lastExternalURL=body.url;if(path==='copy')window.lastCopiedCode=body.text;if(path==='reveal'){window.revealCount=(window.revealCount||0)+1;if(window.deferReveal)await window.deferReveal;}if(path==='feedback'){(window.feedbackRequests??=[]).push(body);return window.feedbackFail?{status:503,data:{error:'Geçici hata'}}:{status:201,data:{ok:true,id:body.id}};}return {status:200,data:path==='campaigns'?{campaigns:rows}:path==='reveal'?{code:'TEST'}:{authorized:true,ok:true}}}}}};},rows);
   await page.goto(url);await page.getByRole('button',{name:'Ana Sayfa',exact:true}).waitFor();await page.locator('.ps-poster.large').first().waitFor();
   await page.waitForFunction(()=>[...document.querySelectorAll('.ps-poster.large img')].every(i=>i.complete&&i.naturalWidth));
   assert.equal(await page.locator('.ps-marketplacefeature').count(),0,'Empty marketplaces do not render on Home');
@@ -152,11 +152,22 @@ async function assertSellerPill(page,market,width){
   }
   if(width===390||width===768){
    await page.locator('.ps-poster[data-offer="valid"]').first().tap();
-   const reveal=page.getByRole('button',{name:'Kodu görmek için sağa kaydır'});
-   await reveal.tap();
+   const track=page.locator('.ps-realtrack'),thumb=track.getByRole('slider');
+   const rail=await track.boundingBox(),white=await thumb.boundingBox();
+   const x=white.x+white.width/2,y=white.y+white.height/2;
    const sheet=page.getByRole('dialog',{name:'Kampanya kodu'});
-   await sheet.waitFor();
-   assert.equal(await sheet.locator('.ps-code').innerText(),'TEST');
+   await page.touchscreen.tap(rail.x+rail.width*.45,y);
+   await page.touchscreen.tap(x,y);
+   assert.equal(await sheet.count(),0);
+   assert.equal(await page.evaluate(()=>window.revealCount||0),0);
+   await page.evaluate(()=>{window.deferReveal=new Promise(resolve=>window.finishReveal=resolve);});
+   await page.mouse.move(x,y);await page.mouse.down();
+   await page.mouse.move(rail.x+rail.width-14,y,{steps:9});
+   assert.equal(await sheet.count(),0);
+   await page.mouse.up();
+   await sheet.getByRole('status').filter({hasText:'Kampanya kodu hazırlanıyor'}).waitFor();
+   await page.evaluate(()=>window.finishReveal());
+   await sheet.locator('.ps-code').filter({hasText:/^TEST$/}).waitFor();
    await page.waitForFunction(()=>window.lastCopiedCode==='TEST');
    assert.equal(await page.evaluate(()=>window.lastExternalURL),undefined);
    assert.equal(await sheet.getByRole('status').innerText(),'Kod kopyalandı');
@@ -164,7 +175,7 @@ async function assertSellerPill(page,market,width){
    await page.waitForFunction(()=>window.lastExternalURL==='https://example.com/');
    await sheet.getByRole('button',{name:'Kod penceresini kapat'}).tap();
    await sheet.waitFor({state:'detached'});
-   await reveal.waitFor();
+   await thumb.waitFor();
    await page.getByRole('button',{name:'Geri',exact:true}).tap();
   }
   await page.waitForFunction(()=>document.querySelectorAll('.ps-brandrounds button>b').length>=2);
@@ -560,9 +571,8 @@ async function assertSellerPill(page,market,width){
    }
    for(const tapX of [rail.x+rail.width*.45,x]){
     await page.touchscreen.tap(tapX,y);
-    await page.getByRole('dialog',{name:'Kampanya kodu'}).waitFor();
-    await page.getByRole('button',{name:'Kod penceresini kapat'}).tap();
-    await assertAtStart('Closing the coupon sheet resets the thumb');
+    assert.equal(await page.getByRole('dialog',{name:'Kampanya kodu'}).count(),0,'A stationary tap must not open the coupon sheet');
+    await assertAtStart('A stationary tap leaves the thumb at the start');
    }
    for(const origin of [[rail.x+rail.width*.45,y],[start.x+1,start.y+1]]){
     await page.mouse.move(...origin);

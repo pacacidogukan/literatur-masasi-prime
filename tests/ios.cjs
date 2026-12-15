@@ -3,10 +3,13 @@ for(const name of ['app.js','icons.js','index.html','style.css','artwork-contrac
 assert.deepEqual(fs.readFileSync('ios/ui/outfit.woff2'),fs.readFileSync('ios/Prime/Resources/Web/outfit.woff2'),'Bundled Outfit font differs from source');
 assert.equal(fs.readFileSync('ios/ui/outfit-OFL.txt','utf8'),fs.readFileSync('ios/Prime/Resources/Web/outfit-OFL.txt','utf8'),'Bundled Outfit license differs from source');
 const listeners={};class El{constructor(){this.style={};this.dataset={};this.classList={contains(){return false},add(){},remove(){}};this.innerHTML='';this.scrollTop=0;this.clientHeight=800;this.isConnected=true;this.notes=[]}querySelector(s){return s==='#ps-screen'?screen:s==='.ps-slidefooter'?this:null}querySelectorAll(){return []}addEventListener(k,f){(listeners[k]??=[]).push(f)}append(x){this.notes.push(x)}setAttribute(){}focus(){}}
-let timerId=0;const timers=new Map();const screen=new El,root=new El,store=new Map,requests=[];let fail=false,revealFailure=false,copyFailure=false,deleteAcknowledged=true;const rows=[{cardArtwork:{large:'https://example.com/portrait.png',compact:'https://example.com/compact.png',square:'https://example.com/square.png',detail:'https://example.com/detail.png',code:'https://example.com/ticket.png',lastDay:'https://example.com/lastday.png'},id:'live',name:'Solgar',offer:'%25 indirim',description:'Seçili ürünler',conditions:'Geçerli koşullar',asset:'assets/solgar.png',photo:'https://example.com/detail.png',squarePhoto:'https://example.com/square.png',verticalPhoto:'https://example.com/portrait.png',latestPhoto:'https://example.com/compact.png',channel:'https://example.com/campaign',expires:0,hasCode:1,demo:0,benefitCategories:['Ürün İndirimleri'],discountPercent:25},{id:'no-code',name:'Other',offer:'200 TL indirim',channel:'https://example.com/promo',photo:'https://example.com/photo.png',expires:0,hasCode:0,demo:0,benefitCategories:['Sepette İndirim']},{id:'demo',demo:1},{id:'expired',expires:1,demo:0}];
-const box={console,URL,Intl,Date,Set,Map,JSON,ResizeObserver:class{observe(){}},setInterval:()=>1,clearInterval(){},setTimeout:(fn,delay)=>{const id=++timerId;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},document:{hidden:false,getElementById:()=>root,querySelectorAll:()=>[],createElement:()=>new El,addEventListener(){}},window:{matchMedia:()=>({matches:false}),webkit:{messageHandlers:{primeAPI:{async postMessage({path,body}){requests.push({path,body});if(fail&&path==='campaigns')throw Error('offline');if(path==='me')return {status:200,data:{authorized:false}};if(path==='access')return {status:201,data:{authorized:true}};if(path==='campaigns')return {status:200,data:{campaigns:rows}};if(path==='reveal')return {status:200,data:revealFailure?{expired:true}:{code:'SPRING26'}};if(path==='delete-account')return {status:200,data:{ok:true,deleted:deleteAcknowledged}};if(path==='copy'&&copyFailure)throw Error('clipboard');return {status:200,data:{ok:true}};}}}}}};
+let timerId=0;const timers=new Map();const screen=new El,root=new El,store=new Map,requests=[];let fail=false,revealFailure=false,copyFailure=false,deleteAcknowledged=true,revealWait=null,hasSession=false;const rows=[{cardArtwork:{large:'https://example.com/portrait.png',compact:'https://example.com/compact.png',square:'https://example.com/square.png',detail:'https://example.com/detail.png',code:'https://example.com/ticket.png',lastDay:'https://example.com/lastday.png'},id:'live',name:'Solgar',offer:'%25 indirim',description:'Seçili ürünler',conditions:'Geçerli koşullar',asset:'assets/solgar.png',photo:'https://example.com/detail.png',squarePhoto:'https://example.com/square.png',verticalPhoto:'https://example.com/portrait.png',latestPhoto:'https://example.com/compact.png',channel:'https://example.com/campaign',expires:0,hasCode:1,demo:0,benefitCategories:['Ürün İndirimleri'],discountPercent:25},{id:'no-code',name:'Other',offer:'200 TL indirim',channel:'https://example.com/promo',photo:'https://example.com/photo.png',expires:0,hasCode:0,demo:0,benefitCategories:['Sepette İndirim']},{id:'demo',demo:1},{id:'expired',expires:1,demo:0}];
+const box={console,URL,Intl,Date,Set,Map,JSON,ResizeObserver:class{observe(){}},setInterval:()=>1,clearInterval(){},setTimeout:(fn,delay)=>{const id=++timerId;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)},document:{hidden:false,getElementById:()=>root,querySelectorAll:()=>[],createElement:()=>new El,addEventListener(){}},window:{matchMedia:()=>({matches:false}),webkit:{messageHandlers:{primeAPI:{async postMessage({path,body}){requests.push({path,body});if(fail&&path==='campaigns')throw Error('offline');if(path==='me')return {status:200,data:{authorized:false}};if(path==='access'){hasSession=true;return {status:201,data:{authorized:true}};}if(path==='campaigns')return hasSession?{status:200,data:{campaigns:rows}}:{status:401,data:{}};if(path==='reveal'){await revealWait;return {status:200,data:revealFailure?{expired:true}:{code:'SPRING26'}};}if(path==='delete-account')return {status:200,data:{ok:true,deleted:deleteAcknowledged}};if(path==='copy'&&copyFailure)throw Error('clipboard');return {status:200,data:{ok:true}};}}}}}};
 vm.createContext(box);vm.runInContext(fs.readFileSync('ios/ui/artwork-contract.js','utf8'),box);vm.runInContext(fs.readFileSync('ios/Prime/Resources/Web/icons.js','utf8'),box);let source=fs.readFileSync('ios/Prime/Resources/Web/app.js','utf8');vm.runInContext(source.replace(/^\(\(\)=>\{/,'').replace(/\}\)\(\);\s*$/,''),box);const run=s=>vm.runInContext(s,box);
 (async()=>{await new Promise(r=>setImmediate(r));assert.equal(run('loaded'),true);assert.equal(run('offers.length'),2);
+assert.deepEqual(requests.filter(x=>['me','campaigns','access'].includes(x.path)).map(x=>x.path),['campaigns','access','campaigns']);
+const warmLaunchIndex=requests.length;await run('start()');
+assert.deepEqual(requests.slice(warmLaunchIndex).filter(x=>['me','campaigns','access'].includes(x.path)).map(x=>x.path),['campaigns']);
 const {lastDay:unusedLastDay,code:unusedCode,...coreArtwork}=rows[0].cardArtwork;
 run('hydrate('+JSON.stringify([{...rows[0],hasCode:0,cardArtwork:coreArtwork}])+')');
 assert.equal(run('offers[0].artworkReady'),true,'Optional banners must not hide an approved campaign');
@@ -279,7 +282,14 @@ copyFailure=true;await run('revealCode()');assert.equal(run('codeSheetOpen'),tru
 assert.equal(requests.filter(r=>r.path==='open-external').length,openedBeforeFailure);
 assert.equal(run('codeCopied'),false);copyFailure=false;await run('copyCurrentCode()');
 assert.equal(run('codeCopied'),true);run('closeCopySheet()');
-run("codeSheetOpen=false;current.code=''");revealFailure=true;await run('revealCode()');assert.equal(run('codeSheetOpen'),false);revealFailure=false;
+run("codeSheetOpen=false;current.code=''");revealFailure=true;await run('revealCode()');assert.equal(run('codeSheetOpen'),true);
+assert.match(run('detail()'),/Kampanya artık kullanılamıyor/);run('closeCopySheet()');revealFailure=false;
+let resolveReveal;revealWait=new Promise(resolve=>resolveReveal=resolve);
+const copiesBeforeClose=requests.filter(x=>x.path==='copy').length;
+const awaitingReveal=run('revealCode()');
+assert.match(run('detail()'),/Kampanya kodu hazırlanıyor/);
+run('closeCopySheet()');resolveReveal();await awaitingReveal;revealWait=null;
+assert.equal(run('codeSheetOpen'),false);assert.equal(requests.filter(x=>x.path==='copy').length,copiesBeforeClose);
 run("discountThreshold='25'");assert.equal(run('discountOffers().length'),1);run("selectedCategories=['Sepette İndirim']");assert(run('categorypage()').includes('no-code'));assert(!run('categorypage()').includes('data-offer-id="live"'));
 run("favorites.add('live');persistFavorites()");assert(store.get('lmprime-favorites').includes('live'));assert(run('nativeFavorites()').includes('Solgar'));
 // Favorites search must stay within saved offers and must not inherit another page's query.
@@ -580,9 +590,14 @@ assert(run("offers.some(o=>o.id==='new')"));assert.equal(run('view'),'campaigns'
 run("view='detail';current=offers.find(o=>o.id==='live');current.code='VALID';codeSheetOpen=true;navigation.push(capturePage())");
 await refreshHome(refreshRows.map(r=>r.id==='live'?{...r,lastSourceScannedAt:1733061600}:r));
 assert.equal(run('current.code'),'VALID','A source-only refresh preserves the codeSheetOpen code');
+assert.equal(run('deferredCampaignRows.find(r=>r.id==="live").lastSourceScannedAt'),1733061600);
+run('closeCopySheet()');
 assert.match(screen.innerHTML,/Son tarama: <time datetime="2024-12-01T14:00:00.000Z">/);
+run("current.code='VALID';codeSheetOpen=true;render()");
 refreshRows=refreshRows.filter(r=>r.id!=='live');run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');
-assert.equal(run('view'),'home');assert.equal(run('current'),null);assert.equal(run('codeSheetOpen'),false);assert.match(run('favoritesContent()'),/Henüz favorin yok/);
+assert.equal(run('view'),'detail');assert.equal(run('codeSheetOpen'),true);
+assert.match(run('detail()'),/Kampanya artık kullanılamıyor/);assert.doesNotMatch(run('detail()'),/VALID/);
+run('closeCopySheet()');assert.equal(run('view'),'home');assert.equal(run('current'),null);assert.match(run('favoritesContent()'),/Henüz favorin yok/);
 run('restorePage(navigation.pop())');assert.equal(run('view'),'home','Back cannot resurrect an unpublished detail');
 const retained=run('JSON.stringify(offers)');refreshReject=true;run('lastCampaignAttempt=0');await run('refreshCampaigns()');assert.equal(run('JSON.stringify(offers)'),retained);assert.equal(run('loaded'),true);
 const failedCalls=refreshCalls;await run('refreshCampaigns(true)');assert.equal(refreshCalls,failedCalls,'Failure does not cause a tight retry loop');refreshReject=false;
@@ -591,9 +606,11 @@ let releaseRefresh;refreshDeferred=new Promise(resolve=>{releaseRefresh=resolve}
 run('lastCampaignAttempt=0');const pendingRefresh=run('refreshCampaigns(true)');await run('refreshCampaigns(true)');assert.equal(refreshCalls,failedCalls+1,'Concurrent foreground events share one request');
 run('campaignEpoch++');releaseRefresh({status:200,data:{campaigns:[]}});await pendingRefresh;assert.equal(run('JSON.stringify(offers)'),retained,'An old session response cannot replace the current feed');refreshDeferred=null;
 // A changed offer loses the old codeSheetOpen code and gets its updated end date.
-run("query='';view='detail';current=offers.find(o=>o.id==='new');current.code='OLD';codeSheetOpen=true;codeSheetOpen=true");
+run("query='';view='detail';current=offers.find(o=>o.id==='new');current.code='OLD';codeSheetOpen=true");
 refreshRows=refreshRows.map(r=>r.id==='new'?{...r,offer:'Updated offer',expires:Math.floor(Date.now()/1000)+3600}:r);
-run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');assert.equal(run('current.title'),'Updated offer');assert.equal(run('current.code'),'');assert.equal(run('codeSheetOpen'),false);
+run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');assert.equal(run('current.code'),'');assert.equal(run('codeSheetOpen'),true);
+assert.match(run('detail()'),/Kampanya artık kullanılamıyor/);run('closeCopySheet()');
+assert.equal(run('current.title'),'Updated offer');assert.equal(run('codeSheetOpen'),false);
 // Local expiry uses the same reconciliation for current and back-stack details.
 run("navigation.push(capturePage());applyCampaignRows(offers.filter(o=>o.id!=='new').map(o=>o.raw))");assert.equal(run('view'),'home');run('restorePage(navigation.pop())');assert.equal(run('view'),'home');
 let authorized=false;
