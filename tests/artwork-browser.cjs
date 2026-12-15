@@ -153,7 +153,7 @@ async function assertSellerPill(page,market,width){
   }
   if(width===390||width===768){
    await page.locator('.ps-poster[data-offer="valid"]').first().tap();
-   const track=page.locator('.ps-realtrack'),thumb=track.getByRole('slider');
+   const track=page.locator('.ps-realtrack'),thumb=track.locator('.ps-code-thumb');
    const rail=await track.boundingBox(),white=await thumb.boundingBox();
    const x=white.x+white.width/2,y=white.y+white.height/2;
    const sheet=page.getByRole('dialog',{name:'Kampanya kodu'});
@@ -168,7 +168,7 @@ async function assertSellerPill(page,market,width){
    await page.mouse.up();
    await page.waitForFunction(()=>window.revealCount===1);
    assert.equal(await track.getAttribute('aria-busy'),'true');
-   assert.equal(await thumb.getAttribute('aria-valuenow'),'100');
+   await page.waitForFunction(end=>Math.abs(document.querySelector('.ps-code-thumb').getBoundingClientRect().right-end)<2,rail.x+rail.width-9);
    assert.equal(await sheet.count(),0);
    assert.equal(await page.getByText('Kampanya kodu hazırlanıyor…',{exact:true}).count(),0);
    await page.evaluate(()=>window.finishReveal());
@@ -187,6 +187,20 @@ async function assertSellerPill(page,market,width){
    assert(await page.evaluate(()=>window.couponHero===document.querySelector('.ps-nativehero')));
    assert.equal(await page.locator('.ps-detail-scroll').getAttribute('inert'),null);
    await thumb.waitFor();
+   const accessible=page.getByRole('button',{name:'Kampanya kodunu göster',exact:true});
+   assert(await accessible.evaluate(el=>document.activeElement===el),'Closing restores focus to the accessible opener');
+   await page.evaluate(()=>{window.deferReveal=new Promise(resolve=>window.finishReveal=resolve);});
+   await accessible.press('Enter');
+   await page.waitForFunction(()=>window.revealCount===2);
+   assert.equal(await accessible.getAttribute('aria-disabled'),'true');
+   await accessible.press('Space');
+   assert.equal(await page.evaluate(()=>window.revealCount),2);
+   await page.evaluate(()=>window.finishReveal());
+   await sheet.locator('.ps-code').waitFor();
+   assert(await sheet.locator('.ps-code').evaluate(el=>document.activeElement===el),'The focused code can be announced when the sheet opens');
+   await sheet.locator('.ps-code').press('Escape');
+   await sheet.waitFor({state:'detached'});
+   assert(await accessible.evaluate(el=>document.activeElement===el));
    await page.getByRole('button',{name:'Geri',exact:true}).tap();
   }
   await page.waitForFunction(()=>document.querySelectorAll('.ps-brandrounds button>b').length>=2);
@@ -570,15 +584,14 @@ async function assertSellerPill(page,market,width){
   await page.getByText('Prime Ayrıcalıkları',{exact:true}).waitFor();
   await headerStyle('.ps-detailtop>strong',true);
   if(width===390){
-   const track=page.locator('.ps-realtrack'),thumb=track.getByRole('slider');
+   const track=page.locator('.ps-realtrack'),thumb=track.locator('.ps-code-thumb');
    assert.equal(await track.locator('input').count(),0,'Track must not expose a native range hit target');
    const rail=await track.boundingBox(),start=await thumb.boundingBox();
    const x=start.x+start.width/2,y=start.y+start.height/2;
    const end=rail.x+rail.width-14;
-   const value=()=>thumb.getAttribute('aria-valuenow');
    async function assertAtStart(message){
-    assert.equal(await value(),'0',message);
     await page.waitForFunction(x=>Math.abs(document.querySelector('.ps-code-thumb').getBoundingClientRect().x-x)<.5,start.x);
+    assert(Math.abs((await thumb.boundingBox()).x-start.x)<.5,message);
    }
    for(const tapX of [rail.x+rail.width*.45,x]){
     await page.touchscreen.tap(tapX,y);
@@ -605,7 +618,7 @@ async function assertSellerPill(page,market,width){
    await page.mouse.move(x+3,y);
    await assertAtStart('Touch jitter must not move the thumb');
    await page.mouse.move(x+70,y,{steps:6});
-   await page.waitForFunction(()=>Number(document.querySelector('.ps-code-thumb').getAttribute('aria-valuenow'))>0);
+   await page.waitForFunction(x=>document.querySelector('.ps-code-thumb').getBoundingClientRect().x>x+1,start.x);
    assert((await thumb.boundingBox()).x>start.x);
    await page.mouse.up();
    await assertAtStart('Releasing an incomplete drag returns the thumb to the start');

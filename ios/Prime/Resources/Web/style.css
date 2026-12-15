@@ -209,7 +209,9 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-code-thumb.ps-code-settling{transition:transform 90ms ease-out}
 #prime-square-campaigns .ps-realtrack[aria-busy="true"] .ps-code-thumb:not(.ps-code-settling){left:auto;right:8px}
 @media(prefers-reduced-motion:reduce){#prime-square-campaigns .ps-code-thumb.ps-code-settling{transition:none}}
-#prime-square-campaigns .ps-code-thumb:focus-visible{outline:2px solid #34363a;outline-offset:-4px}
+#prime-square-campaigns .ps-coupon-open{display:block;width:100%;min-height:44px;margin:4px auto 0;border:0;border-radius:12px;background:transparent;color:#34363a;font:inherit;font-size:13px;font-weight:650;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+#prime-square-campaigns .ps-coupon-open:focus-visible{outline:2px solid #34363a;outline-offset:-3px}
+#prime-square-campaigns .ps-coupon-open[aria-disabled="true"]{opacity:.55;cursor:wait}
 #prime-square-campaigns .ps-code-thumb svg{width:23px;height:23px;pointer-events:none}
 #prime-square-campaigns .ps-realtrack .ps-tracklabel{position:absolute;left:64px;right:14px;top:0;bottom:0;display:grid;place-items:center;text-align:center;font-size:12px;color:white;pointer-events:none}
 #prime-square-campaigns .ps-copyoverlay{position:absolute;inset:0;background:#0006;z-index:30;display:flex;align-items:flex-end}

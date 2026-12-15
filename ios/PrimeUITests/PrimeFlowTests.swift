@@ -209,7 +209,7 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertEqual(app.webViews.links.matching(NSPredicate(format: "label CONTAINS %@", "web sitesini aç")).count, 0)
         address.tap()
         XCTAssertEqual(app.state, .runningForeground)
-        XCTAssertTrue(app.webViews.sliders["Kodu açmak için beyaz düğmeyi sağa sürükle"].exists)
+        XCTAssertTrue(button("Kampanya kodunu göster").exists)
         tap("Geri"); home()
     }
     func testHomeHidesSectionsWithoutLiveCampaigns() {
@@ -277,7 +277,7 @@ final class PrimeFlowTests: XCTestCase {
         login(); tap("Markalar"); tap("Test Markası kampanyalarını aç")
         tap("Test Markası: Kod gerektirmeyen ayrıcalık")
         XCTAssertTrue(app.webViews.links["Kampanya sayfasına git"].firstMatch.waitForExistence(timeout: 15))
-        XCTAssertEqual(app.webViews.sliders.count, 0)
+        XCTAssertFalse(button("Kampanya kodunu göster").exists)
         XCTAssertFalse(button("Kopyala").exists)
     }
     func testSearchFindsBrandsAndCampaignTitles() {
@@ -377,21 +377,21 @@ final class PrimeFlowTests: XCTestCase {
     }
     func testSwipeRevealsAndCopiesCampaignCode() throws {
         login(); home(); openSolgarCampaign()
-        let thumb = app.webViews.sliders["Kodu açmak için beyaz düğmeyi sağa sürükle"].firstMatch
-        XCTAssertTrue(thumb.waitForExistence(timeout: 15))
-        let initialFrame = thumb.frame
+        let opener = button("Kampanya kodunu göster")
+        XCTAssertTrue(opener.waitForExistence(timeout: 15))
         let window = app.coordinate(withNormalizedOffset: .zero)
-        let trackEnd = app.webViews.firstMatch.frame.maxX - 44
-        let offsetY = initialFrame.midY - app.frame.minY
+        let frame = opener.frame
+        let trackEnd = frame.maxX - app.frame.minX - 31
+        let offsetY = frame.minY - app.frame.minY - 33
         let code = app.webViews.staticTexts["SPRING26"]
         let close = button("Kod penceresini kapat")
         XCTAssertFalse(close.exists)
-        window.withOffset(CGVector(dx: trackEnd - app.frame.minX - 20, dy: offsetY)).tap()
+        window.withOffset(CGVector(dx: trackEnd - 20, dy: offsetY)).tap()
         XCTAssertFalse(close.exists, "Tapping the red track should not reveal a code.")
-        let start = thumb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let start = window.withOffset(CGVector(dx: frame.minX - app.frame.minX + 31, dy: offsetY))
         start.tap()
         XCTAssertFalse(close.exists, "Tapping the white thumb should not reveal a code.")
-        let end = window.withOffset(CGVector(dx: trackEnd - app.frame.minX, dy: offsetY))
+        let end = window.withOffset(CGVector(dx: trackEnd, dy: offsetY))
         start.press(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue(app.webViews.staticTexts["SPRING26"].waitForExistence(timeout: 15))
         let clipboard = app.staticTexts["prime-test-clipboard"]
@@ -425,8 +425,24 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(code.waitForExistence(timeout: 15))
         XCTAssertTrue(close.waitForExistence(timeout: 15))
         close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(thumb.waitForExistence(timeout: 15))
+        XCTAssertTrue(opener.waitForExistence(timeout: 15))
         XCTAssertFalse(close.exists)
     }
+    func testAccessibleCouponButtonRevealsAndCopiesCode() {
+        login(); openSolgarCampaign()
+        let opener = button("Kampanya kodunu göster")
+        XCTAssertTrue(opener.waitForExistence(timeout: 15))
+        opener.tap()
+        let code = app.webViews.staticTexts["SPRING26"]
+        XCTAssertTrue(code.waitForExistence(timeout: 15))
+        let copied = app.webViews.staticTexts["Kod kopyalandı"]
+        XCTAssertTrue(copied.waitForExistence(timeout: 15))
+        let clipboard = app.staticTexts["prime-test-clipboard"]
+        XCTAssertTrue(clipboard.waitForExistence(timeout: 15))
+        XCTAssertEqual(clipboard.label, "SPRING26")
+        tap("Kod penceresini kapat")
+        XCTAssertTrue(opener.waitForExistence(timeout: 15))
+    }
+
 }
 
