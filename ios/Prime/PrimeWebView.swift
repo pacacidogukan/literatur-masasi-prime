@@ -342,6 +342,10 @@ struct PrimeWebView: UIViewRepresentable {
                         request.httpBody = try JSONSerialization.data(withJSONObject: body)
                     }
                     let requestToken = SecureStore.read("session")
+                    if path == "campaigns", requestToken == nil {
+                        replyHandler(["status":401, "data":["error":"Oturum gerekli."]], nil)
+                        return
+                    }
                     if let requestToken { request.setValue(requestToken, forHTTPHeaderField: "X-Prime-Mobile-Session") }
                     let (data, response) = try await session.data(for: request)
                     guard let http = response as? HTTPURLResponse,
@@ -382,8 +386,15 @@ struct PrimeWebView: UIViewRepresentable {
                   let data = try? JSONSerialization.data(withJSONObject: event),
                   let text = String(data: data, encoding: .utf8) else { return }
             let file = root.appendingPathComponent("ui-trace.log")
-            let old = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-            try? (old + text + "\\n").write(to: file, atomically: true, encoding: .utf8)
+            if !FileManager.default.fileExists(atPath: file.path) {
+                FileManager.default.createFile(atPath: file.path, contents: nil)
+            }
+            guard let handle = try? FileHandle(forWritingTo: file) else { return }
+            defer { try? handle.close() }
+            do {
+                try handle.seekToEnd()
+                try handle.write(contentsOf: Data((text + "\\n").utf8))
+            } catch { return }
         }
         #endif
         private static func catalogueAvailable(_ url: URL) async -> Bool {

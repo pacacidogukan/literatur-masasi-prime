@@ -209,7 +209,7 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertEqual(app.webViews.links.matching(NSPredicate(format: "label CONTAINS %@", "web sitesini aç")).count, 0)
         address.tap()
         XCTAssertEqual(app.state, .runningForeground)
-        XCTAssertTrue(app.webViews.sliders["Kodu açmak için sağa kaydır veya sağ ok tuşunu kullan"].exists)
+        XCTAssertTrue(app.webViews.sliders["Kodu açmak için beyaz düğmeyi sağa sürükle"].exists)
         tap("Geri"); home()
     }
     func testHomeHidesSectionsWithoutLiveCampaigns() {
@@ -372,22 +372,20 @@ final class PrimeFlowTests: XCTestCase {
     }
     func testSwipeRevealsAndCopiesCampaignCode() {
         login(); home(); openSolgarCampaign()
-        let thumb = app.webViews.sliders["Kodu açmak için sağa kaydır veya sağ ok tuşunu kullan"].firstMatch
+        let thumb = app.webViews.sliders["Kodu açmak için beyaz düğmeyi sağa sürükle"].firstMatch
         XCTAssertTrue(thumb.waitForExistence(timeout: 15))
         let initialFrame = thumb.frame
         let window = app.coordinate(withNormalizedOffset: .zero)
         let trackEnd = app.webViews.firstMatch.frame.maxX - 44
         let offsetY = initialFrame.midY - app.frame.minY
-        let trigger = button("Kodu görmek için sağa kaydır")
         let code = app.webViews.staticTexts["SPRING26"]
         let close = button("Kod penceresini kapat")
-        XCTAssertFalse(code.exists)
-        trigger.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(code.waitForExistence(timeout: 15))
-        close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(thumb.waitForExistence(timeout: 15))
-        XCTAssertFalse(code.exists)
+        XCTAssertFalse(close.exists)
+        window.withOffset(CGVector(dx: trackEnd - app.frame.minX - 20, dy: offsetY)).tap()
+        XCTAssertFalse(close.exists, "Tapping the red track should not reveal a code.")
         let start = thumb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.tap()
+        XCTAssertFalse(close.exists, "Tapping the white thumb should not reveal a code.")
         let end = window.withOffset(CGVector(dx: trackEnd - app.frame.minX, dy: offsetY))
         start.press(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue(app.webViews.staticTexts["SPRING26"].waitForExistence(timeout: 15))
@@ -402,8 +400,11 @@ final class PrimeFlowTests: XCTestCase {
         visit.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(destination.waitForExistence(timeout: 15))
         XCTAssertEqual(destination.label, "https://example.com/prime-test")
-        XCTAssertTrue(code.exists)
-        XCTAssertTrue(close.exists)
+        XCTAssertTrue(code.waitForExistence(timeout: 15))
+        XCTAssertTrue(close.waitForExistence(timeout: 15))
+        close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(thumb.waitForExistence(timeout: 15))
+        XCTAssertFalse(close.exists)
     }
 }
 
