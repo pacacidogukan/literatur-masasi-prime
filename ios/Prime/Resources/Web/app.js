@@ -149,6 +149,7 @@ async function revealCode(){
  revealBusy=true;
  const response=server('reveal',{id:campaign.id,analytics:analyticsContext()});
  screen.querySelector('.ps-realtrack')?.setAttribute('aria-busy','true');
+ screen.querySelector('[data-reveal-code]')?.setAttribute('aria-disabled','true');
  let code='',error='';
  try{
   const result=await response;
@@ -685,11 +686,11 @@ function campaignPageAction(o){
 }
 function detailAction(o){
  if(!o.hasCode)return campaignPageAction(o);
- return `<div class="ps-slide ps-realtrack"${revealBusy?' aria-busy="true"':''}><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span id="ps-reveal" class="ps-code-thumb" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${revealBusy?100:0}" aria-label="Kodu açmak için beyaz düğmeyi sağa sürükle">${icon('chevron-right')}</span></div>`;
+ return `<div class="ps-slide ps-realtrack" aria-hidden="true"${revealBusy?' aria-busy="true"':''}><span class="ps-tracklabel">Kodu görmek için sağa kaydır</span><span class="ps-code-thumb">${icon('chevron-right')}</span></div><button type="button" data-reveal-code="1" class="ps-coupon-open cursor-interaction"${revealBusy?' aria-disabled="true"':''}>Kampanya kodunu göster</button>`;
 }
 function couponContent(o){
- if(couponError)return `<p role="alert">${esc(couponError)}</p>`;
- return `<p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code">${esc(o.code)}</div><p class="ps-coupon-status" role="status">${codeCopied?'Kod kopyalandı':''}</p><button type="button" data-copy-preview="1" class="ps-copyretry cursor-interaction"${codeCopied||copyBusy?' hidden':''}>Kopyala</button>${o.demo?'':campaignPageAction(o)}`;
+ if(couponError)return `<p role="alert" tabindex="-1">${esc(couponError)}</p>`;
+ return `<p>${o.demo?'Bu örnek kod gerçek alışverişte geçerli değildir.':'Kampanya kodunu alışveriş sırasında kullanabilirsin.'}</p><div class="ps-code" tabindex="-1">${esc(o.code)}</div><p class="ps-coupon-status" role="status">${codeCopied?'Kod kopyalandı':''}</p><button type="button" data-copy-preview="1" class="ps-copyretry cursor-interaction"${codeCopied||copyBusy?' hidden':''}>Kopyala</button>${o.demo?'':campaignPageAction(o)}`;
 }
 function updateCouponContent(){
  const content=screen.querySelector('.ps-coupon-content');
@@ -711,15 +712,17 @@ function syncCouponPanel(){
   if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
    panel.animate?.([{translate:'0 12px'},{translate:'0 0'}],{duration:90,easing:'ease-out'});
   }
-  panel.querySelector('.ps-copyhandle').focus({preventScroll:true});
+  panel.querySelector('.ps-code,[role=alert]').focus({preventScroll:true});
  }else{
   detail.querySelector('.ps-copyoverlay')?.remove();
   detail.querySelector('.ps-realtrack')?.removeAttribute('aria-busy');
+  const opener=detail.querySelector('[data-reveal-code]');
+  opener?.removeAttribute('aria-disabled');
+  opener?.focus({preventScroll:true});
   const thumb=detail.querySelector('.ps-code-thumb');
   if(thumb){
    thumb.classList.remove('ps-code-settling');
-   moveCodeThumb(thumb,0,1);
-   thumb.focus({preventScroll:true});
+   moveCodeThumb(thumb,0);
   }
  }
  syncLaunchSurface();
@@ -1120,6 +1123,7 @@ if(d.homeCategories){
 }
 if(d.retry){start();return;}if(d.lastdaySlide!==undefined||d.settingsDelete||d.removeSettingsPhoto||d.profilePickPhoto||d.profileSaveName)return;
 if(d.codeSlide!==undefined){moveCodeBanner(Number(d.codeSlide));return;}
+if(d.revealCode){void revealCode();return;}
 if(d.copyPreview){copyCurrentCode();return;}
 if(d.shareCampaign){shareCampaign();return;}
 if(d.reviewApp){void openContact('open-external',{url:'https://apps.apple.com/tr/app/id6823890365?action=write-review'},'#ps-review-status');return;}
@@ -1167,19 +1171,18 @@ let codeDrag=null;
 function codeSliderTravel(thumb){
  return Math.max(1,thumb.parentElement.clientWidth-2*thumb.offsetLeft-thumb.offsetWidth);
 }
-function moveCodeThumb(thumb,distance,travel){
+function moveCodeThumb(thumb,distance){
  thumb.style.transform=`translate3d(${distance}px,0,0)`;
- thumb.setAttribute('aria-valuenow',String(Math.round(100*distance/travel)));
 }
 function finishCodeDrag(distance=0){
  if(!codeDrag)return;
- const {thumb,id,frame,travel,started}=codeDrag;
+ const {thumb,id,frame,started}=codeDrag;
  codeDrag=null;
  if(frame!==null)cancelAnimationFrame(frame);
  if(thumb.hasPointerCapture(id))thumb.releasePointerCapture(id);
  if(!thumb.isConnected)return;
  if(started||distance)thumb.classList.add('ps-code-settling');
- moveCodeThumb(thumb,distance,travel);
+ moveCodeThumb(thumb,distance);
 }
 root.addEventListener('pointerdown',e=>{
  if(codeDrag)return;
@@ -1190,7 +1193,7 @@ root.addEventListener('pointerdown',e=>{
  if(Math.hypot(x,y)>bounds.width/2)return;
  e.preventDefault();
  thumb.classList.remove('ps-code-settling');
- moveCodeThumb(thumb,0,1);
+ moveCodeThumb(thumb,0);
  codeDrag={thumb,id:e.pointerId,x:e.clientX,y:e.clientY,started:false,travel:codeSliderTravel(thumb),distance:0,frame:null};
  thumb.setPointerCapture(e.pointerId);
 });
@@ -1208,7 +1211,7 @@ root.addEventListener('pointermove',e=>{
  if(drag.frame!==null)return;
  drag.frame=requestAnimationFrame(()=>{
   drag.frame=null;
-  if(drag.thumb.isConnected)moveCodeThumb(drag.thumb,drag.distance,drag.travel);
+  if(drag.thumb.isConnected)moveCodeThumb(drag.thumb,drag.distance);
  });
 });
 root.addEventListener('pointerup',e=>{
@@ -1232,6 +1235,11 @@ function closeCopySheet(){
  deferredCampaignRows=null;
  if(!rows||!applyCampaignRows(rows))syncCouponPanel();
 }
+root.addEventListener('keydown',e=>{
+ if(!codeSheetOpen||e.key!=='Escape')return;
+ e.preventDefault();
+ closeCopySheet();
+});
 function copySheetDismissal(dy,elapsed,height){return dy>=Math.min(80,height*.25)||(dy>24&&dy/Math.max(elapsed,1)>.6);}
 root.addEventListener('click',e=>{if(Date.now()<copySuppressClickUntil&&e.target.closest('.ps-copydialog')){e.preventDefault();e.stopImmediatePropagation();return;}},true);
 root.addEventListener('pointerdown',e=>{if(!codeSheetOpen||e.button!==0)return;const sheet=e.target.closest('.ps-copyhandle')?.closest('.ps-copydialog');if(!sheet)return;copyDrag={id:e.pointerId,x:e.clientX,y:e.clientY,time:Date.now(),sheet,dy:0};e.target.setPointerCapture?.(e.pointerId);});
