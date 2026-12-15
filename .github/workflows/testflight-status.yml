@@ -67,7 +67,8 @@ jobs:
             return response.status===204?null:response.json();
           }
           async function updateTestFlightText(build) {
-            if(!Object.keys(notes).length)return;
+            // Record processing immediately, but never copy a previous build’s notes to a new build.
+            if(_targetBuild!==build.attributes.version||!Object.keys(notes).length)return;
             const appLocalizations=(await api('/v1/apps/6823890365/betaAppLocalizations?limit=200')).data;
             const buildLocalizations=(await api('/v1/builds/'+build.id+'/betaBuildLocalizations?limit=200')).data;
             for(const [locale,note] of Object.entries(notes)){
