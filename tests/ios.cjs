@@ -670,6 +670,26 @@ refreshRows=refreshRows.map(r=>r.id==='new'?{...r,offer:'Updated offer',expires:
 run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');assert.equal(run('current.code'),'');assert.equal(run('codeSheetOpen'),true);
 assert.match(run('detail()'),/Kampanya artık kullanılamıyor/);run('closeCopySheet()');
 assert.equal(run('current.title'),'Updated offer');assert.equal(run('codeSheetOpen'),false);
+// A changed description can contain real eligibility conditions even when the offer and conditions fields stay unchanged.
+run("current.code='OLD-DESCRIPTION';codeSheetOpen=true;render()");
+refreshRows=refreshRows.map(r=>r.id==='new'?{...r,description:'Yalnızca ilk alışverişlerde geçerlidir.'}:r);
+run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');
+assert.equal(run('current.code'),'','Description-only eligibility changes invalidate the open coupon');
+assert.equal(run('codeSheetOpen'),true);
+assert.match(run('detail()'),/Kampanya artık kullanılamıyor/);assert.doesNotMatch(run('detail()'),/OLD-DESCRIPTION/);
+run('closeCopySheet()');assert.match(run('current.terms'),/Yalnızca ilk alışverişlerde/);
+// A request that began under the previous terms must not copy or expose a code once the description is revised.
+let finishLateReveal;revealWait=new Promise(resolve=>finishLateReveal=resolve);
+const oldCopyCount=requests.filter(x=>x.path==='copy').length;
+const lateReveal=run('revealCode()');
+refreshRows=refreshRows.map(r=>r.id==='new'?{...r,description:'Yalnızca ikinci alışverişlerde geçerlidir.'}:r);
+run('lastCampaignAttempt=0');await run('refreshCampaigns(true)');finishLateReveal();await lateReveal;revealWait=null;
+assert.equal(run('current.code'),'');assert.equal(requests.filter(x=>x.path==='copy').length,oldCopyCount);
+assert.match(run('detail()'),/Kampanya artık kullanılamıyor/);run('closeCopySheet()');
+// Commercial destination and official-vs-estimated end semantics are part of the same coupon contract; source scan timestamps are not.
+assert.equal(run("sameCouponOffer(current.raw,{...current.raw,sourceReferences:{seller:'https://www.trendyol.com/magaza/another'}})"),false);
+assert.equal(run("sameCouponOffer(current.raw,{...current.raw,expiryEstimated:true})"),false);
+assert.equal(run("sameCouponOffer(current.raw,{...current.raw,lastSourceScannedAt:123,lastSourceVerifiedAt:456})"),true);
 // Local expiry uses the same reconciliation for current and back-stack details.
 run("navigation.push(capturePage());applyCampaignRows(offers.filter(o=>o.id!=='new').map(o=>o.raw))");assert.equal(run('view'),'home');run('restorePage(navigation.pop())');assert.equal(run('view'),'home');
 let authorized=false;
