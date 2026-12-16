@@ -296,7 +296,7 @@ struct PrimeWebView: UIViewRepresentable {
                 #endif
                 Task { @MainActor in
                     var target = url
-                    if let fallback, !(await Self.catalogueAvailable(url)) {
+                    if let fallback, await Self.destinationUnavailable(url) {
                         target = fallback
                     }
                     var opened = await UIApplication.shared.open(target, options: [:])
@@ -409,7 +409,7 @@ struct PrimeWebView: UIViewRepresentable {
             } catch { return }
         }
         #endif
-        private static func catalogueAvailable(_ url: URL) async -> Bool {
+        private static func destinationUnavailable(_ url: URL) async -> Bool {
             let configuration = URLSessionConfiguration.ephemeral
             configuration.timeoutIntervalForRequest = 3
             configuration.timeoutIntervalForResource = 4
@@ -419,8 +419,8 @@ struct PrimeWebView: UIViewRepresentable {
             request.httpMethod = "HEAD"
             guard let (_, response) = try? await session.data(for: request),
                   let http = response as? HTTPURLResponse else { return false }
-            // A store may disable HEAD while ordinary browser navigation works.
-            return (200..<300).contains(http.statusCode) || [405, 501].contains(http.statusCode)
+            // Stores can block HEAD while allowing browser navigation.
+            return [404, 410].contains(http.statusCode)
         }
         private func isLocal(_ url: URL) -> Bool {
             guard url.isFileURL, let root = webRoot else { return false }

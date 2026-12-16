@@ -673,15 +673,21 @@ const campaignRouting={
 function campaignDestination(o){
  const plan=campaignRouting[o.id];
  const matched=plan?.offer===o.title?plan:null;
- for(const candidate of [o.sourceReferences?.campaign,o.raw?.officialPromotionPage,o.sourceReferences?.product]){
-  const url=directCampaignUrl(candidate);
-  if(url)return {url};
- }
  const home=brandHomepage(o);
- if(matched?.catalog)return {url:matched.catalog,fallback:new URL(matched.catalog).origin+'/'};
- if(matched?.program)return {url:matched.program};
- const url=directCampaignUrl(o.source)||directCampaignUrl(o.alternateSource)||home;
- return url?{url}:null;
+ const url=[
+  o.sourceReferences?.campaign,
+  o.raw?.officialPromotionPage,
+  o.sourceReferences?.product,
+  matched?.catalog,
+  matched?.program,
+  o.source,
+  o.alternateSource
+ ].map(directCampaignUrl).find(Boolean);
+ if(!url)return home?{url:home}:null;
+ const origin=new URL(url).origin;
+ const fallback=url===matched?.catalog?origin+'/':home;
+ // The native bridge accepts a verified homepage on the same origin.
+ return fallback===origin+'/'&&url!==fallback?{url,fallback}:{url};
 }
 function campaignMarket(o){return marketplaceForUrl(website(o.source))||marketplaceForUrl(website(o.alternateSource));}
 function campaignLink(o,market=campaignMarket(o)){return market?{url:sellerHomepage(o,market)}:campaignDestination(o);}

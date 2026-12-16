@@ -183,6 +183,12 @@ for(const url of ['https://www.trendyol.com/sr?mid=1&promotions=123','https://ww
 for(const url of ['https://example.com/?utm_source=prime','https://example.com/faq/shipping'])assert.equal(run('campaignDestination({source:'+JSON.stringify(url)+'}).url'),'https://example.com/');
 assert.equal(run('campaignDestination({source:null})'),null);
 assert.equal(run('campaignDestination({source:"https://example.com/",alternateSource:"https://example.com/products/item"}).url'),'https://example.com/products/item');
+const productOffer={id:'new-product',source:'https://example.com/campaign',sourceReferences:{brandHome:'https://example.com/',product:'https://example.com/products/missing'}};
+const productMarkup=run('campaignPageAction('+JSON.stringify(productOffer)+')');
+assert.match(productMarkup,/href="https:\/\/example\.com\/products\/missing" data-home-fallback="https:\/\/example\.com\/"/);
+assert.match(run('couponContent('+JSON.stringify({...productOffer,hasCode:true,code:'TEST'})+')'),/data-home-fallback="https:\/\/example\.com\/"/);
+assert.doesNotMatch(run('campaignPageAction('+JSON.stringify({...productOffer,sourceReferences:{...productOffer.sourceReferences,brandHome:'https://other.example/'}})+')'),/data-home-fallback/);
+assert.doesNotMatch(run('campaignPageAction({source:"https://example.com/"})'),/data-home-fallback/);
 assert.equal(run('brandHomepage({brand:"Fixture",source:"https://example.com/faq/shipping"})'),'https://example.com/');
 assert.equal(run('brandHomepage({brand:"Lorexa Pharma",source:"https://www.hepsiburada.com/magaza/lorexa-pharma"})'),'https://lorexapharma.com.tr/');
 const storedRoute=run('Object.entries(campaignRouting).find(([,route])=>route.catalog)');
