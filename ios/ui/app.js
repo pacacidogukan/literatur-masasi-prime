@@ -196,7 +196,8 @@ const campaignRefreshInterval=15000;
 let campaignRefreshPending=null,lastCampaignAttempt=0,campaignEpoch=0;
 let campaignSignature='',deferredCampaignRows=null;
 function sameCouponOffer(a,b){
- return a&&b&&['offer','conditions','channel','campaignPage','expires'].every(key=>a[key]===b[key]);
+ return a&&b&&['name','offer','description','conditions','channel','campaignPage','expires','expiryPrecision','expiryEstimated','hasCode'].every(key=>a[key]===b[key])
+  &&['seller','campaign','product','brandHome'].every(key=>a.sourceReferences?.[key]===b.sourceReferences?.[key]);
 }
 function couponUnavailable(campaign){
  if(!campaign||!campaign.hasCode||expired(campaign))return true;
