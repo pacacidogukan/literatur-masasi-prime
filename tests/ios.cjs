@@ -225,6 +225,12 @@ run('current.source="https://example.com/";current.alternateSource=""');
 assert.match(run('detail()'),/Kaynak bilgileri/);
 assert.match(run('detail()'),/Kampanya sayfasına git/);
 assert.match(run('detailSource({brand:"Fixture",source:""})'),/Kaynak bilgileri/);
+for(const markup of [run('detail()'),run('detailSource({brand:"Fixture",source:""})')]) {
+ assert.match(markup,/<div>Kampanya koşulları değişebilir\.<\/div><div>Görseller referans ve bilgilendirme amacıyla sunulmaktadır\.<\/div><\/div><\/details>/);
+ assert.equal((markup.match(/Görseller referans ve bilgilendirme amacıyla sunulmaktadır\./g)||[]).length,1);
+}
+assert.match(run('settingsTerms'),/Markalar, Kampanya İçerikleri ve Görsel Kullanımı/);
+assert.match(run('settingsTerms'),/Prime destek kanalı üzerinden iletebilir/);
 for(const [dates,expected] of [
  [{lastSourceVerifiedAt:1733061600},['2024-12-01T14:00:00.000Z']],
  [{lastSourceScannedAt:1733061600,lastSourceVerifiedAt:1733061600,publishedAt:1733061600},['2024-12-01T14:00:00.000Z']],
