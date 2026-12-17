@@ -772,7 +772,7 @@ function detailSource(o){
  const timestamp=[o.raw?.lastSourceScannedAt,o.raw?.lastSourceVerifiedAt,o.raw?.publishedAt].find(isRecordedTime);
  const date=timestamp?new Date(timestamp*1000):null;
  const scanTime=date?`<time datetime="${date.toISOString()}">${esc(sourceScanDate.format(date))}, ${esc(sourceScanTime.format(date).replace(':','.'))}</time>`:'Tarih kaydı bulunamadı.';
- return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary><div class="ps-sourcerows">${links||'<div>Markanın internet adresi doğrulanmadı.</div>'}<div>Son güncelleme: ${scanTime}</div><div>Kampanya koşulları değişebilir.</div></div></details>`;
+ return `<details class="ps-sheetsource"><summary>Kaynak bilgileri</summary><div class="ps-sourcerows">${links||'<div>Markanın internet adresi doğrulanmadı.</div>'}<div>Son güncelleme: ${scanTime}</div><div>Kampanya koşulları değişebilir.</div><div>Görseller referans ve bilgilendirme amacıyla sunulmaktadır.</div></div></details>`;
 }
 function detail(){const o=current;const action=detailAction(o);const seller=sellerReference(o);const modalControls=codeSheetOpen?' inert':'';const channel=o.demo?'Taslak kampanya':o.source.replace(/^https?:\/\//,'').split('/')[0].replace(/^www\./,'');return `<main class="ps-realdetail" data-detail-id="${esc(o.id)}"><header class="ps-detailtop"${modalControls}><button data-action="back" class="cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><strong>Prime Ayrıcalıkları</strong><button data-like="${esc(o.id)}" role="switch" aria-checked="${favorites.has(o.id)}" class="cursor-interaction ${favorites.has(o.id)?'active':''}" aria-label="${esc(o.brand)} ${favorites.has(o.id)?'favorilerden çıkar':'favorilere ekle'}" aria-pressed="${favorites.has(o.id)}">${icon('bookmark')}</button><button type="button" data-share-campaign="1" class="cursor-interaction" aria-label="Kampanyayı paylaş">${icon('share')}</button></header><div class="ps-detail-scroll"${modalControls}><div class="ps-nativehero">${campaignImage(o,'detail')}</div><section class="ps-detailsheet" aria-label="Kampanya detayları"><div class="ps-sheetpills"><span class="ps-detail-pill">${esc(o.brand)}</span><span class="ps-detail-pill">${esc(channel)}</span>${seller?'<span class="ps-detail-pill">'+esc(seller.label)+'</span>':''}</div><h1>${esc(o.title)}</h1><div class="ps-sheetbody"><p>${esc(o.terms)}</p>${detailSource(o)}<div class="ps-sheetdate">${icon('calendar-days')}<span>${esc(o.expiryLabel)}<strong>${esc(o.expiry)}</strong></span></div></div></section></div>${action?`<div class="ps-slidefooter"${modalControls}>${action}</div>`:''}${codeSheetOpen?couponSheet(o):''}</main>`}
 function brandContent(){const arr=filteredCampaigns(campaignFilters,'brands');const names=[...new Set(arr.map(o=>o.brand))];const heading=browseResultHeading('Markalar',names.length+' marka');if(query.trim())return heading+campaignRows(arr,'Aramana uygun kampanya bulunamadı.');return heading+`<div class="ps-brandgrid">${names.map(n=>`<button class="ps-brandtile cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><img class="ps-tilelogo" loading="lazy" decoding="async" src="${logos[n]}" alt="${esc(n)} logosu"></button>`).join('')}</div>`;}
@@ -960,7 +960,7 @@ root.addEventListener('change',e=>{
  if(e.target.id==='ps-settings-photo')return saveProfilePhoto(e.target.files?.[0]);if(e.target.name==='feedbackType'&&feedbackTypes.includes(e.target.value))feedbackDraft.type=e.target.value;});
 
 const settingsTerms = `<h1>Prime Kullanıcı Sözleşmesi</h1>
-<p>Son güncelleme: 15.12.2026</p>
+<p>Son güncelleme: 17.12.2026</p>
 <p>Hizmeti sunan: Doğukan Paçacı · İletişim: marka@literaturmasasi.com</p>
 <h2>Uygulama lisansı</h2>
 <p>App Store’dan edinilen Prime uygulamasının lisansı <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Apple’ın Standart Son Kullanıcı Lisans Sözleşmesi</a> kapsamında verilir.</p>
@@ -968,6 +968,10 @@ const settingsTerms = `<h1>Prime Kullanıcı Sözleşmesi</h1>
 <p>Kampanyaları görmek için hesap açman veya kişisel bilgi vermen gerekmez. Kampanyaları inceleyebilir, favorilerine ekleyebilir ve kampanya kodlarını görüntüleyebilirsin.</p>
 <h2>Kampanyalar</h2>
 <p>Her teklif ilgili markanın koşulları, stokları ve geçerlilik süresiyle sınırlıdır. Uygulama içinde satış, ödeme veya sipariş yapılmaz. Alışveriş ve teslimat ilgili satıcının sorumluluğundadır.</p>
+<h2>Markalar, Kampanya İçerikleri ve Görsel Kullanımı</h2>
+<p>Prime, markaların ve satıcıların kamuya açık olarak yayımladığı kampanyaları derleyen bağımsız bir bilgilendirme platformudur. Marka adları, logolar ve ürün görselleri; tanımlama, bilgilendirme, karşılaştırma ve ilgili satış kanallarına yönlendirme amacıyla referans olarak gösterilir.</p>
+<p>İlgili fikri mülkiyet hakları hak sahiplerine aittir. Prime, ilgili markaların resmî uygulaması veya temsilcisi değildir. Hak sahipleri, içeriklere ilişkin inceleme, düzeltme veya kaldırma taleplerini Prime destek kanalı üzerinden iletebilir.</p>
+<p><a href="https://literaturmasasi.com/prime/kullanici-sozlesmesi">Kullanıcı sözleşmesini web sitesinde aç</a></p>
 <h2>İçerik ve sorumluluk</h2>
 <p>İçerikler tıbbi tavsiye değildir. Ürün kullanımı hakkında sağlık uzmanına danış. Hizmeti hukuka uygun kullan; otomatik kötüye kullanım ve yetkisiz yönetim işlemleri yasaktır.</p>
 <h2>İletişim</h2>
