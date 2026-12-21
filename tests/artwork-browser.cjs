@@ -341,7 +341,16 @@ async function assertSellerPill(page,market,width){
    assert(Math.abs(wordmark[2]-homeWordmark[2])<.001);
    assert.equal(await header.locator('..').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 49, 49)');
    assert.equal(await header.locator('input').count(),1);
-   assert.equal(await header.locator('button:visible').count(),1);
+   const withScanner=name==='Kampanyalar';
+   assert.equal(await header.locator('button:visible').count(),withScanner?2:1);
+   assert.equal(await header.getByRole('button',{name:'Barkod okut',exact:true}).count(),withScanner?1:0);
+   if(withScanner){
+    const scan=await header.locator('.ps-bc-entry').boundingBox();
+    const search=await header.locator('.ps-search').boundingBox();
+    assert(scan.width>=44&&scan.height>=44);
+    assert.equal(scan.x-search.x-search.width,14);
+    assert.equal(scan.y+scan.height/2,search.y+search.height/2);
+   }
    const bounds=await header.evaluate(el=>{const b=el.querySelector('button').getBoundingClientRect(),s=el.querySelector('.ps-search').getBoundingClientRect();return {backWidth:b.width,backHeight:b.height,left:s.left,right:s.right,top:s.top,backTop:b.top,width:innerWidth};});
    assert(bounds.backWidth>=44&&bounds.backHeight>=44);
    assert(bounds.right<=bounds.width&&bounds.left>=0);
@@ -352,7 +361,8 @@ async function assertSellerPill(page,market,width){
     assert.equal(await page.locator('[data-filter-open="sort"]').count(),1);
     const searchSpacing=await header.evaluate(el=>{
      const h=el.getBoundingClientRect(),b=el.querySelector('button').getBoundingClientRect(),s=el.querySelector('.ps-search').getBoundingClientRect();
-     return [b.left-h.left,s.left-b.right,h.right-s.right,s.top-h.top,h.bottom-s.bottom];
+     const last=el.querySelector('.ps-bc-entry')?.getBoundingClientRect()||s;
+     return [b.left-h.left,s.left-b.right,h.right-last.right,s.top-h.top,h.bottom-s.bottom];
     });
     assert.deepEqual(searchSpacing,[14,14,14,14,14]);
     assert.equal(await header.locator('.ps-searchhint strong').evaluate(el=>getComputedStyle(el).color),'rgb(255, 49, 49)');
