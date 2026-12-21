@@ -129,21 +129,43 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Build iOS Simulator app
+      - name: Select simulator and check runner readiness
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          df -h .
+          sysctl hw.memsize
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
+          # Keep both device families on the runtime matching the selected Xcode SDK.
+          SDK_VERSION=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          sdk, family = sys.argv[1:]
+          runtime = "com.apple.CoreSimulator.SimRuntime.iOS-" + sdk.replace(".", "-")
+          model = {"iPhone": "iPhone 18 Pro Max", "iPad": "iPad Pro 13-inch (M5)"}[family]
+          matches = [d for d in json.load(sys.stdin)["devices"].get(runtime, [])
+                     if d["name"] == model and d.get("isAvailable") is True]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one available {model} under {runtime}; found {len(matches)}")
+          print(matches[0]["udid"])
+          ' "$SDK_VERSION" "$PRIME_SIMULATOR_FAMILY")
+          printf 'Selected %s simulator: iOS %s, UUID %s\n' "$PRIME_SIMULATOR_FAMILY" "$SDK_VERSION" "$DEVICE_ID"
+          echo "PRIME_SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+      # Compile the app and the complete UI test target once before booting the
+      # simulator, avoiding repeated asset compilation while the simulator runs.
+      - name: Build app and UI tests for selected simulator
+        timeout-minutes: 12
         run: >-
           xcodebuild -project ios/Prime.xcodeproj -scheme Prime
-          -configuration Debug -sdk iphonesimulator
-          -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath build-ci CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build
-      - name: Boot iPhone simulator
+          -configuration Debug -destination "platform=iOS Simulator,id=$PRIME_SIMULATOR_ID"
+          -derivedDataPath build-ci -parallel-testing-enabled NO
+          CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build-for-testing
+      - name: Boot selected simulator
         timeout-minutes: 12
         run: |
           set -euo pipefail
-          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
-          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys,os; d=json.load(sys.stdin); devices=[x for group in d["devices"].values() for x in group if x["name"].startswith(os.environ["PRIME_SIMULATOR_FAMILY"])]; print(next((x["udid"] for x in devices if x["name"].endswith("Pro Max")),devices[0]["udid"]))')
-          xcrun simctl boot "$DEVICE_ID"
-          xcrun simctl bootstatus "$DEVICE_ID" -b
-          echo "PRIME_SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$PRIME_SIMULATOR_ID"
+          xcrun simctl bootstatus "$PRIME_SIMULATOR_ID" -b
       # Retry a failed scenario once to handle simulator accessibility startup timeouts.
       - name: Run device UI tests
         timeout-minutes: 38
@@ -152,7 +174,21 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ci-artifacts
-          xcodebuild -project ios/Prime.xcodeproj -scheme Prime -configuration Debug -destination "platform=iOS Simulator,id=$PRIME_SIMULATOR_ID" -derivedDataPath build-ci -resultBundlePath ci-artifacts/PrimeUI.xcresult -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" test
+          # Use the already-built complete xctestrun manifest directly. Resolving
+          # the project/scheme again after boot has lost all concrete simulator
+          # destinations on hosted Xcode 27.2 runners.
+          TEST_RUN=$(python3 - <<'PY'
+          from pathlib import Path
+          manifests = sorted(Path("build-ci/Build/Products").glob("*.xctestrun"))
+          if len(manifests) != 1:
+              raise SystemExit(f"Expected one full UI-test manifest, found {manifests}")
+          print(manifests[0].resolve())
+          PY
+          )
+          printf 'UI-test manifest: %s\n' "$TEST_RUN"
+          xcrun simctl list devices available
+          xcrun simctl bootstatus "$PRIME_SIMULATOR_ID" -b
+          xcodebuild -xctestrun "$TEST_RUN" -destination "platform=iOS Simulator,id=$PRIME_SIMULATOR_ID" -destination-timeout 120 -resultBundlePath ci-artifacts/PrimeUI.xcresult -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 test-without-building
       - name: Collect isolated UI trace
         timeout-minutes: 1
         continue-on-error: true

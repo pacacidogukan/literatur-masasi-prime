@@ -226,6 +226,8 @@ function applyCampaignRows(rows){
  for(const page of navigation)reconcile(page);
  reconcile(position);
  if(settingsViews.includes(view)){current=position.current;return true;}
+ // Refresh offer data without replacing the live barcode field or its keyboard focus.
+ if(view==='barcode'&&(bcState==='manual'||bcState==='invalid')){current=position.current;return true;}
  if(position.view===view&&refreshFocusedSearch())return true;
  const detailScroll=screen.querySelector('.ps-detail-scroll');
  const detailOffset=detailScroll?.scrollTop;
@@ -315,9 +317,110 @@ const cats=[["Tümü","sparkles"],["Kampanya Kodu","ticket-percent"],["Son Gün"
 const categoryAtlasNames=["Kampanya Kodu","Sepette İndirim","Ürün İndirimleri","İkinci Ürüne İndirim","Çoklu Alım ve Setler","Hediyeli Alışveriş","İlk Alışveriş","Puan ve Para İadesi","Kargo Avantajı","Üyelere Özel","Ödeme Avantajları","Son Gün"];
 function isLastDay(o,now=Date.now()){const end=Number(o.expires)*1000;return end>now&&end-now<86400000;}
 function categoriesFor(o){const list=(o.benefitCategories||[]).filter(n=>n!=='Son Gün'&&n!=='Kampanya Kodu');if(o.hasCode)list.unshift('Kampanya Kodu');if(isLastDay(o))list.push('Son Gün');return [...new Set(list)];}
+
+// Local GTIN catalogue. No camera frames or scanned numbers leave the device.
+const barcodeProducts={
+ '3701129812105':['Bioderma','Sensibio H2O · 500 ml'],
+ '3701129812068':['Bioderma','Sensibio H2O · 250 ml'],
+ '3701129802076':['Bioderma','Atoderm Intensive Baume · 500 ml'],
+ '3401353806399':['Bioderma','Sébium Gel Moussant · 200 ml'],
+ '3337875597227':['CeraVe','Nemlendirici Krem · 340 g'],
+ '3337875597357':['CeraVe','Köpüren Temizleyici · 473 ml'],
+ '3337875597395':['CeraVe','Nemlendirici Losyon · 473 ml'],
+ '3337875816809':['La Roche-Posay','Cicaplast Baume B5+ · 40 ml'],
+ '3337872411991':['La Roche-Posay','Effaclar Temizleme Jeli · 400 ml'],
+ '3337875543248':['Vichy','Minéral 89 · 50 ml'],
+ '3282779003131':['Avène','Termal Su · 300 ml']
+};
+function validPrimeGTIN(s){
+ return /^(?:\d{8}|\d{12,14})$/.test(s)&&!/^0+$/.test(s)&&[...s].reverse().reduce((n,d,i)=>n+Number(d)*(i%2?3:1),0)%10===0;
+}
+function barcodeMatch(s,catalog){
+ const key=s.padStart(14,'0'),brandKey=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const product=Object.entries(barcodeProducts).find(([id])=>id.padStart(14,'0')===key)?.[1];
+ const exact=[],related=[];
+ for(const o of catalog){
+  if(expired(o.raw))continue;
+  const codes=Array.isArray(o.raw.eligibleGtins)?o.raw.eligibleGtins:[];
+  if(codes.some(v=>typeof v==='string'&&validPrimeGTIN(v)&&v.padStart(14,'0')===key))exact.push(o);
+  else if(product&&brandKey(o.brand)===brandKey(product[0]))related.push(o);
+ }
+ return {product,exact,related};
+}
+const barcodeGlyph='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 7V3H7M17 3H21V7M21 17V21H17M7 21H3V17M6 8V16M9 8V16M11 8V16M15 8V16M18 8V16"/></svg>';
+const barcodeEntry='<button type="button" class="ps-bc-entry" data-bc="open" aria-label="Barkod okut">'+barcodeGlyph+'</button>';
+let bcState='intro',bcNumber='',bcRevision=0,bcBusy=false;
+function barcodePage(){
+ const button=(op,label,secondary=false)=>'<button type="button" class="'+(secondary?'ps-bc-alt':'ps-cta')+'" data-bc="'+op+'">'+label+'</button>';
+ const manual=button('manual','Barkodu elle gir',true),again=button('scan','Yeni barkod okut');
+ const panel=(title,copy)=>'<div class="ps-nativeempty">'+barcodeGlyph+'<h2>'+title+'</h2><p role="status">'+copy+'</p></div>';
+ let content='',title='Barkod Okuyucu';
+ if(bcState==='manual'||bcState==='invalid'){
+  title='Barkodu elle gir';
+  content='<label for="ps-bc-number">Barkod numarası</label><input id="ps-bc-number" inputmode="numeric" enterkeyhint="search" autocomplete="off" maxlength="24" aria-describedby="ps-bc-help" value="'+esc(bcNumber)+'"><p id="ps-bc-help" role="alert">'+(bcState==='invalid'?'Numarayı kontrol et. Geçerli bir barkod 8, 12, 13 veya 14 rakamdan oluşur.':'Ambalajdaki barkodun altında yer alan rakamları gir.')+'</p>'+button('lookup','Ürünü bul')+button('scan','Kamerayı aç',true);
+ }else if(bcState==='loading')content=panel('Ürün aranıyor',esc(bcNumber))+button('manual','İptal et',true);
+ else if(bcState==='offline')content=panel('Bağlantı kurulamadı','Güncel kampanyalar kontrol edilemedi. '+esc(bcNumber))+button('lookup','Tekrar dene')+manual;
+ else if(bcState==='denied')content=panel('Kamera erişimi kapalı','Barkodu elle girebilir veya Ayarlar üzerinden kamera izni verebilirsin.')+button('manual','Barkodu elle gir')+button('settings','Ayarları aç',true)+button('scan','Tekrar dene',true);
+ else if(bcState==='unavailable')content=panel('Kamera açılamadı','Kamerayı tekrar deneyebilir veya numarayı yazabilirsin.')+again+manual;
+ else if(bcState==='result'){
+  const {product,exact,related}=barcodeMatch(bcNumber,offers);
+  if(!product&&!exact.length)content=panel('Ürün bulunamadı',esc(bcNumber)+' henüz Prime ürün kataloğunda yok.')+again+button('manual','Barkodu elle düzelt',true)+button('search','Prime içinde ara',true);
+  else{
+   title='Ürün ve kampanyalar';
+   content='<div class="ps-bc-product">'+barcodeGlyph+'<div><strong>'+esc(product?product.join(' · '):'Barkod eşleşmesi')+'</strong><p>'+esc(bcNumber)+'</p></div></div>';
+   content+=exact.length?'<h2>Bu ürüne uygun kampanyalar</h2>'+campaignRows(exact):'<p role="status">Bu ürün için doğrulanmış kampanya bulunamadı.</p>';
+   if(related.length)content+='<h2>Diğer marka kampanyaları</h2><p>Bu ürünün kapsamda olduğu doğrulanmadı.</p>'+campaignRows(related);
+   content+=again+manual;
+  }
+ }else content=panel('Ürünün barkodunu okut','Kamera barkodu cihazında okur. Görüntü kaydedilmez. Prime kataloğundaki ürünleri ve ilgili kampanyaları bulabilirsin.')+button('scan','Kamerayı aç')+manual;
+ return '<main class="ps-realdetail ps-bc"><header class="ps-detailtop"><button data-bc="back" aria-label="Geri">'+icon('chevron-left')+'</button><strong tabindex="-1">'+title+'</strong></header><div class="ps-bc-body">'+content+'</div></main>';
+}
+function bcShow(next){
+ bcState=next;render();screen.scrollTop=0;
+ // Announce the new manual-entry screen before the user explicitly opens its keyboard.
+ (next==='invalid'?screen.querySelector('#ps-bc-number'):screen.querySelector('.ps-bc .ps-detailtop strong'))?.focus();
+}
+async function barcodeAction(op){
+ if(op==='open'){navigation.push(capturePage());view='barcode';bcNumber='';bcShow('intro');return;}
+ if(view!=='barcode')return;
+ if(op==='back'||op==='search'){
+  ++bcRevision;
+  if(op==='back'&&bcState!=='intro'){bcNumber='';bcShow('intro');return;}
+  const previous=navigation.pop();bcNumber='';bcState='intro';
+  if(op==='search'){view='campaigns';query='';navigation.length=0;render();screen.querySelector('#ps-native-query')?.focus();}
+  else if(previous)restorePage(previous);else{view='home';render();}
+  return;
+ }
+ if(op==='manual'){++bcRevision;bcShow('manual');return;}
+ if(op==='settings'){try{await server('barcode/settings');}catch{bcShow('denied');}return;}
+ if(op==='scan'){
+  if(bcBusy)return;
+  const seq=++bcRevision;bcBusy=true;
+  let result;
+  try{result=await server('barcode/scan');}catch{result={state:'unavailable'};}finally{bcBusy=false;}
+  if(seq!==bcRevision||view!=='barcode')return;
+  if(result.state==='cancel')return;
+  if(result.state!=='read'){bcShow(result.state);return;}
+  bcNumber=String(result.code);
+ }else if(op==='lookup')bcNumber=(screen.querySelector('#ps-bc-number')?.value??bcNumber).replace(/\s/g,'');
+ else return;
+ if(!validPrimeGTIN(bcNumber)){bcShow('invalid');return;}
+ const seq=++bcRevision,epoch=campaignEpoch;
+ bcShow('loading');
+ try{
+  const result=await server('campaigns');
+  if(seq!==bcRevision||view!=='barcode'||epoch!==campaignEpoch)return;
+  if(!Array.isArray(result.campaigns))throw Error();
+  applyCampaignRows(result.campaigns);
+  bcShow('result');
+ }catch{if(seq===bcRevision&&view==='barcode')bcShow('offline');}
+}
+root.addEventListener('input',e=>{if(e.target.id==='ps-bc-number')bcNumber=e.target.value;});
+root.addEventListener('keydown',e=>{if(e.target.id==='ps-bc-number'&&e.key==='Enter'){e.preventDefault();void barcodeAction('lookup');}});
+
 function header(){
  return `<header class="ps-homeheader">
-  <div class="ps-homebrand"><span class="ps-wordmark">Prime</span><button type="button" data-view="settings" aria-label="Profili aç">${icon('user-round')}</button></div>
+  <div class="ps-homebrand"><span class="ps-wordmark">Prime</span>${barcodeEntry}<button type="button" data-view="settings" aria-label="Profili aç">${icon('user-round')}</button></div>
   <button type="button" class="ps-homehero" data-home-all="1">
    <strong>Öne çıkan Prime fırsatları</strong>
    <span>Seçili markaların kampanyalarını keşfet.</span>
@@ -778,7 +881,7 @@ function detail(){const o=current;const action=detailAction(o);const seller=sell
 function brandContent(){const arr=filteredCampaigns(campaignFilters,'brands');const names=[...new Set(arr.map(o=>o.brand))];const heading=browseResultHeading('Markalar',names.length+' marka');if(query.trim())return heading+campaignRows(arr,'Aramana uygun kampanya bulunamadı.');return heading+`<div class="ps-brandgrid">${names.map(n=>`<button class="ps-brandtile cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><img class="ps-tilelogo" loading="lazy" decoding="async" src="${logos[n]}" alt="${esc(n)} logosu"></button>`).join('')}</div>`;}
 function pageSearchHeader(inputId='ps-search',value=query){
  const hint='<span class="ps-searchhint" aria-hidden="true"><span><strong class="ps-wordmark">Prime</strong> içinde ara</span></span>';
- return `<header class="ps-header ps-pagesearchheader"><div class="ps-searchrow"><button type="button" data-action="back" class="ps-icon cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><div class="ps-search">${icon('search')}<span class="ps-searchfield"><input id="${esc(inputId)}" placeholder="Prime içinde ara" aria-label="Marka veya kampanya ara" value="${esc(value)}">${hint}</span><button type="button" class="ps-searchclear" data-search-clear="1" aria-label="Aramayı temizle">${icon('x')}</button></div></div></header>`;
+ return `<header class="ps-header ps-pagesearchheader"><div class="ps-searchrow"><button type="button" data-action="back" class="ps-icon cursor-interaction" aria-label="Geri">${icon('chevron-left')}</button><div class="ps-search">${icon('search')}<span class="ps-searchfield"><input id="${esc(inputId)}" placeholder="Prime içinde ara" aria-label="Marka veya kampanya ara" value="${esc(value)}">${hint}</span><button type="button" class="ps-searchclear" data-search-clear="1" aria-label="Aramayı temizle">${icon('x')}</button></div>${inputId==='ps-native-query'&&view==='campaigns'?barcodeEntry:''}</div></header>`;
 }
 function brands(){return `<div class="ps-browseheader">${pageSearchHeader()}${campaignFilterToolbar('brands')}</div><main class="ps-nativepage ps-campaignspage ps-brandspage" id="ps-brand-results">${brandContent()}</main>`;}
 
@@ -1150,7 +1253,7 @@ function syncLaunchSurface(){
  const visible=!loaded;
  const redHeader=loaded&&(view==='home'
   ? screen.scrollTop<(screen.querySelector('.ps-homeheader')?.offsetHeight??Infinity)
-  : ['brands','brand','campaigns','campaignGroup','category','newest',...marketplaceViews,'discount','favorites','detail','settings','personal','notifications','privacy','terms','deleteAccount','feedback','contact'].includes(view));
+  : ['brands','brand','campaigns','campaignGroup','category','newest',...marketplaceViews,'discount','favorites','detail','barcode','settings','personal','notifications','privacy','terms','deleteAccount','feedback','contact'].includes(view));
  const couponSheetVisible=loaded&&view==='detail'&&codeSheetOpen;
  const dimOpacity=couponSheetVisible?0.4:0;
  const dimmed=dimOpacity>0;
@@ -1165,8 +1268,9 @@ function render(){
   couponRequest=null;
   revealBusy=false;
  }
- screen.style.overflowY=loaded&&view==='detail'?'hidden':'auto';const loadingNav=root.querySelector('.ps-nav');if(loadingNav)loadingNav.style.display=!loaded?'none':'';if(!loaded){screen.innerHTML=loadError?'<div class="ps-nativeempty" role="alert"><h2>Kampanyalar yüklenemedi</h2><p>Bağlantını kontrol ederek tekrar dene.</p><button data-retry="1">Tekrar dene</button></div>':`<div class="launch-splash"><span class="launch-brand">Prime</span></div>`;syncLaunchSurface();return;}const nav=root.querySelector('.ps-nav');if(nav)nav.style.display=(view==='detail'||settingsViews.includes(view))?'none':'';const detailScroll=view==='detail'&&screen.querySelector('.ps-realdetail')?.dataset.detailId===current?.id?screen.querySelector('.ps-detail-scroll')?.scrollTop:0;screen.innerHTML=view==='home'?home():view==='brands'?brands():view==='brand'?brandpage():view==='category'?categorypage():['newest',...marketplaceViews,'discount'].includes(view)?campaignBrowsePage(view):view==='detail'?detail():view==='filter'?filter():view==='campaigns'?nativeCampaigns():view==='campaignGroup'?nativeCampaignGroup():view==='favorites'?nativeFavorites():view==='settings'?settingsPage():settingsViews.includes(view)?settingsSubpage():home();root.querySelectorAll('.ps-previewnav [data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));root.querySelectorAll('.ps-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===(view==='campaignGroup'||(view==='detail'&&returnView==='campaignGroup')?(campaignOrigin==='favorites'?'favorites':'campaigns'):view==='detail'?returnView:view)));screen.querySelectorAll('img').forEach(img=>{img.decoding='async';if(!img.closest('.ps-nativehero')&&!img.closest('.ps-carousel.large'))img.loading='lazy';});syncArtworkFrames();if(detailScroll)screen.querySelector('.ps-detail-scroll').scrollTop=detailScroll;if(filterOpen)redrawCampaignFilterSheet();syncLaunchSurface();if(typeof lucide!=='undefined')lucide.createIcons();}
+ screen.style.overflowY=loaded&&view==='detail'?'hidden':'auto';const loadingNav=root.querySelector('.ps-nav');if(loadingNav)loadingNav.style.display=!loaded?'none':'';if(!loaded){screen.innerHTML=loadError?'<div class="ps-nativeempty" role="alert"><h2>Kampanyalar yüklenemedi</h2><p>Bağlantını kontrol ederek tekrar dene.</p><button data-retry="1">Tekrar dene</button></div>':`<div class="launch-splash"><span class="launch-brand">Prime</span></div>`;syncLaunchSurface();return;}const nav=root.querySelector('.ps-nav');if(nav)nav.style.display=(view==='detail'||view==='barcode'||settingsViews.includes(view))?'none':'';const detailScroll=view==='detail'&&screen.querySelector('.ps-realdetail')?.dataset.detailId===current?.id?screen.querySelector('.ps-detail-scroll')?.scrollTop:0;screen.innerHTML=view==='barcode'?barcodePage():view==='home'?home():view==='brands'?brands():view==='brand'?brandpage():view==='category'?categorypage():['newest',...marketplaceViews,'discount'].includes(view)?campaignBrowsePage(view):view==='detail'?detail():view==='filter'?filter():view==='campaigns'?nativeCampaigns():view==='campaignGroup'?nativeCampaignGroup():view==='favorites'?nativeFavorites():view==='settings'?settingsPage():settingsViews.includes(view)?settingsSubpage():home();root.querySelectorAll('.ps-previewnav [data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));root.querySelectorAll('.ps-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===(view==='campaignGroup'||(view==='detail'&&returnView==='campaignGroup')?(campaignOrigin==='favorites'?'favorites':'campaigns'):view==='detail'?returnView:view)));screen.querySelectorAll('img').forEach(img=>{img.decoding='async';if(!img.closest('.ps-nativehero')&&!img.closest('.ps-carousel.large'))img.loading='lazy';});syncArtworkFrames();if(detailScroll)screen.querySelector('.ps-detail-scroll').scrollTop=detailScroll;if(filterOpen)redrawCampaignFilterSheet();syncLaunchSurface();if(typeof lucide!=='undefined')lucide.createIcons();}
 root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.bc){void barcodeAction(d.bc);return;}
 // Keep the submit button attached until the browser dispatches the form submit.
 if(b.form?.id==='ps-feedback-form'&&b.type==='submit')return;
 if(d.searchClear){
