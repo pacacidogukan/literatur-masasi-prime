@@ -161,7 +161,21 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ci-artifacts
-          xcodebuild -project ios/Prime.xcodeproj -scheme Prime -configuration Debug -destination "platform=iOS Simulator,id=$PRIME_SIMULATOR_ID" -derivedDataPath build-ci -resultBundlePath ci-artifacts/PrimeUI.xcresult -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" test-without-building
+          # Use the already-built complete xctestrun manifest directly. Resolving
+          # the project/scheme again after boot has lost all concrete simulator
+          # destinations on hosted Xcode 27.2 runners.
+          TEST_RUN=$(python3 - <<'PY'
+          from pathlib import Path
+          manifests = sorted(Path("build-ci/Build/Products").glob("*.xctestrun"))
+          if len(manifests) != 1:
+              raise SystemExit(f"Expected one full UI-test manifest, found {manifests}")
+          print(manifests[0].resolve())
+          PY
+          )
+          printf 'UI-test manifest: %s\n' "$TEST_RUN"
+          xcrun simctl list devices available
+          xcrun simctl bootstatus "$PRIME_SIMULATOR_ID" -b
+          xcodebuild -xctestrun "$TEST_RUN" -destination "platform=iOS Simulator,id=$PRIME_SIMULATOR_ID" -destination-timeout 120 -resultBundlePath ci-artifacts/PrimeUI.xcresult -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 test-without-building
       - name: Collect isolated UI trace
         timeout-minutes: 1
         continue-on-error: true
