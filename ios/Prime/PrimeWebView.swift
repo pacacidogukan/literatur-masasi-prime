@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import UIKit
+import AVFoundation
 
 enum PrimeSurface {
     static let redHeader = UIColor(red: 1, green: 49.0 / 255.0, blue: 49.0 / 255.0, alpha: 1)
@@ -191,6 +192,21 @@ struct PrimeWebView: UIViewRepresentable {
                 if path == "uitest/trace" { replyHandler(["status":200, "data":["ok":true]], nil); return }
             }
             #endif
+            if path == "barcode/scan" {
+                DispatchQueue.main.async { PrimeBarcodeCamera.open(from: message.webView, reply: replyHandler) }
+                return
+            }
+            if path == "barcode/settings" {
+                DispatchQueue.main.async {
+                    guard let url = URL(string: UIApplication.openSettingsURLString) else {
+                        replyHandler(nil, "Ayarlar açılamadı."); return
+                    }
+                    UIApplication.shared.open(url, options: [:]) { opened in
+                        replyHandler(["status":200, "data":["opened":opened]], nil)
+                    }
+                }
+                return
+            }
             if path == "ui/launch-state" {
                 guard let body = payload["body"] as? [String: Any], let visible = body["visible"] as? Bool else {
                     replyHandler(nil, "Geçersiz ekran durumu."); return
@@ -473,5 +489,165 @@ private final class PrimeAPIRedirectPolicy: NSObject, URLSessionTaskDelegate {
         guard let verified = Self.verifiedRequest(original: task.originalRequest, response: response, destination: request)
         else { completionHandler(nil); return }
         completionHandler(verified)
+    }
+}
+
+private final class PrimeBarcodeCamera: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+    private let session = AVCaptureSession()
+    private let queue = DispatchQueue(label: "prime.barcode.capture")
+    private let preview = AVCaptureVideoPreviewLayer()
+    private let guide = UIView()
+    private let torch = UIButton(type: .system)
+    private var camera: AVCaptureDevice?
+    private var completion: ((String, String) -> Void)?
+
+    static func open(from web: WKWebView?, reply: @escaping (Any?, String?) -> Void) {
+        func done(_ state: String, _ code: String = "") {
+            reply(["status": 200, "data": ["state": state, "code": code]], nil)
+        }
+        func presentScanner() {
+            guard let presenter = web?.window?.rootViewController,
+                  presenter.presentedViewController == nil,
+                  UIApplication.shared.applicationState == .active else { done("unavailable"); return }
+            let scanner = PrimeBarcodeCamera()
+            scanner.modalPresentationStyle = .fullScreen
+            scanner.completion = done
+            presenter.present(scanner, animated: true)
+        }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: presentScanner()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { allowed in
+                DispatchQueue.main.async {
+                    if allowed { presentScanner() } else { done("denied") }
+                }
+            }
+        default: done("denied")
+        }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        preview.videoGravity = .resizeAspectFill
+        view.layer.addSublayer(preview)
+        guide.layer.borderColor = UIColor.white.cgColor
+        guide.layer.borderWidth = 2
+        guide.layer.cornerRadius = 16
+        guide.isUserInteractionEnabled = false
+        view.addSubview(guide)
+        let close = UIButton(type: .system)
+        let manual = UIButton(type: .system)
+        let hint = UILabel()
+        hint.text = "Barkodu çerçeveye hizala"
+        hint.textColor = .white
+        hint.textAlignment = .center
+        hint.numberOfLines = 0
+        hint.backgroundColor = UIColor.black.withAlphaComponent(0.65)
+        hint.font = .preferredFont(forTextStyle: .headline)
+        hint.adjustsFontForContentSizeCategory = true
+        close.setTitle("Kapat", for: .normal)
+        manual.setTitle("Barkodu elle gir", for: .normal)
+        torch.setTitle("Flaş", for: .normal)
+        torch.isEnabled = false
+        close.addTarget(self, action: #selector(cancelScan), for: .touchUpInside)
+        manual.addTarget(self, action: #selector(manualScan), for: .touchUpInside)
+        torch.addTarget(self, action: #selector(toggleLight), for: .touchUpInside)
+        for button in [close, manual, torch] {
+            button.backgroundColor = button === manual ? PrimeSurface.redHeader : UIColor.black.withAlphaComponent(0.65)
+            button.setTitleColor(.white, for: .normal)
+            button.titleLabel?.font = .preferredFont(forTextStyle: .body)
+            button.layer.cornerRadius = 14
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
+        }
+        let row = UIStackView(arrangedSubviews: [close, torch])
+        row.distribution = .fillEqually
+        row.spacing = 12
+        let safe = view.safeAreaLayoutGuide
+        for item in [row, hint, manual] as [UIView] {
+            item.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(item)
+            NSLayoutConstraint.activate([
+                item.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+                item.widthAnchor.constraint(lessThanOrEqualToConstant: 480),
+                item.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -32)
+            ])
+            let width = item.widthAnchor.constraint(equalTo: safe.widthAnchor, constant: -32)
+            width.priority = .defaultHigh
+            width.isActive = true
+        }
+        NSLayoutConstraint.activate([
+            row.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
+            hint.topAnchor.constraint(equalTo: row.bottomAnchor, constant: 12),
+            hint.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            manual.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -16)
+        ])
+        NotificationCenter.default.addObserver(self, selector: #selector(cancelScan),
+            name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(failed),
+            name: .AVCaptureSessionRuntimeError, object: session)
+        guard let device = AVCaptureDevice.default(for: .video),
+              let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input)
+        else { DispatchQueue.main.async { self.failed() }; return }
+        session.addInput(input)
+        let output = AVCaptureMetadataOutput()
+        guard session.canAddOutput(output) else { DispatchQueue.main.async { self.failed() }; return }
+        session.addOutput(output)
+        let types: [AVMetadataObject.ObjectType] = [.ean8, .ean13, .itf14]
+        output.metadataObjectTypes = types.filter { output.availableMetadataObjectTypes.contains($0) }
+        guard !output.metadataObjectTypes.isEmpty else { DispatchQueue.main.async { self.failed() }; return }
+        output.setMetadataObjectsDelegate(self, queue: .main)
+        preview.session = session
+        camera = device
+        torch.isEnabled = device.hasTorch
+        torch.isHidden = !device.hasTorch
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard completion != nil, camera != nil else { failed(); return }
+        queue.async { [session] in session.startRunning() }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        preview.frame = view.bounds
+        let width = min(460, view.safeAreaLayoutGuide.layoutFrame.width * 0.86)
+        let height = min(width * 0.52, view.bounds.height * 0.32)
+        guide.frame = CGRect(x: view.bounds.midX - width/2, y: view.bounds.midY - height/2, width: width, height: height)
+        if let raw = view.window?.windowScene?.interfaceOrientation.rawValue,
+           let orientation = AVCaptureVideoOrientation(rawValue: raw),
+           preview.connection?.isVideoOrientationSupported == true {
+            preview.connection?.videoOrientation = orientation
+        }
+    }
+
+    @objc private func toggleLight() {
+        guard let device = camera, device.isTorchAvailable else { return }
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            device.torchMode = device.isTorchActive ? .off : .on
+            torch.setTitle(device.torchMode == .on ? "Flaşı kapat" : "Flaş", for: .normal)
+        } catch { torch.isEnabled = false }
+    }
+    @objc private func manualScan() { finish("manual") }
+    @objc private func cancelScan() { finish("cancel") }
+    @objc private func failed() { DispatchQueue.main.async { self.finish("unavailable") } }
+    private func finish(_ state: String, _ value: String = "") {
+        guard let callback = completion else { return }
+        completion = nil
+        NotificationCenter.default.removeObserver(self)
+        queue.async { [session] in session.stopRunning() }
+        dismiss(animated: true) { callback(state, value) }
+    }
+    func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {
+        for object in objects {
+            guard let item = preview.transformedMetadataObject(for: object) as? AVMetadataMachineReadableCodeObject,
+                  guide.frame.contains(CGPoint(x: item.bounds.midX, y: item.bounds.midY)),
+                  let value = item.stringValue else { continue }
+            finish("read", value)
+            return
+        }
     }
 }
