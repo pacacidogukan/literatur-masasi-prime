@@ -769,3 +769,18 @@ html.prime-native-edge #prime-square-campaigns .ps-filterdialog-bottom{height:ca
 #prime-square-campaigns .ps-copydialog .ps-coupon-status{margin:8px 0 12px}
 #prime-square-campaigns .ps-copydialog .ps-copyretry{border:0;background:none;color:var(--ps-red);min-height:44px;padding:0 12px;margin:0 0 8px}
 #prime-square-campaigns .ps-copydialog .ps-cta{min-height:44px}
+
+/* Barcode reader shares Prime navigation, campaign rows and CTA tokens. */
+#prime-square-campaigns .ps-homebrand .ps-bc-entry{margin-left:auto;margin-right:8px}
+#prime-square-campaigns .ps-searchrow .ps-bc-entry{width:44px;min-height:44px;flex:none;border:1px solid #ffffff50;border-radius:12px;background:#ffffff20;color:white;display:grid;place-items:center}
+#prime-square-campaigns .ps-bc .ps-detailtop{grid-template-columns:44px 1fr 44px}
+#prime-square-campaigns .ps-bc-body{width:100%;max-width:680px;margin:0 auto;padding:24px var(--ps-browse-inset) 44px;overflow:auto;min-height:0}
+#prime-square-campaigns .ps-bc-body .ps-nativeempty{padding:clamp(20px,10vh,100px) 18px 24px}
+#prime-square-campaigns .ps-bc-body p{font-size:14px;line-height:1.5;color:var(--ps-muted);margin:8px 0 16px;overflow-wrap:anywhere}
+#prime-square-campaigns .ps-bc-alt{background:none;border:0;min-height:48px;width:100%;color:var(--ps-ink);font-size:14px;font-weight:500;margin-top:6px}
+#prime-square-campaigns .ps-bc-product{display:flex;align-items:center;gap:14px;padding:18px;border-radius:17px;background:white;box-shadow:0 4px 14px #1423340b;margin-bottom:20px}
+#prime-square-campaigns .ps-bc-product svg{color:var(--ps-red);flex:none;width:32px;height:32px}
+#prime-square-campaigns .ps-bc-product p{margin:4px 0 0}
+#prime-square-campaigns .ps-bc-body>h2,#prime-square-campaigns .ps-bc-body label{font-size:var(--ps-title-size);font-weight:var(--ps-title-weight);color:var(--ps-title-color);margin:16px 0 8px}
+#prime-square-campaigns #ps-bc-number{width:100%;display:block;font:500 20px var(--ps-font);padding:14px;border-radius:14px;border:1px solid var(--ps-line);background:white;color:var(--ps-ink);margin-top:10px;user-select:text;-webkit-user-select:text}
+#prime-square-campaigns #ps-bc-number:focus{border-color:var(--ps-red)}
