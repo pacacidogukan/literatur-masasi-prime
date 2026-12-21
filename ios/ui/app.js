@@ -226,6 +226,8 @@ function applyCampaignRows(rows){
  for(const page of navigation)reconcile(page);
  reconcile(position);
  if(settingsViews.includes(view)){current=position.current;return true;}
+ // Refresh offer data without replacing the live barcode field or its keyboard focus.
+ if(view==='barcode'&&(bcState==='manual'||bcState==='invalid')){current=position.current;return true;}
  if(position.view===view&&refreshFocusedSearch())return true;
  const detailScroll=screen.querySelector('.ps-detail-scroll');
  const detailOffset=detailScroll?.scrollTop;
@@ -375,7 +377,8 @@ function barcodePage(){
 }
 function bcShow(next){
  bcState=next;render();screen.scrollTop=0;
- (screen.querySelector('#ps-bc-number')||screen.querySelector('.ps-bc .ps-detailtop strong'))?.focus();
+ // Announce the new manual-entry screen before the user explicitly opens its keyboard.
+ (next==='invalid'?screen.querySelector('#ps-bc-number'):screen.querySelector('.ps-bc .ps-detailtop strong'))?.focus();
 }
 async function barcodeAction(op){
  if(op==='open'){navigation.push(capturePage());view='barcode';bcNumber='';bcShow('intro');return;}

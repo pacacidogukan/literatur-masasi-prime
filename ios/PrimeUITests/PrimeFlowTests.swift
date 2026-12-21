@@ -9,13 +9,18 @@ final class PrimeFlowTests: XCTestCase {
         app.launch()
     }
     func testPrimeBarcodeManualEntry() {
+        home()
         tap("Barkod okut")
         tap("Barkodu elle gir")
-        let input = app.webViews.textFields.firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: 8))
-        input.tap()
+        let input = app.webViews.textFields["Barkod numarası"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 15))
+        input.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         input.typeText("3337875597227")
-        tap("Ürünü bul")
+        XCTAssertEqual(input.value as? String, "3337875597227")
+        let lookup = button("Ürünü bul")
+        XCTAssertTrue(lookup.waitForExistence(timeout: 15))
+        lookup.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Nemlendirici Krem")).firstMatch.waitForExistence(timeout: 12))
         tap("Geri")
         tap("Geri")

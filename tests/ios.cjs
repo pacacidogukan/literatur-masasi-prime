@@ -646,6 +646,28 @@ assert.doesNotMatch(screen.innerHTML,trendyolSection);
 assert.doesNotMatch(screen.innerHTML,hepsiburadaSection);
 assert.match(screen.innerHTML,codeAction);
 assert.match(screen.innerHTML,/Marka Kampanyaları/);
+// A changed feed must not replace the live barcode input while the user is typing.
+run("view='home';navigation.length=0;render()");
+await run("barcodeAction('open')");
+await run("barcodeAction('manual')");
+run("bcNumber='3337875'");
+let barcodeMarkup=screen.innerHTML,barcodeRenders=0;
+Object.defineProperty(screen,'innerHTML',{configurable:true,get:()=>barcodeMarkup,set:value=>{barcodeRenders++;barcodeMarkup=value;}});
+try{
+ await refreshHome([...rows,{...rows[0],id:'barcode-refresh'}]);
+ assert.equal(barcodeRenders,0,'Background feed refresh must not replace the live barcode input');
+ assert.equal(run('bcNumber'),'3337875');
+ assert(run("offers.some(o=>o.id==='barcode-refresh')"),'Feed still updates while barcode entry stays intact');
+ await run("barcodeAction('lookup')");
+ assert.equal(run('bcState'),'invalid');
+ barcodeRenders=0;
+ await refreshHome(rows.map(row=>({...row})));
+ assert.equal(barcodeRenders,0,'Refreshing while correcting an invalid barcode must preserve the input');
+ assert.equal(run('bcNumber'),'3337875');
+}finally{Object.defineProperty(screen,'innerHTML',{configurable:true,writable:true,value:barcodeMarkup});}
+await run("barcodeAction('back')");
+await run("barcodeAction('back')");
+assert.equal(run('view'),'home');
 run("view='campaigns';query='Solgar';campaignFilters.brands=['Solgar'];favorites=new Set(['live']);render()");screen.scrollTop=123;
 const beforeRefresh=refreshCalls;
 await run('refreshCampaigns(true)');assert.equal(refreshCalls,beforeRefresh,'Recent load suppresses foreground request');
