@@ -129,21 +129,30 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Build iOS Simulator app
+      - name: Select simulator and check runner readiness
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          df -h .
+          sysctl hw.memsize
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
+          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys,os; d=json.load(sys.stdin); devices=[x for group in d["devices"].values() for x in group if x["name"].startswith(os.environ["PRIME_SIMULATOR_FAMILY"])]; print(next((x["udid"] for x in devices if x["name"].endswith("Pro Max")),devices[0]["udid"]))')
+          echo "PRIME_SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+      # Compile the app and the complete UI test target once before booting the
+      # simulator, avoiding repeated asset compilation while the simulator runs.
+      - name: Build app and UI tests for selected simulator
+        timeout-minutes: 12
         run: >-
           xcodebuild -project ios/Prime.xcodeproj -scheme Prime
-          -configuration Debug -sdk iphonesimulator
-          -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath build-ci CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build
-      - name: Boot iPhone simulator
+          -configuration Debug -destination "platform=iOS Simulator,id=$PRIME_SIMULATOR_ID"
+          -derivedDataPath build-ci -parallel-testing-enabled NO
+          CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" build-for-testing
+      - name: Boot selected simulator
         timeout-minutes: 12
         run: |
           set -euo pipefail
-          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
-          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys,os; d=json.load(sys.stdin); devices=[x for group in d["devices"].values() for x in group if x["name"].startswith(os.environ["PRIME_SIMULATOR_FAMILY"])]; print(next((x["udid"] for x in devices if x["name"].endswith("Pro Max")),devices[0]["udid"]))')
-          xcrun simctl boot "$DEVICE_ID"
-          xcrun simctl bootstatus "$DEVICE_ID" -b
-          echo "PRIME_SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$PRIME_SIMULATOR_ID"
+          xcrun simctl bootstatus "$PRIME_SIMULATOR_ID" -b
       # Retry a failed scenario once to handle simulator accessibility startup timeouts.
       - name: Run device UI tests
         timeout-minutes: 38
@@ -152,7 +161,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ci-artifacts
-          xcodebuild -project ios/Prime.xcodeproj -scheme Prime -configuration Debug -destination "platform=iOS Simulator,id=$PRIME_SIMULATOR_ID" -derivedDataPath build-ci -resultBundlePath ci-artifacts/PrimeUI.xcresult -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" test
+          xcodebuild -project ios/Prime.xcodeproj -scheme Prime -configuration Debug -destination "platform=iOS Simulator,id=$PRIME_SIMULATOR_ID" -derivedDataPath build-ci -resultBundlePath ci-artifacts/PrimeUI.xcresult -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" test-without-building
       - name: Collect isolated UI trace
         timeout-minutes: 1
         continue-on-error: true
