@@ -341,9 +341,9 @@ async function assertSellerPill(page,market,width){
    assert(Math.abs(wordmark[2]-homeWordmark[2])<.001);
    assert.equal(await header.locator('..').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 49, 49)');
    assert.equal(await header.locator('input').count(),1);
-   const withScanner=name==='Kampanyalar';
+   const withScanner=['Kampanyalar','Markalar'].includes(name);
    assert.equal(await header.locator('button:visible').count(),withScanner?2:1);
-   assert.equal(await header.getByRole('button',{name:'Barkod okut',exact:true}).count(),withScanner?1:0);
+   assert.equal(await header.getByRole('button',{name:'Ürün Tara',exact:true}).count(),withScanner?1:0);
    if(withScanner){
     const scan=await header.locator('.ps-bc-entry').boundingBox();
     const search=await header.locator('.ps-search').boundingBox();

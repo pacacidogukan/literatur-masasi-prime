@@ -646,27 +646,64 @@ assert.doesNotMatch(screen.innerHTML,trendyolSection);
 assert.doesNotMatch(screen.innerHTML,hepsiburadaSection);
 assert.match(screen.innerHTML,codeAction);
 assert.match(screen.innerHTML,/Marka Kampanyaları/);
-// A changed feed must not replace the live barcode input while the user is typing.
+// A feed refresh during local image processing must not destroy the active search.
 run("view='home';navigation.length=0;render()");
-await run("barcodeAction('open')");
-await run("barcodeAction('manual')");
-run("bcNumber='3337875'");
-let barcodeMarkup=screen.innerHTML,barcodeRenders=0;
-Object.defineProperty(screen,'innerHTML',{configurable:true,get:()=>barcodeMarkup,set:value=>{barcodeRenders++;barcodeMarkup=value;}});
-try{
- await refreshHome([...rows,{...rows[0],id:'barcode-refresh'}]);
- assert.equal(barcodeRenders,0,'Background feed refresh must not replace the live barcode input');
- assert.equal(run('bcNumber'),'3337875');
- assert(run("offers.some(o=>o.id==='barcode-refresh')"),'Feed still updates while barcode entry stays intact');
- await run("barcodeAction('lookup')");
- assert.equal(run('bcState'),'invalid');
- barcodeRenders=0;
- await refreshHome(rows.map(row=>({...row})));
- assert.equal(barcodeRenders,0,'Refreshing while correcting an invalid barcode must preserve the input');
- assert.equal(run('bcNumber'),'3337875');
-}finally{Object.defineProperty(screen,'innerHTML',{configurable:true,writable:true,value:barcodeMarkup});}
-await run("barcodeAction('back')");
-await run("barcodeAction('back')");
+for(const tab of ['home','campaigns','brands']){
+ run("view='"+tab+"';render()");
+ assert.match(screen.innerHTML,/aria-label="Ürün Tara"/);
+ assert.doesNotMatch(screen.innerHTML,/Barkod/);
+}
+run("view='home';navigation.length=0;render()");
+await run("scanAction('open')");
+assert.match(screen.innerHTML,/Galeriden seç/);
+const refs=JSON.parse(fs.readFileSync('ios/Prime/Resources/Web/scan-references.json','utf8'));
+const testedVariants=JSON.parse(run('JSON.stringify(scanCatalog)'));
+assert.equal(testedVariants.length,16);
+for(const [id,name,display,ml,terms,keys] of testedVariants){
+ assert(Buffer.from(refs[id],'base64').length>800);
+ const fixture={text:name+' '+terms.split('|')[0]+' '+ml+' ml',distances:{[id]:0.42}};
+ const found=run('identifyPhoto('+JSON.stringify(fixture)+',[])');
+ assert.equal(found.product?.[0],id);
+ for(const key of keys){
+  const raw=run('scanEvidence['+JSON.stringify(key)+']');
+  const check=x=>run('photoOffers('+JSON.stringify(found)+',[{brand:'+JSON.stringify(name)+',raw:'+JSON.stringify(x)+'}]).exact.length');
+  assert.equal(check(raw),1);
+  for(const change of [{active:0},{expires:1},{offerKey:'different'},{conditions:'changed'},{description:'changed'},{id:'other'}])assert.equal(check({...raw,...change}),0);
+ }
+}
+const shot={state:'read',text:'BIODERMA Sensibio Gel Moussant 500 ml',distances:{sensibio:0.25,atoderm:0.96}};
+for(const change of [{text:'Bioderma'},{text:shot.text+' 250 ml'},{text:shot.text+' Clinique'},{distances:{atoderm:0.1,sensibio:0.9}},{distances:{}},{text:'no match'}]){
+ assert.equal(run('identifyPhoto('+JSON.stringify({...shot,...change})+',offers).product'),null);
+}
+const originalBridge=bridge.postMessage;
+let completePhoto;
+bridge.postMessage=message=>message.path==='scan/gallery'?new Promise(done=>{completePhoto=done}):originalBridge(message);
+const pendingPhoto=run("scanAction('gallery')");
+const samePage=screen.innerHTML;
+const evidence=run('scanEvidence["32177826"]');
+await refreshHome([...rows,{...rows[0],...evidence}]);
+assert.equal(screen.innerHTML,samePage);
+completePhoto({status:200,data:shot});await pendingPhoto;
+assert.match(screen.innerHTML,/Bu ürüne uygun kampanyalar/);
+assert.match(screen.innerHTML,/Sensibio Gel Moussant/);
+assert.match(screen.innerHTML,/ps-carousel large/);
+await refreshHome([...rows,{...rows[0],...evidence,conditions:'different'}]);
+assert.doesNotMatch(screen.innerHTML,/Bu ürüne uygun kampanyalar/);
+assert.match(screen.innerHTML,/Bioderma kampanyaları/);
+await run("scanAction('again')");
+const unknown=run("scanAction('gallery')");
+completePhoto({status:200,data:{state:'read',text:'BIODERMA'}});await unknown;
+assert.match(screen.innerHTML,/Ürün bulunamadı/);
+assert.match(screen.innerHTML,/Bioderma kampanyaları/);
+await refreshHome(rows.map(row=>({...row})));
+assert.doesNotMatch(screen.innerHTML,/Bioderma kampanyaları/);
+const stale=run("scanAction('gallery')");
+await run("scanAction('back')");
+completePhoto({status:200,data:shot});await stale;
+assert.equal(run('scanState'),'intro');
+bridge.postMessage=originalBridge;
+await run("scanAction('back')");
+console.log('PASS: camera/gallery, all official references, size conflicts, changed scope, refresh and cancellation');
 assert.equal(run('view'),'home');
 run("view='campaigns';query='Solgar';campaignFilters.brands=['Solgar'];favorites=new Set(['live']);render()");screen.scrollTop=123;
 const beforeRefresh=refreshCalls;

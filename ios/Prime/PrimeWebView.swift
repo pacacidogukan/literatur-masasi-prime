@@ -4,163 +4,305 @@ import UIKit
 import AVFoundation
 
 
-private final class PrimeBarcodeCamera: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
-    private let session = AVCaptureSession()
-    private let queue = DispatchQueue(label: "prime.barcode.capture")
-    private let preview = AVCaptureVideoPreviewLayer()
-    private let guide = UIView()
-    private let torch = UIButton(type: .system)
-    private var camera: AVCaptureDevice?
-    private var completion: ((String, String) -> Void)?
+import Vision
+import PhotosUI
+import ImageIO
+import CoreText
 
-    static func open(from web: WKWebView?, reply: @escaping (Any?, String?) -> Void) {
-        func done(_ state: String, _ code: String = "") {
-            reply(["status": 200, "data": ["state": state, "code": code]], nil)
+// Photos never enter the network session. Downsample before decoding full-resolution camera data.
+private enum PrimePhotoAnalysis {
+    static let queue = DispatchQueue(label: "prime.local.product", qos: .userInitiated)
+    static let root = Bundle.main.url(forResource: "Web", withExtension: nil)
+    static func image(_ data: Data, maxSize: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxSize
+        ] as CFDictionary)
+    }
+
+    static func printFor(_ image: CGImage) throws -> VNFeaturePrintObservation? {
+        let request = VNGenerateImageFeaturePrintRequest()
+        if #available(iOS 17.0, *) {
+            request.revision = VNGenerateImageFeaturePrintRequestRevision2
+        } else {
+            request.revision = VNGenerateImageFeaturePrintRequestRevision1
         }
-        func presentScanner() {
-            guard let presenter = web?.window?.rootViewController,
-                  presenter.presentedViewController == nil,
-                  UIApplication.shared.applicationState == .active else { done("unavailable"); return }
-            let scanner = PrimeBarcodeCamera()
-            scanner.modalPresentationStyle = .fullScreen
-            scanner.completion = done
-            presenter.present(scanner, animated: true)
+        request.imageCropAndScaleOption = .scaleFit
+        try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        return request.results?.first as? VNFeaturePrintObservation
+    }
+    static let references: [String: String] = {
+        guard let url = root?.appendingPathComponent("scan-references.json"),
+              let data = try? Data(contentsOf: url),
+              let refs = try? JSONDecoder().decode([String:String].self, from: data) else { return [:] }
+        return refs
+    }()
+    // Only accessed from the serial analysis queue. Never cache the user's image or feature print.
+    private static var cache: [String: VNFeaturePrintObservation] = [:]
+    static func process(_ data: Data, completion: @escaping ([String:Any]) -> Void) {
+        queue.async {
+            let response: [String:Any] = autoreleasepool {
+                guard let input = image(data, maxSize: 1800) else { return ["state":"unavailable"] }
+                do {
+                    let ocr = VNRecognizeTextRequest()
+                    ocr.recognitionLevel = .accurate
+                    ocr.usesLanguageCorrection = false
+                    ocr.minimumTextHeight = 0.008
+                    let available = try ocr.supportedRecognitionLanguages()
+                    let languages = ["en-US","tr-TR","fr-FR"].filter { available.contains($0) }
+                    if !languages.isEmpty { ocr.recognitionLanguages = languages }
+                    try VNImageRequestHandler(cgImage: input, options: [:]).perform([ocr])
+                    let lines = (ocr.results ?? []).compactMap { $0.topCandidates(1).first }
+                        .filter { $0.confidence >= 0.45 }.map { $0.string }
+                    var distances = [String:Double]()
+                    if let query = try printFor(input) {
+                        for (key, encoded) in references {
+                            if cache[key] == nil, let bytes = Data(base64Encoded: encoded),
+                               let sample = image(bytes, maxSize: 280) {
+                                cache[key] = try? printFor(sample)
+                            }
+                            guard let sample = cache[key] else { continue }
+                            var distance: Float = 0
+                            try query.computeDistance(&distance, to: sample)
+                            if distance.isFinite {
+                                if #available(iOS 17.0, *) { distances[key] = Double(distance) }
+                                else {
+                                    // Revision 1 is not normalized. Use cosine distance on unit vectors.
+                                    guard query.elementType == .float, sample.elementType == .float else { continue }
+                                    let a = query.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+                                    let b = sample.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+                                    guard a.count == b.count else { continue }
+                                    let normA = a.reduce(0.0) { $0 + Double($1)*Double($1) }
+                                    let normB = b.reduce(0.0) { $0 + Double($1)*Double($1) }
+                                    let dot = zip(a,b).reduce(0.0) { $0 + Double($1.0)*Double($1.1) }
+                                    if normA > 0 && normB > 0 {
+                                        distances[key] = sqrt(max(0,2-2*dot/sqrt(normA*normB)))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    var result: [String:Any] = ["state":"read","text":String(lines.joined(separator:" ").prefix(4096)),
+                                                "distances":distances]
+                    if let small = image(data, maxSize: 180),
+                       let jpeg = UIImage(cgImage: small).jpegData(compressionQuality: 0.76) {
+                        result["thumb"] = jpeg.base64EncodedString()
+                    }
+                    return result
+                } catch { return ["state":"unavailable"] }
+            }
+            DispatchQueue.main.async { completion(response) }
+        }
+    }
+}
+
+private final class PrimePhotoPicker: NSObject, PHPickerViewControllerDelegate {
+    private var reply: (([String:Any]) -> Void)?
+    func open(_ web: WKWebView?, reply: @escaping ([String:Any]) -> Void) {
+        guard self.reply == nil, let host = web?.window?.rootViewController,
+              host.presentedViewController == nil else { reply(["state":"unavailable"]); return }
+        self.reply = reply
+        var config = PHPickerConfiguration()
+        config.filter = .images
+        config.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = self
+        picker.isModalInPresentation = true
+        host.present(picker, animated: true)
+    }
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        guard let callback = reply else { return }
+        reply = nil
+        picker.dismiss(animated: true) {
+            guard let provider = results.first?.itemProvider else { callback(["state":"cancel"]); return }
+            provider.loadDataRepresentation(forTypeIdentifier: "public.image") { data, _ in
+                guard let data = data else {
+                    DispatchQueue.main.async { callback(["state":"unavailable"]) }
+                    return
+                }
+                PrimePhotoAnalysis.process(data, completion: callback)
+            }
+        }
+    }
+}
+
+private final class PrimeProductCamera: UIViewController, AVCapturePhotoCaptureDelegate {
+    private let session = AVCaptureSession()
+    private let output = AVCapturePhotoOutput()
+    private let queue = DispatchQueue(label: "prime.photo.capture")
+    private let preview = AVCaptureVideoPreviewLayer()
+    private let finder = UIView()
+    private let corners = CAShapeLayer()
+    private let capture = UIButton(type: .system)
+    private var completion: ((String, Data?) -> Void)?
+    private var ready = false
+
+    static func open(from web: WKWebView?, reply: @escaping (String, Data?) -> Void) {
+        func presentCamera() {
+            guard let host = web?.window?.rootViewController, host.presentedViewController == nil,
+                  UIApplication.shared.applicationState == .active else { reply("unavailable",nil); return }
+            let camera = PrimeProductCamera()
+            camera.modalPresentationStyle = .fullScreen
+            camera.completion = reply
+            host.present(camera, animated: true)
         }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized: presentScanner()
+        case .authorized: presentCamera()
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { allowed in
                 DispatchQueue.main.async {
-                    if allowed { presentScanner() } else { done("denied") }
+                    if allowed { presentCamera() } else { reply("denied",nil) }
                 }
             }
-        default: done("denied")
+        default: reply("denied",nil)
         }
     }
 
+    private func outfit(_ size: CGFloat, medium: Bool = false) -> UIFont {
+        guard let url = PrimePhotoAnalysis.root?.appendingPathComponent("Outfit.ttf"),
+              let provider = CGDataProvider(url: url as CFURL), let cg = CGFont(provider) else {
+            return .systemFont(ofSize: size, weight: medium ? .medium : .regular)
+        }
+        let base = CTFontCreateWithGraphicsFont(cg, size, nil, nil) as UIFont
+        let descriptor = base.fontDescriptor.addingAttributes([UIFontDescriptor.AttributeName(rawValue:kCTFontVariationAttribute as String):[0x77676874: medium ? 500 : 400]])
+        return UIFont(descriptor: descriptor, size: size)
+    }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .black
-        preview.videoGravity = .resizeAspectFill
-        view.layer.addSublayer(preview)
-        guide.layer.borderColor = UIColor.white.cgColor
-        guide.layer.borderWidth = 2
-        guide.layer.cornerRadius = 16
-        guide.isUserInteractionEnabled = false
-        view.addSubview(guide)
-        let close = UIButton(type: .system)
-        let manual = UIButton(type: .system)
-        let hint = UILabel()
-        hint.text = "Barkodu çerçeveye hizala"
-        hint.textColor = .white
-        hint.textAlignment = .center
-        hint.numberOfLines = 0
-        hint.backgroundColor = UIColor.black.withAlphaComponent(0.65)
-        hint.font = .preferredFont(forTextStyle: .headline)
-        hint.adjustsFontForContentSizeCategory = true
-        close.setTitle("Kapat", for: .normal)
-        manual.setTitle("Barkodu elle gir", for: .normal)
-        torch.setTitle("Flaş", for: .normal)
-        torch.isEnabled = false
-        close.addTarget(self, action: #selector(cancelScan), for: .touchUpInside)
-        manual.addTarget(self, action: #selector(manualScan), for: .touchUpInside)
-        torch.addTarget(self, action: #selector(toggleLight), for: .touchUpInside)
-        for button in [close, manual, torch] {
-            button.backgroundColor = button === manual ? PrimeSurface.redHeader : UIColor.black.withAlphaComponent(0.65)
-            button.setTitleColor(.white, for: .normal)
-            button.titleLabel?.font = .preferredFont(forTextStyle: .body)
-            button.layer.cornerRadius = 14
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
-        }
-        let row = UIStackView(arrangedSubviews: [close, torch])
-        row.distribution = .fillEqually
-        row.spacing = 12
+        view.backgroundColor = PrimeSurface.header
         let safe = view.safeAreaLayoutGuide
-        for item in [row, hint, manual] as [UIView] {
-            item.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(item)
-            NSLayoutConstraint.activate([
-                item.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
-                item.widthAnchor.constraint(lessThanOrEqualToConstant: 480),
-                item.widthAnchor.constraint(lessThanOrEqualTo: safe.widthAnchor, constant: -32)
-            ])
-            let width = item.widthAnchor.constraint(equalTo: safe.widthAnchor, constant: -32)
-            width.priority = .defaultHigh
-            width.isActive = true
+        let bar = UIView()
+        bar.backgroundColor = PrimeSurface.redHeader
+        let label = UILabel()
+        label.text = "Ürün Tara"
+        label.font = outfit(16, medium: true)
+        label.textColor = .white
+        let close = UIButton(type: .system)
+        close.setImage(UIImage(systemName: "chevron.left"), for: .normal)
+        close.tintColor = .white
+        close.accessibilityLabel = "Geri"
+        close.addTarget(self, action: #selector(cancel), for: .touchUpInside)
+        finder.clipsToBounds = true
+        finder.layer.cornerRadius = 17
+        finder.backgroundColor = .black
+        preview.videoGravity = .resizeAspectFill
+        finder.layer.addSublayer(preview)
+        corners.fillColor = UIColor.clear.cgColor
+        corners.strokeColor = UIColor.white.cgColor
+        corners.lineWidth = 2
+        finder.layer.addSublayer(corners)
+        let hint = UILabel()
+        hint.text = "Ürün adı ve boyutu çerçevede görünsün."
+        hint.textAlignment = .center
+        hint.textColor = UIColor(red:116/255.0,green:120/255.0,blue:127/255.0,alpha:1)
+        hint.font = outfit(14)
+        hint.numberOfLines = 0
+        let gallery = UIButton(type: .system)
+        for (button, text, symbol) in [(capture,"Fotoğraf çek","camera"),(gallery,"Galeriden seç","photo")] {
+            var config = UIButton.Configuration.plain()
+            config.title = text
+            config.image = UIImage(systemName: symbol)
+            config.imagePadding = 8
+            config.baseForegroundColor = button === capture ? .white : UIColor(red:52/255.0,green:54/255.0,blue:58/255.0,alpha:1)
+            let font = outfit(14, medium: true)
+            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { initial in
+                var updated = initial
+                updated.font = font
+                return updated
+            }
+            button.configuration = config
+            button.layer.cornerRadius = 14
         }
+        capture.backgroundColor = PrimeSurface.redHeader
+        capture.isEnabled = false
+        capture.addTarget(self, action: #selector(shoot), for: .touchUpInside)
+        gallery.addTarget(self, action: #selector(choose), for: .touchUpInside)
+        for item in [bar,label,close,finder,hint,capture,gallery] as [UIView] {
+            view.addSubview(item)
+            item.translatesAutoresizingMaskIntoConstraints = false
+        }
+        let width = finder.widthAnchor.constraint(equalTo: safe.widthAnchor, constant:-28)
+        width.priority = .defaultHigh
+        let height = finder.heightAnchor.constraint(equalTo: safe.heightAnchor, multiplier:0.538)
+        height.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            row.topAnchor.constraint(equalTo: safe.topAnchor, constant: 8),
-            hint.topAnchor.constraint(equalTo: row.bottomAnchor, constant: 12),
-            hint.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            manual.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -16)
+            bar.leadingAnchor.constraint(equalTo:view.leadingAnchor), bar.trailingAnchor.constraint(equalTo:view.trailingAnchor),
+            bar.topAnchor.constraint(equalTo:view.topAnchor), bar.bottomAnchor.constraint(equalTo:safe.topAnchor,constant:60),
+            label.centerXAnchor.constraint(equalTo:safe.centerXAnchor),label.centerYAnchor.constraint(equalTo:safe.topAnchor,constant:30),
+            close.leadingAnchor.constraint(equalTo:safe.leadingAnchor,constant:12),close.centerYAnchor.constraint(equalTo:label.centerYAnchor),
+            close.widthAnchor.constraint(equalToConstant:44),close.heightAnchor.constraint(equalToConstant:44),
+            finder.centerXAnchor.constraint(equalTo:safe.centerXAnchor), finder.topAnchor.constraint(equalTo:bar.bottomAnchor,constant:24),
+            width,height, finder.widthAnchor.constraint(lessThanOrEqualToConstant:652),
+            finder.widthAnchor.constraint(lessThanOrEqualTo:safe.widthAnchor,constant:-28),
+            hint.topAnchor.constraint(equalTo:finder.bottomAnchor,constant:16),hint.centerXAnchor.constraint(equalTo:finder.centerXAnchor),
+            hint.widthAnchor.constraint(equalTo:finder.widthAnchor),
+            capture.topAnchor.constraint(equalTo:hint.bottomAnchor,constant:16),capture.centerXAnchor.constraint(equalTo:finder.centerXAnchor),
+            capture.widthAnchor.constraint(equalTo:finder.widthAnchor),capture.heightAnchor.constraint(equalToConstant:49),
+            gallery.topAnchor.constraint(equalTo:capture.bottomAnchor,constant:6),gallery.centerXAnchor.constraint(equalTo:finder.centerXAnchor),
+            gallery.heightAnchor.constraint(equalToConstant:48),gallery.bottomAnchor.constraint(lessThanOrEqualTo:safe.bottomAnchor,constant:-8)
         ])
-        NotificationCenter.default.addObserver(self, selector: #selector(cancelScan),
-            name: UIApplication.didEnterBackgroundNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(failed),
-            name: .AVCaptureSessionRuntimeError, object: session)
-        guard let device = AVCaptureDevice.default(for: .video),
-              let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input)
-        else { DispatchQueue.main.async { self.failed() }; return }
+        NotificationCenter.default.addObserver(self, selector:#selector(cancel),name:UIApplication.didEnterBackgroundNotification,object:nil)
+        NotificationCenter.default.addObserver(self, selector:#selector(failed),name:.AVCaptureSessionRuntimeError,object:session)
+        guard let device = AVCaptureDevice.default(for:.video),
+              let input = try? AVCaptureDeviceInput(device:device), session.canAddInput(input) else { return }
         session.addInput(input)
-        let output = AVCaptureMetadataOutput()
-        guard session.canAddOutput(output) else { DispatchQueue.main.async { self.failed() }; return }
+        guard session.canAddOutput(output) else { return }
         session.addOutput(output)
-        let types: [AVMetadataObject.ObjectType] = [.ean8, .ean13, .itf14]
-        output.metadataObjectTypes = types.filter { output.availableMetadataObjectTypes.contains($0) }
-        guard !output.metadataObjectTypes.isEmpty else { DispatchQueue.main.async { self.failed() }; return }
-        output.setMetadataObjectsDelegate(self, queue: .main)
         preview.session = session
-        camera = device
-        torch.isEnabled = device.hasTorch
-        torch.isHidden = !device.hasTorch
+        ready = true
     }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        guard completion != nil, camera != nil else { failed(); return }
-        queue.async { [session] in session.startRunning() }
-    }
-
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        preview.frame = view.bounds
-        let width = min(460, view.safeAreaLayoutGuide.layoutFrame.width * 0.86)
-        let height = min(width * 0.52, view.bounds.height * 0.32)
-        guide.frame = CGRect(x: view.bounds.midX - width/2, y: view.bounds.midY - height/2, width: width, height: height)
+        preview.frame = finder.bounds
+        corners.frame = finder.bounds
+        let path = UIBezierPath()
+        for x: CGFloat in [19, finder.bounds.width-19] {
+            for y: CGFloat in [19, finder.bounds.height-19] {
+                path.move(to:CGPoint(x:x+(x==19 ? 30 : -30),y:y))
+                path.addLine(to:CGPoint(x:x,y:y))
+                path.addLine(to:CGPoint(x:x,y:y+(y==19 ? 30 : -30)))
+            }
+        }
+        corners.path = path.cgPath
         if let raw = view.window?.windowScene?.interfaceOrientation.rawValue,
-           let orientation = AVCaptureVideoOrientation(rawValue: raw),
-           preview.connection?.isVideoOrientationSupported == true {
-            preview.connection?.videoOrientation = orientation
+           let orientation = AVCaptureVideoOrientation(rawValue:raw) {
+            for connection in [preview.connection,output.connection(with:.video)].compactMap({ $0 }) where connection.isVideoOrientationSupported {
+                connection.videoOrientation = orientation
+            }
         }
     }
-
-    @objc private func toggleLight() {
-        guard let device = camera, device.isTorchAvailable else { return }
-        do {
-            try device.lockForConfiguration()
-            defer { device.unlockForConfiguration() }
-            device.torchMode = device.isTorchActive ? .off : .on
-            torch.setTitle(device.torchMode == .on ? "Flaşı kapat" : "Flaş", for: .normal)
-        } catch { torch.isEnabled = false }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard ready else { failed(); return }
+        queue.async { [session] in
+            session.startRunning()
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, self.completion != nil else { return }
+                if session.isRunning { self.capture.isEnabled = true } else { self.failed() }
+            }
+        }
     }
-    @objc private func manualScan() { finish("manual") }
-    @objc private func cancelScan() { finish("cancel") }
+    @objc private func shoot() {
+        guard capture.isEnabled else { return }
+        capture.isEnabled = false
+        output.capturePhoto(with:AVCapturePhotoSettings(),delegate:self)
+    }
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        let data = error == nil ? photo.fileDataRepresentation() : nil
+        DispatchQueue.main.async { self.finish(data == nil ? "unavailable" : "photo",data) }
+    }
+    @objc private func cancel() { finish("cancel") }
+    @objc private func choose() { finish("gallery") }
     @objc private func failed() { DispatchQueue.main.async { self.finish("unavailable") } }
-    private func finish(_ state: String, _ value: String = "") {
+    private func finish(_ state:String,_ data:Data? = nil) {
         guard let callback = completion else { return }
         completion = nil
         NotificationCenter.default.removeObserver(self)
         queue.async { [session] in session.stopRunning() }
-        dismiss(animated: true) { callback(state, value) }
-    }
-    func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {
-        for object in objects {
-            guard let item = preview.transformedMetadataObject(for: object) as? AVMetadataMachineReadableCodeObject,
-                  guide.frame.contains(CGPoint(x: item.bounds.midX, y: item.bounds.midY)),
-                  let value = item.stringValue else { continue }
-            finish("read", value)
-            return
-        }
+        dismiss(animated:true) { callback(state,data) }
     }
 }
 
@@ -309,6 +451,7 @@ struct PrimeWebView: UIViewRepresentable {
             self.couponSheetVisible = couponSheetVisible
             super.init()
         }
+        private let photoPicker = PrimePhotoPicker()
         private weak var foregroundWebView: WKWebView?
         func observeForeground(_ view: WKWebView) {
             foregroundWebView = view
@@ -353,11 +496,37 @@ struct PrimeWebView: UIViewRepresentable {
                 if path == "uitest/trace" { replyHandler(["status":200, "data":["ok":true]], nil); return }
             }
             #endif
-            if path == "barcode/scan" {
-                DispatchQueue.main.async { PrimeBarcodeCamera.open(from: message.webView, reply: replyHandler) }
+            if path == "scan/camera" || path == "scan/gallery" {
+                let web = message.webView
+                DispatchQueue.main.async { [photoPicker] in
+                    let done: ([String:Any]) -> Void = { value in
+                        replyHandler(["status":200,"data":value], nil)
+                    }
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("--prime-ui-tests") {
+                        if path == "scan/camera" { done(["state":"denied"]); return }
+                        // Simulators have no camera. Use the bundled official-store sample as image input.
+                        guard let base64 = PrimePhotoAnalysis.references["sensibio"],
+                              let bytes = Data(base64Encoded:base64) else { done(["state":"unavailable"]); return }
+                        PrimePhotoAnalysis.process(bytes) { response in
+                            var fixture = response
+                            // Stable OCR transcript for the tiny label on the reference thumbnail.
+                            fixture["text"] = "BIODERMA Sensibio Gel Moussant 500 ml"
+                            done(fixture)
+                        }
+                        return
+                    }
+                    #endif
+                    if path == "scan/gallery" { photoPicker.open(web,reply:done); return }
+                    PrimeProductCamera.open(from:web) { state,data in
+                        if state == "gallery" { photoPicker.open(web,reply:done) }
+                        else if let data = data { PrimePhotoAnalysis.process(data,completion:done) }
+                        else { done(["state":state]) }
+                    }
+                }
                 return
             }
-            if path == "barcode/settings" {
+            if path == "scan/settings" {
                 DispatchQueue.main.async {
                     guard let url = URL(string: UIApplication.openSettingsURLString) else {
                         replyHandler(nil, "Ayarlar açılamadı."); return

@@ -8,29 +8,33 @@ final class PrimeFlowTests: XCTestCase {
         app.launchArguments = ["--prime-ui-tests", "--reset-test-state"]
         app.launch()
     }
-    func testPrimeBarcodeManualEntry() {
+    func testPrimeProductPhotoFlow() {
         home()
-        tap("Barkod okut")
-        tap("Barkodu elle gir")
-        let input = app.webViews.textFields["Barkod numarası"].firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: 15))
-        input.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        input.typeText("3337875597227")
-        XCTAssertEqual(input.value as? String, "3337875597227")
-        let lookup = button("Ürünü bul")
-        XCTAssertTrue(lookup.waitForExistence(timeout: 15))
-        lookup.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Nemlendirici Krem")).firstMatch.waitForExistence(timeout: 12))
+        tap("Ürün Tara")
+        XCTAssertTrue(button("Galeriden seç").waitForExistence(timeout: 10))
+        tap("Kamerayı aç")
+        XCTAssertTrue(button("Ayarları aç").waitForExistence(timeout: 10))
+        tap("Galeriden seç")
+        let result = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Sensibio Gel Moussant")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 40), app.debugDescription)
+        XCTAssertTrue(result.label.contains("500 ml"))
+        XCTAssertTrue(button("Yeni ürün tara").exists)
         tap("Geri")
         tap("Geri")
-        XCTAssertTrue(button("Profili aç").waitForExistence(timeout: 8))
+        XCTAssertTrue(button("Profili aç").waitForExistence(timeout: 10))
+        for tab in ["Markalar","Kampanyalar"] {
+            tap(tab)
+            tap("Ürün Tara")
+            XCTAssertTrue(button("Kamerayı aç").waitForExistence(timeout: 10))
+            tap("Geri")
+            XCTAssertTrue(button("Ürün Tara").waitForExistence(timeout: 10))
+        }
     }
     func button(_ label: String) -> XCUIElement { app.webViews.buttons[label].firstMatch }
     func tap(_ label: String) {
         let element = button(label)
         XCTAssertTrue(element.waitForExistence(timeout: 15), "Missing button: \(label)")
-        if label == "Profili aç" || label == "Geri" || label.contains(" favori kampanya") {
+        if ["Ürün Tara","Kamerayı aç","Galeriden seç"].contains(label) || label == "Profili aç" || label == "Geri" || label.contains(" favori kampanya") {
             // WKWebView accessibility activation can miss controls on iPad.
             // Touch the element itself so window positioning is respected.
             element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
