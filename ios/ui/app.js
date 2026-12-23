@@ -1017,6 +1017,7 @@ async function syncPushPreferences(){
  const revision=pushRevision;
  const epoch=campaignEpoch;
  const preferences=pushPreferences;
+ const permissionBefore=pushPermission,messageBefore=pushMessage;
  if(!preferences.enabled&&!readLocal('lmprime-push-subscribed',false))return;
  pushSync=(async()=>{
   try{
@@ -1028,13 +1029,25 @@ async function syncPushPreferences(){
   }catch{if(epoch===campaignEpoch)pushMessage='Bildirim tercihleri eşitlenemedi.';}
   finally{
    pushSync=null;
-   if(epoch===campaignEpoch){refreshPushPage();if(revision!==pushRevision)void syncPushPreferences();}
+   if(epoch===campaignEpoch){
+    if(view==='notifications'&&(permissionBefore==='denied')!==(pushPermission==='denied'))refreshPushPage();
+    else if(view==='notifications'&&messageBefore!==pushMessage){
+     const status=screen.querySelector('.ps-push-hint[role="status"]');
+     const retry=screen.querySelector('[data-push="retry"]');
+     if(status){
+      status.textContent=pushMessage||(pushPreferences.enabled&&!pushPreferences.newBrand&&!pushPreferences.rate&&!pushPreferences.categories.length?'Bildirim almak için bir kriter seç.':'Değişiklikler otomatik kaydedilir.');
+      if(pushMessage&&!retry)status.insertAdjacentHTML('afterend','<button type="button" class="text-link" data-push="retry">Tekrar dene</button>');
+      if(!pushMessage)retry?.remove();
+     }
+    }
+    if(revision!==pushRevision)void syncPushPreferences();
+   }
   }
  })();
  return pushSync;
 }
 async function refreshPushPermission(){
- try{const result=await server('push/state');if(result.permission!==pushPermission){pushPermission=result.permission;refreshPushPage();}}
+ try{const result=await server('push/state');const wasDenied=pushPermission==='denied';pushPermission=result.permission;if(view==='notifications'&&wasDenied!==(pushPermission==='denied'))refreshPushPage();}
  catch{/* Leave the previous status until the next application activation. */}
 }
 async function pushAction(action){
