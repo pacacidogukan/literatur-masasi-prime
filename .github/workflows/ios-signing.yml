@@ -1,11 +1,6 @@
 name: Prime TestFlight upload
 
-on:
-  workflow_run:
-    workflows: ['Prime iOS checks']
-    types: [completed]
-    branches: [main]
-  workflow_dispatch:
+on: workflow_dispatch
 
 permissions:
   contents: read
@@ -15,8 +10,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  archive:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+  main-archive-retry:
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -24,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: bdb63a7254d6a4951044bca94527a402df6407dd
       - name: Verify Xcode and iOS SDK
         run: |
           xcodebuild -version
