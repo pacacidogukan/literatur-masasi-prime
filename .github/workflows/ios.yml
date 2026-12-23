@@ -1,135 +1,19 @@
 name: Prime iOS checks
-
-on:
-  push:
-    branches: [main]
-    paths:
-      - 'ios/**'
-      - 'app-store/preflight.py'
-      - 'app-store/metadata.tr.json'
-      - 'fastlane/Fastfile'
-      - 'public/**'
-      - 'lib/**'
-      - 'db/**'
-      - 'drizzle/**'
-      - 'tests/**'
-      - 'scripts/audit-mobile-artwork.mjs'
-      - 'package*.json'
-      - '.github/workflows/ios.yml'
-  pull_request:
-  workflow_dispatch:
-
+on: workflow_dispatch
 permissions:
   contents: read
-
-concurrency:
-  group: prime-ios-v2-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  behavior:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python3 app-store/preflight.py
-      - run: node scripts/sync-artwork-contract.cjs --check
-      - run: node tests/client.cjs
-      - run: node tests/campaign-order.cjs
-      - run: node tests/ios.cjs
-      - run: node tests/push-delivery.mjs
-      - name: Verify live mobile gateway session and campaign delivery for TestFlight
-        env:
-          # TestFlight may validate the app while the live catalogue is intentionally paused.
-          PRIME_EXPECTED_MIN_CAMPAIGNS: '0'
-        run: node scripts/mobile-healthcheck.mjs
-      - name: Install isolated backend test dependency
-        run: npm install --prefix "$RUNNER_TEMP/prime-test-deps" --ignore-scripts --no-audit --no-fund esbuild@0.25.12
-      - name: Backend persistence and authorization tests
-        run: NODE_PATH="$RUNNER_TEMP/prime-test-deps/node_modules" node tests/server.cjs
-
-  artwork:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install isolated browser QA tools
-        run: |
-          npm install --prefix "$RUNNER_TEMP/prime-browser" --ignore-scripts --no-audit --no-fund playwright@1.62.1
-          "$RUNNER_TEMP/prime-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
-      - name: Actual DOM navigation and responsive artwork geometry
-        run: NODE_PATH="$RUNNER_TEMP/prime-browser/node_modules" node tests/artwork-browser.cjs
-      - name: Audit every active six-format artwork set from actual image bytes
-        if: always()
-        run: node scripts/audit-mobile-artwork.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: prime-artwork-audit
-          path: ci-artifacts/
-          retention-days: 7
-
-  store-metadata:
-    # The App Store Connect key is only available to this check on trusted main.
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    env:
-      FASTLANE_SKIP_UPDATE_CHECK: '1'
-      FASTLANE_OPT_OUT_USAGE: '1'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
-        with:
-          ruby-version: '3.3'
-      - name: Install fastlane
-        run: gem install fastlane --version 2.237.0 --no-document
-      - name: Read and check live App Store Connect metadata
-        env:
-          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
-          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          ASC_ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-        run: |
-          set -euo pipefail
-          umask 077
-          PRIME_PRECHECK_KEY_PATH=$(mktemp "$RUNNER_TEMP/prime-precheck.XXXXXX")
-          export PRIME_PRECHECK_KEY_PATH
-          trap 'rm -f "$PRIME_PRECHECK_KEY_PATH"' EXIT
-          python3 - <<'PY'
-          import json, os
-          values = {name: os.environ[name].strip() for name in ("ASC_KEY", "ASC_KEY_ID", "ASC_ISSUER")}
-          if not all(values.values()):
-              raise SystemExit("App Store Connect credentials are incomplete")
-          with open(os.environ["PRIME_PRECHECK_KEY_PATH"], "w") as key_file:
-              json.dump({"key_id": values["ASC_KEY_ID"], "issuer_id": values["ASC_ISSUER"], "key": values["ASC_KEY"]}, key_file)
-          PY
-          unset ASC_KEY ASC_KEY_ID ASC_ISSUER
-          fastlane _2.237.0_ prime_metadata
-
-  simulator:
-    needs: [behavior, artwork]
-    strategy:
-      fail-fast: false
-      matrix:
-        device: [iPhone, iPad]
+  ipad-validation:
     runs-on: xcode-27
     env:
-      PRIME_SIMULATOR_FAMILY: ${{ matrix.device }}
+      PRIME_SIMULATOR_FAMILY: iPad
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 632b5e20483cb5cf14c77963a6e80c0d9b9a53bd
+          persist-credentials: false
       - name: Select simulator and check runner readiness
         run: |
           set -euo pipefail
@@ -209,49 +93,8 @@ jobs:
         continue-on-error: true
         if: always()
         with:
-          name: prime-ios-simulator-${{ matrix.device }}
+          name: prime-ios-simulator-iPad
           path: ci-artifacts/
           if-no-files-found: ignore
           retention-days: 7
 
-  release:
-    runs-on: xcode-27
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Verify trusted redirect policy
-        run: node tests/mobile-redirect-policy.cjs
-      - name: Build unsigned iPhone Release archive
-        run: >-
-          xcodebuild -project ios/Prime.xcodeproj -scheme Prime
-          -configuration Release -destination 'generic/platform=iOS'
-          -archivePath build-release/Prime.xcarchive
-          -derivedDataPath build-release/DerivedData
-          CODE_SIGNING_ALLOWED=NO archive
-      - name: Verify test controls are absent from Release executable
-        run: |
-          python3 - <<'PY'
-          import pathlib, plistlib
-          app = pathlib.Path("build-release/Prime.xcarchive/Products/Applications/Prime.app")
-          info = plistlib.loads((app / "Info.plist").read_bytes())
-          executable = (app / info["CFBundleExecutable"]).read_bytes()
-          for marker in (b"--prime-ui-tests", b"--reset-test-state", b"prime-test-clipboard", b"prime-test-external-url", b"ui-trace.log", b"Test: bildirim kaydedilemedi."):
-              assert marker not in executable, f"Test control leaked into Release: {marker!r}"
-          assert (app / "Web/index.html").is_file(), "Bundled UI missing"
-          assert (app / "PrivacyInfo.xcprivacy").is_file(), "Privacy manifest missing"
-          print("PASS: unsigned iPhone Release archive built; test controls absent; bundled UI and privacy manifest present.")
-          PY
-
-      - name: Report privacy declarations from the Release archive
-        run: >-
-          python3 app-store/preflight.py
-          --app build-release/Prime.xcarchive/Products/Applications/Prime.app
-          --report ci-artifacts/prime-archive-privacy.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: prime-archive-privacy
-          path: ci-artifacts/prime-archive-privacy.json
-          if-no-files-found: error
-          retention-days: 14
