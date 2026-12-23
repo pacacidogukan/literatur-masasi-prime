@@ -10,6 +10,41 @@ store.set('lmprime-analytics-queue',JSON.stringify([{id:'legacy',created:Date.no
 vm.createContext(box);vm.runInContext(fs.readFileSync('ios/ui/artwork-contract.js','utf8'),box);vm.runInContext(fs.readFileSync('ios/Prime/Resources/Web/icons.js','utf8'),box);let source=fs.readFileSync('ios/Prime/Resources/Web/app.js','utf8');vm.runInContext(source.replace(/^\(\(\)=>\{/,'').replace(/\}\)\(\);\s*$/,''),box);const run=s=>vm.runInContext(s,box);
 (async()=>{await new Promise(r=>setImmediate(r));assert.equal(run('loaded'),true);assert.equal(run('offers.length'),2);
 assert.deepEqual(requests.filter(x=>['me','campaigns','access'].includes(x.path)).map(x=>x.path),['campaigns','access','campaigns']);
+// Use the real settings actions with native permission and sync responses.
+const previousBridge=box.window.webkit.messageHandlers.primeAPI.postMessage;
+box.window.webkit.messageHandlers.primeAPI.postMessage=async message=>{
+ if(message.path==='push/enable')return {status:200,data:{permission:'authorized'}};
+ if(message.path==='push/sync'){
+  requests.push(message);
+  return {status:200,data:{registered:message.body.enabled,permission:'authorized'}};
+ }
+ return previousBridge(message);
+};
+run("view='notifications';render()");
+assert.doesNotMatch(screen.innerHTML,/Değişiklikler otomatik kaydedilir|Bildirim almak için bir kriter seç/);
+assert.match(screen.innerHTML,/Ne zaman bildirim alacağım\?/);
+await run("pushAction('enabled')");
+await run('pushSync');
+assert.equal(run('pushPreferences.categories.length'),12);
+assert.equal(run('pushPreferences.products.length'),3);
+assert(run('pushPreferences.newBrand&&pushPreferences.rate'));
+assert.equal(requests.at(-1).body.productScope,'selected');
+for(const id of ['supplements','care','sports'])await run("pushAction('products:"+id+"')");
+await run('pushSync');
+assert.equal(run('pushPreferences.products.length'),0);
+assert.match(screen.innerHTML,/0\/3/);
+await run("pushAction('enabled')");
+await run('pushSync');
+assert.deepEqual(JSON.parse(store.get('lmprime-push-v1')),{enabled:false,newBrand:false,rate:false,categories:[],products:[],productScope:'selected'});
+await run("pushAction('enabled')");
+await run('pushSync');
+assert.equal(run('pushPreferences.products.length'),3);
+assert.equal(run('pushPreferences.categories.length'),12);
+await run("pushAction('enabled')");
+await run('pushSync');
+run("view='home';render()");
+box.window.webkit.messageHandlers.primeAPI.postMessage=previousBridge;
+console.log('PASS: master push defaults, explicit empty product scope, opt-out, and reset on re-enable.');
 const warmLaunchIndex=requests.length;await run('start()');
 assert.deepEqual(requests.slice(warmLaunchIndex).filter(x=>['me','campaigns','access'].includes(x.path)).map(x=>x.path),['campaigns']);
 const {lastDay:unusedLastDay,code:unusedCode,...coreArtwork}=rows[0].cardArtwork;

@@ -358,7 +358,7 @@ function scanPage(){
  else if(scanState==='denied')content=panel('Kamera erişimi kapalı','Galerinden bir ürün fotoğrafı seçebilir veya Ayarlar’dan kamera erişimine izin verebilirsin.')+button('gallery','Galeriden seç',false,galleryGlyph)+button('settings','Ayarları aç',true);
  else if(scanState==='unavailable')content=panel('Görüntü alınamadı','Kamerayı tekrar aç veya başka bir fotoğraf seç.')+button('camera','Kamerayı aç',false,cameraGlyph)+gallery;
  else content=panel('Ürün fotoğrafını çek','Marka adı görünecek şekilde ürünün fotoğrafını çek veya galeriden bir görsel seç.')+button('camera','Kamerayı aç',false,cameraGlyph)+gallery;
- return '<main class="ps-realdetail ps-bc"><header class="ps-detailtop"><button data-scan="back" aria-label="Geri">'+icon('chevron-left')+'</button><strong tabindex="-1">Fotoğrafla Ara</strong></header><div class="ps-bc-body'+(empty?' balanced':'')+'">'+content+'</div></main>';
+ return '<main class="ps-realdetail ps-bc" data-scan-state="'+scanState+'"><header class="ps-detailtop"><button data-scan="back" aria-label="Geri">'+icon('chevron-left')+'</button><strong role="heading" aria-level="1" tabindex="-1">Fotoğrafla Ara</strong></header><div class="ps-bc-body'+(empty?' balanced':'')+'">'+content+'</div></main>';
 }
 function showScan(state){
  scanState=state;render();screen.scrollTop=0;
@@ -982,15 +982,21 @@ async function openContact(path,body,statusId){
  try{await server(path,body);const status=root.querySelector(statusId);if(status&&path==='contact-email')status.textContent='E-posta uygulamasında mesajını gönderebilirsin.';}
  catch(e){const status=root.querySelector(statusId);if(status)status.textContent=e.message||'Bağlantı açılamadı.';}
 }
-const pushDefaults={enabled:false,newBrand:false,rate:false,categories:[],products:[]};
-let pushPreferences=readLocal('lmprime-push-v1',pushDefaults);
+const productCategoryOptions=[['supplements','Gıda Takviyeleri'],['care','Dermokozmetik ve Kişisel Bakım'],['sports','Sporcu Beslenmesi']];
+const pushDefaults={enabled:false,newBrand:false,rate:false,categories:[],products:[],productScope:'selected'};
+const storedPushPreferences=readLocal('lmprime-push-v1',pushDefaults);
+let pushPreferences=storedPushPreferences.enabled?{
+ ...storedPushPreferences,productScope:'selected',
+ products:storedPushPreferences.productScope==='selected'||storedPushPreferences.products.length
+  ?storedPushPreferences.products:productCategoryOptions.map(([id])=>id)
+}:pushDefaults;
 let pushPermission='',pushMessage='',pushBusy=false,pushRevision=0,pushSync=null,pushOpening=false;
 const pushViews=['notifications','notificationCategories','notificationProducts'];
 const refreshPushPage=()=>{if(pushViews.includes(view))render();};
 function pushRow(key,label,glyph,{description='',value=false,summary}={}){
  const control=summary===undefined?'role="switch" aria-checked="'+value+'"':'';
  const tail=summary===undefined?'<span class="ps-push-switch" aria-hidden="true"></span>':'<span class="ps-push-tail">'+esc(summary)+icon('chevron-right')+'</span>';
- return '<button type="button" class="ps-push-row" data-push="'+esc(key)+'" '+control+' '+(pushBusy&&key==='enabled'?'disabled':'')+'>'+settingIcon(glyph)+'<span class="ps-push-copy"><strong>'+esc(label)+'</strong>'+(description?'<small>'+esc(description)+'</small>':'')+'</span>'+tail+'</button>';
+ return '<button type="button" class="ps-push-row" data-push="'+esc(key)+'" '+control+' '+(summary===undefined&&(key==='enabled'?pushBusy:!pushPreferences.enabled)?'disabled':'')+'>'+settingIcon(glyph)+'<span class="ps-push-copy"><strong>'+esc(label)+'</strong>'+(description?'<small>'+esc(description)+'</small>':'')+'</span>'+tail+'</button>';
 }
 const pushCard=body=>'<div class="ps-push-card">'+body+'</div>';
 function pushPage(){
@@ -998,18 +1004,16 @@ function pushPage(){
   const product=view==='notificationProducts';
   const items=product?productCategoryOptions.map(([id,label],i)=>[id,label,['shopping-basket','sparkles','badge-check'][i]]):cats.slice(1).map(([label,glyph])=>[label,label,glyph]);
   const key=product?'products':'categories';
-  const hint=product?'Seçtiğin ürün kategorileri tüm bildirim kriterlerine uygulanır. Hiçbirini seçmezsen tüm ürün kategorileri geçerli olur.':'Her kampanya türünü ayrı ayrı yönetebilirsin. Son Gün, kampanya son 24 saate girdiğinde bildirim gönderir.';
-  return '<p class="ps-push-hint">'+hint+'</p><div class="ps-push-heading"><h2>'+(product?'Ürün alanları':'Kampanya türleri')+'</h2><small>'+pushPreferences[key].length+' / '+items.length+' seçili</small></div><div class="ps-push-card ps-push-list">'+items.map(([id,label,glyph])=>pushRow(key+':'+id,label,glyph,{value:pushPreferences[key].includes(id)})).join('')+'</div>';
+  return '<div class="ps-push-heading"><h2>'+(product?'Ürün alanları':'Kampanya türleri')+'</h2><small>'+pushPreferences[key].length+' / '+items.length+' seçili</small></div><div class="ps-push-card ps-push-list">'+items.map(([id,label,glyph])=>pushRow(key+':'+id,label,glyph,{value:pushPreferences[key].includes(id)})).join('')+'</div>';
  }
- const allowed=pushPreferences.enabled&&pushPermission!=='denied';
- const master=pushCard(pushRow('enabled','Bildirimleri al','bell',{value:allowed,description:allowed?'Seçimlerine göre bildirim alırsın.':'Seçimlerin kayıtlı kalır.'}));
+ const master=pushCard(pushRow('enabled','Bildirimleri al','bell',{value:pushPreferences.enabled}));
  const denied=pushPermission==='denied'?pushCard('<div class="ps-push-notice"><strong>Cihazda bildirim izni kapalı</strong><p class="ps-push-hint">Bildirim alabilmek için Ayarlar’dan Prime’a izin ver.</p><button type="button" class="ps-profilesave" data-push="settings">Ayarları aç</button></div>'):'';
  const criteria=pushCard(pushRow('openCategories','Kampanya kategorileri','tags',{description:'Hangi kampanya türlerinden haberdar olacağını seç.',summary:pushPreferences.categories.length+'/12'})
   +pushRow('newBrand','Yeni marka kampanyaları','shopping-bag',{description:'Seçtiğin ürün alanlarında yeni kampanya yayınlandığında.',value:pushPreferences.newBrand})
   +pushRow('rate','%50 ve üzeri','badge-percent',{description:'İndirim oranı doğrulanan kampanyalar.',value:pushPreferences.rate}));
- const products=pushCard(pushRow('openProducts','Ürün kategorileri','shopping-basket',{description:'Bildirim almak istediğin ürün alanlarını seç.',summary:pushPreferences.products.length?pushPreferences.products.length+'/3':'Tümü'}));
- return master+denied+'<div class="ps-push-heading"><h2>Ne zaman bildirim alayım?</h2></div>'+criteria+'<div class="ps-push-heading"><h2>Hangi ürünler için?</h2></div>'+products
-  +'<p class="ps-push-hint" role="status">'+esc(pushMessage||(allowed&&!pushPreferences.newBrand&&!pushPreferences.rate&&!pushPreferences.categories.length?'Bildirim almak için bir kriter seç.':'Değişiklikler otomatik kaydedilir.'))+'</p>'
+ const products=pushCard(pushRow('openProducts','Ürün kategorileri','shopping-basket',{description:'Bildirim almak istediğin ürün alanlarını seç.',summary:pushPreferences.products.length+'/3'}));
+ return master+denied+'<div class="ps-push-heading"><h2>Ne zaman bildirim alacağım?</h2></div>'+criteria+'<div class="ps-push-heading"><h2>Hangi ürünler için?</h2></div>'+products
+  +'<p class="ps-push-hint" role="status" '+(pushMessage?'':'hidden')+'>'+esc(pushMessage)+'</p>'
   +(pushMessage?'<button type="button" class="text-link" data-push="retry">Tekrar dene</button>':'');
 }
 async function syncPushPreferences(){
@@ -1035,7 +1039,8 @@ async function syncPushPreferences(){
      const status=screen.querySelector('.ps-push-hint[role="status"]');
      const retry=screen.querySelector('[data-push="retry"]');
      if(status){
-      status.textContent=pushMessage||(pushPreferences.enabled&&!pushPreferences.newBrand&&!pushPreferences.rate&&!pushPreferences.categories.length?'Bildirim almak için bir kriter seç.':'Değişiklikler otomatik kaydedilir.');
+      status.textContent=pushMessage;
+      status.hidden=!pushMessage;
       if(pushMessage&&!retry)status.insertAdjacentHTML('afterend','<button type="button" class="text-link" data-push="retry">Tekrar dene</button>');
       if(!pushMessage)retry?.remove();
      }
@@ -1059,7 +1064,8 @@ async function pushAction(action){
  if(action==='openCategories'||action==='openProducts'){
   navigation.push(capturePage());view=action==='openCategories'?'notificationCategories':'notificationProducts';render();screen.scrollTop=0;return;
  }
- if(action==='enabled'&&(!pushPreferences.enabled||pushPermission==='denied')){
+ if(action!=='enabled'&&!pushPreferences.enabled)return;
+ if(action==='enabled'&&!pushPreferences.enabled){
   if(pushBusy)return;
   const epoch=campaignEpoch;
   pushBusy=true;refreshPushPage();
@@ -1077,7 +1083,13 @@ async function pushAction(action){
   pushPreferences={...pushPreferences,[key]:[...selection]};
  }else{
   if(!['enabled','newBrand','rate'].includes(action))return;
-  pushPreferences={...pushPreferences,[action]:!pushPreferences[action]};
+  if(action==='enabled'){
+   pushPreferences=pushPreferences.enabled?pushDefaults:{
+    enabled:true,newBrand:true,rate:true,productScope:'selected',
+    categories:cats.slice(1).map(([label])=>label),
+    products:productCategoryOptions.map(([id])=>id)
+   };
+  }else pushPreferences={...pushPreferences,[action]:!pushPreferences[action]};
  }
  ++pushRevision;writeLocal('lmprime-push-v1',pushPreferences);refreshPushPage();void syncPushPreferences();
 }
@@ -1223,7 +1235,6 @@ function syncArtworkFrames(){
  for(const x of layouts){x.frame.style.width=x.width+'px';x.frame.style.height=x.height+'px';if(x.media)x.parent.style.height=(x.height+artworkContract.inset*2)+'px';}
 }
 // Campaign discovery filters: OR within a facet, AND between facets.
-const productCategoryOptions=[['supplements','Gıda Takviyeleri'],['care','Dermokozmetik ve Kişisel Bakım'],['sports','Sporcu Beslenmesi']];
 const emptyCampaignFilters=()=>({products:[],brands:[],platforms:[],rates:[],published:[],ending:[],codes:[],saved:[],sort:'discover'});
 const cloneCampaignFilters=f=>JSON.parse(JSON.stringify({...emptyCampaignFilters(),...f}));
 let campaignFilters=emptyCampaignFilters(),filterDraft=null,filterDraftCategories=null,filterOpen=false,filterGroup='all',filterAllBrands=false,filterFocus=null,filterDragStart=null;
