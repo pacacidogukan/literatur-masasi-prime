@@ -11,7 +11,7 @@ import CoreText
 
 // Photos never enter the network session. Downsample before decoding full-resolution camera data.
 private enum PrimePhotoAnalysis {
-    static let queue = DispatchQueue(label: "prime.local.product", qos: .userInitiated)
+    static let queue = DispatchQueue(label: "prime.local.brand", qos: .userInitiated)
     static let root = Bundle.main.url(forResource: "Web", withExtension: nil)
     static func image(_ data: Data, maxSize: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
@@ -22,25 +22,15 @@ private enum PrimePhotoAnalysis {
         ] as CFDictionary)
     }
 
-    static func printFor(_ image: CGImage) throws -> VNFeaturePrintObservation? {
-        let request = VNGenerateImageFeaturePrintRequest()
-        if #available(iOS 17.0, *) {
-            request.revision = VNGenerateImageFeaturePrintRequestRevision2
-        } else {
-            request.revision = VNGenerateImageFeaturePrintRequestRevision1
-        }
-        request.imageCropAndScaleOption = .scaleFit
-        try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
-        return request.results?.first as? VNFeaturePrintObservation
-    }
+    #if DEBUG
     static let references: [String: String] = {
         guard let url = root?.appendingPathComponent("scan-references.json"),
               let data = try? Data(contentsOf: url),
               let refs = try? JSONDecoder().decode([String:String].self, from: data) else { return [:] }
         return refs
     }()
-    // Only accessed from the serial analysis queue. Never cache the user's image or feature print.
-    private static var cache: [String: VNFeaturePrintObservation] = [:]
+    #endif
+
     static func process(_ data: Data, completion: @escaping ([String:Any]) -> Void) {
         queue.async {
             let response: [String:Any] = autoreleasepool {
@@ -56,41 +46,7 @@ private enum PrimePhotoAnalysis {
                     try VNImageRequestHandler(cgImage: input, options: [:]).perform([ocr])
                     let lines = (ocr.results ?? []).compactMap { $0.topCandidates(1).first }
                         .filter { $0.confidence >= 0.45 }.map { $0.string }
-                    var distances = [String:Double]()
-                    if let query = try printFor(input) {
-                        for (key, encoded) in references {
-                            if cache[key] == nil, let bytes = Data(base64Encoded: encoded),
-                               let sample = image(bytes, maxSize: 280) {
-                                cache[key] = try? printFor(sample)
-                            }
-                            guard let sample = cache[key] else { continue }
-                            var distance: Float = 0
-                            try query.computeDistance(&distance, to: sample)
-                            if distance.isFinite {
-                                if #available(iOS 17.0, *) { distances[key] = Double(distance) }
-                                else {
-                                    // Revision 1 is not normalized. Use cosine distance on unit vectors.
-                                    guard query.elementType == .float, sample.elementType == .float else { continue }
-                                    let a = query.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-                                    let b = sample.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-                                    guard a.count == b.count else { continue }
-                                    let normA = a.reduce(0.0) { $0 + Double($1)*Double($1) }
-                                    let normB = b.reduce(0.0) { $0 + Double($1)*Double($1) }
-                                    let dot = zip(a,b).reduce(0.0) { $0 + Double($1.0)*Double($1.1) }
-                                    if normA > 0 && normB > 0 {
-                                        distances[key] = sqrt(max(0,2-2*dot/sqrt(normA*normB)))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    var result: [String:Any] = ["state":"read","text":String(lines.joined(separator:" ").prefix(4096)),
-                                                "distances":distances]
-                    if let small = image(data, maxSize: 180),
-                       let jpeg = UIImage(cgImage: small).jpegData(compressionQuality: 0.76) {
-                        result["thumb"] = jpeg.base64EncodedString()
-                    }
-                    return result
+                    return ["state":"read","text":String(lines.joined(separator:" ").prefix(4096))]
                 } catch { return ["state":"unavailable"] }
             }
             DispatchQueue.main.async { completion(response) }
@@ -177,7 +133,7 @@ private final class PrimeProductCamera: UIViewController, AVCapturePhotoCaptureD
         let bar = UIView()
         bar.backgroundColor = PrimeSurface.redHeader
         let label = UILabel()
-        label.text = "Ürün Tara"
+        label.text = "Fotoğrafla Ara"
         label.font = outfit(16, medium: true)
         label.textColor = .white
         let close = UIButton(type: .system)
@@ -195,7 +151,7 @@ private final class PrimeProductCamera: UIViewController, AVCapturePhotoCaptureD
         corners.lineWidth = 2
         finder.layer.addSublayer(corners)
         let hint = UILabel()
-        hint.text = "Ürün adı ve boyutu çerçevede görünsün."
+        hint.text = "Marka adı çerçevede net görünsün."
         hint.textAlignment = .center
         hint.textColor = UIColor(red:116/255.0,green:120/255.0,blue:127/255.0,alpha:1)
         hint.font = outfit(14)

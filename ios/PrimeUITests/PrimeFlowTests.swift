@@ -9,32 +9,35 @@ final class PrimeFlowTests: XCTestCase {
         app.launch()
     }
     func testPrimeProductPhotoFlow() {
+        app.terminate()
+        app.launchArguments.append("--prime-photo-campaign")
+        app.launch()
         home()
-        tap("Ürün Tara")
+        tap("Fotoğrafla Ara")
         XCTAssertTrue(button("Galeriden seç").waitForExistence(timeout: 10))
         tap("Kamerayı aç")
         XCTAssertTrue(button("Ayarları aç").waitForExistence(timeout: 10))
         tap("Galeriden seç")
-        let result = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Sensibio Gel Moussant")).firstMatch
+        let result = app.webViews.staticTexts["Marka Kampanyaları"].firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 40), app.debugDescription)
-        XCTAssertTrue(result.label.contains("500 ml"))
-        XCTAssertTrue(button("Yeni ürün tara").exists)
+        XCTAssertTrue(app.webViews.staticTexts["Bioderma"].firstMatch.exists)
+        XCTAssertTrue(button("Bioderma: Bioderma test kampanyası").exists)
         tap("Geri")
         tap("Geri")
         XCTAssertTrue(button("Profili aç").waitForExistence(timeout: 10))
         for tab in ["Markalar","Kampanyalar"] {
             tap(tab)
-            tap("Ürün Tara")
+            tap("Fotoğrafla Ara")
             XCTAssertTrue(button("Kamerayı aç").waitForExistence(timeout: 10))
             tap("Geri")
-            XCTAssertTrue(button("Ürün Tara").waitForExistence(timeout: 10))
+            XCTAssertTrue(button("Fotoğrafla Ara").waitForExistence(timeout: 10))
         }
     }
     func button(_ label: String) -> XCUIElement { app.webViews.buttons[label].firstMatch }
     func tap(_ label: String) {
         let element = button(label)
         XCTAssertTrue(element.waitForExistence(timeout: 15), "Missing button: \(label)")
-        if ["Ürün Tara","Kamerayı aç","Galeriden seç"].contains(label) || label == "Profili aç" || label == "Geri" || label.contains(" favori kampanya") {
+        if ["Fotoğrafla Ara","Kamerayı aç","Galeriden seç"].contains(label) || label == "Profili aç" || label == "Geri" || label.contains(" favori kampanya") {
             // WKWebView accessibility activation can miss controls on iPad.
             // Touch the element itself so window positioning is respected.
             element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
