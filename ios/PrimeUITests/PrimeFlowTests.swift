@@ -294,7 +294,7 @@ final class PrimeFlowTests: XCTestCase {
         app.terminate()
         app.launchArguments = ["--prime-ui-tests", "--prime-push-campaign=solgar"]
         app.launch()
-        XCTAssertTrue(web.staticTexts["Test ayrıcalığı"].waitForExistence(timeout: 30))
+        XCTAssertTrue(web.staticTexts["Test ayrıcalığı"].firstMatch.waitForExistence(timeout: 30))
         tap("Geri")
         home()
 
