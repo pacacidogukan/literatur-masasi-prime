@@ -220,8 +220,10 @@ async function assertSellerPill(page,market,width){
   assert(Math.abs(circleGap-12)<.5,'Visible brand-circle gap must be halved from 24px to 12px');
   // Category artwork is a four-column square grid after the brand campaign carousel.
   const grid=page.locator('.ps-categorygrid');assert.equal(await grid.locator('button').count(),12);
-  const layout=await grid.evaluate(el=>{const cards=[...el.querySelectorAll('button>b')].map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};});const tiles=[...el.querySelectorAll('button')].map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};});const section=el.closest('.ps-categorysection'),brand=document.querySelector('.ps-brandcampaigns');return {cards,tiles,columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,after:!!(brand.compareDocumentPosition(section)&Node.DOCUMENT_POSITION_FOLLOWING)};});
-  assert.equal(layout.columns,4);assert(layout.after);
+  // Rail refresh can replace a grid after a locator resolves. Read the live DOM
+  // and all its dimensions in one call so WebKit never measures a detached grid.
+  const layout=await page.evaluate(()=>{const el=document.querySelector('.ps-categorygrid');const cards=[...el.querySelectorAll('button>b')].map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};});const tiles=[...el.querySelectorAll('button')].map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};});const section=el.closest('.ps-categorysection'),brand=document.querySelector('.ps-brandcampaigns');return {cards,tiles,after:!!(brand.compareDocumentPosition(section)&Node.DOCUMENT_POSITION_FOLLOWING)};});
+  assert.equal(new Set(layout.tiles.map(tile=>Math.round(tile.left))).size,4);assert(layout.after);
   for(const [i,tile] of layout.tiles.entries()){
    if(i%4)assert(Math.abs(tile.left-layout.tiles[i-1].right-12)<.5,'Category columns share a 12px gap');
    if(i>=4)assert(Math.abs(tile.top-layout.tiles[i-4].bottom-12)<.5,'Category rows share the same 12px gap');
