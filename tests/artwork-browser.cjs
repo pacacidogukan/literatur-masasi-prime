@@ -343,7 +343,7 @@ async function assertSellerPill(page,market,width){
    assert.equal(await header.locator('input').count(),1);
    const withScanner=['Kampanyalar','Markalar'].includes(name);
    assert.equal(await header.locator('button:visible').count(),withScanner?2:1);
-   assert.equal(await header.getByRole('button',{name:'Ürün Tara',exact:true}).count(),withScanner?1:0);
+   assert.equal(await header.getByRole('button',{name:'Fotoğrafla Ara',exact:true}).count(),withScanner?1:0);
    if(withScanner){
     const scan=await header.locator('.ps-bc-entry').boundingBox();
     const search=await header.locator('.ps-search').boundingBox();

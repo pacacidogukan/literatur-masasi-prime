@@ -41,6 +41,11 @@ final class PrimeUITestProtocol: URLProtocol {
                 campaigns[1]["expires"] = 1733061600
                 campaigns[1]["offer"] = "Kesin süresi dolan kampanya"
             }
+            if ProcessInfo.processInfo.arguments.contains("--prime-photo-campaign") {
+                campaigns.append(["id":"bioderma-test","productCategories":["care"],"name":"Bioderma",
+                    "asset":"solgar.png","offer":"Bioderma test kampanyası","description":"Marka eşleştirme testi",
+                    "channel":"https://example.com/bioderma","hasCode":0,"expires":0,"demo":0])
+            }
             let noCodes = ProcessInfo.processInfo.arguments.contains("--prime-no-code-campaigns")
             result = ["campaigns": noCodes ? campaigns.filter { $0["hasCode"] as? Int == 0 } : campaigns]
         } else if route == "reveal" { result = ["code": "SPRING26", "demo": 0] }

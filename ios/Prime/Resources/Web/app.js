@@ -290,7 +290,7 @@ function persistFavorites(){return writeLocal(storageKey,[...favorites]);}
 function toggleFavorite(id){const next=new Set(favorites);next.has(id)?next.delete(id):next.add(id);if(!writeLocal(storageKey,[...next])){showError('Favori tercihin kaydedilemedi. Cihazında boş alan açıp tekrar dene.');return false;}favorites=next;trackAnalytics(next.has(id)?'favorite_add':'favorite_remove',id);return true;}
 const navigation=[];
 function capturePage(){return {view,type,brand,query,current,returnView,discountThreshold,campaignBrand,campaignGroup,campaignOrigin,y:screen.scrollTop,rails:[...screen.querySelectorAll('.ps-carousel,.ps-coderail,.ps-lastdayrail,.ps-marketplacerail,.ps-rounds,.ps-brandrounds,.ps-nativerail')].map(e=>e.scrollLeft)};}
-function restorePage(p){({view,type,brand,query,current,returnView,discountThreshold,campaignBrand,campaignGroup,campaignOrigin}=p);render();screen.scrollTop=p.y;screen.querySelectorAll('.ps-carousel,.ps-coderail,.ps-lastdayrail,.ps-marketplacerail,.ps-rounds,.ps-brandrounds,.ps-nativerail').forEach((e,i)=>e.scrollLeft=p.rails[i]||0);}
+function restorePage(p){if(p.photoSearchFilters){campaignFilters=p.photoSearchFilters;selectedCategories=p.photoSearchCategories;}({view,type,brand,query,current,returnView,discountThreshold,campaignBrand,campaignGroup,campaignOrigin}=p);render();screen.scrollTop=p.y;screen.querySelectorAll('.ps-carousel,.ps-coderail,.ps-lastdayrail,.ps-marketplacerail,.ps-rounds,.ps-brandrounds,.ps-nativerail').forEach((e,i)=>e.scrollLeft=p.rails[i]||0);}
 async function copyCurrentCode(){
  const campaign=current,request=couponRequest;
  if(copyBusy||view!=='detail'||!codeSheetOpen||!campaign?.code||couponUnavailable(campaign))return;
@@ -320,231 +320,55 @@ const categoryAtlasNames=["Kampanya Kodu","Sepette İndirim","Ürün İndirimler
 function isLastDay(o,now=Date.now()){const end=Number(o.expires)*1000;return end>now&&end-now<86400000;}
 function categoriesFor(o){const list=(o.benefitCategories||[]).filter(n=>n!=='Son Gün'&&n!=='Kampanya Kodu');if(o.hasCode)list.unshift('Kampanya Kodu');if(isLastDay(o))list.push('Son Gün');return [...new Set(list)];}
 
-// Reviewed official-store variants. A campaign must still be active and unchanged.
-const scanCatalog=[
- ["sensibio", "Bioderma", "Sensibio Gel Moussant", 500, "sensibio gel moussant|sensibio foaming gel", ["32177826"]],
- ["atoderm", "Bioderma", "Atoderm Intensive Baume", 200, "atoderm intensive baume|atoderm intensive balm", ["27468168"]],
- ["cream", "CeraVe", "Nemlendirici Krem", 50, "moisturising cream|moisturizing cream|nemlendirici krem", ["32112616"]],
- ["surge15", "Clinique", "Moisture Surge 100H", 15, "moisture surge 100h|moisture surge 100 saat", ["32152539"]],
- ["surge50", "Clinique", "Moisture Surge 100H", 50, "moisture surge 100h|moisture surge 100 saat", ["32152539"]],
- ["mint", "Aveda", "Rosemary Mint Shampoo", 250, "rosemary mint shampoo|rosemary mint sampuan", ["32153608"]],
- ["niacin", "Etat Pur", "Pure Active Niacinamide %5", 15, "niacinamide 5|niacinamide 05", ["32113011", "32177810"]],
- ["pore", "Institut Esthederm", "Osmoclean Gentle Deep Pore Cleanser", 75, "osmoclean pore cleanser|osmoclean nettoyante desincrustante", ["32126269"]],
- ["mask", "Institut Esthederm", "Osmoclean Lightening Buffing Mask", 75, "osmoclean buffing mask|osmoclean masque gomme", ["32135553"]],
- ["balm", "La Roche Posay", "Cicaplast Baume B5+", 40, "cicaplast baume b5+|cicaplast balm b5+", ["32085973"]],
- ["yeux", "Lancôme", "Rénergie Yeux", 20, "renergie yeux|renergie eye", ["32121633"]],
- ["hydra", "Lancôme", "Hydra Zen Likit Nemlendirici", 50, "hydra zen liquide|hydra zen liquid|hydra zen emulsion", ["32121633"]],
- ["triple", "Lancôme", "Rénergie Triple Serum", 20, "renergie triple serum", ["32121658"]],
- ["ultimate", "Lancôme", "Génifique Ultimate Serum", 20, "genifique ultimate", ["32121658"]],
- ["atopia", "Cosmed Cosmeceuticals", "Atopia Cleansing Oil", 200, "atopia cleansing oil", ["117160199", "117160202"]],
- ["dercos", "Vichy", "Dercos Anti-Dandruff Normal / Yağlı Saçlar", 390, "dercos normal gras|dercos normal oily|dercos normal yagli", ["32085146"]]
-];
-const scanEvidence={
- "32177826": {
-  "name": "Bioderma",
-  "id": "offer-ae3cb078acc6f170ba7d2ffb6a406ce6",
-  "offerKey": "trendyol-166958-32177826",
-  "description": "Sensibio Foaming Gel 500 ml, kampanyaya dahil cilt temizleme ürünlerinden biri.",
-  "offer": "Seçili Bioderma ürünlerinde 1.500 TL’ye 200 TL indirim",
-  "conditions": "Kampanya listesindeki seçili ürünlerin toplamı 1.500 TL’ye ulaştığında indirim sepette uygulanır. Kod girilmesi gerekmez.",
-  "campaignPage": "https://www.trendyol.com/magaza/bioderma-m-166958"
- },
- "27468168": {
-  "name": "Bioderma",
-  "id": "offer-95b314db1cfed0e4745b46216796b11e",
-  "offerKey": "trendyol-166958-27468168",
-  "description": "Atoderm Intensive Baume 200 ml, kampanyaya dahil cilt bakım ürünlerinden biri.",
-  "offer": "350 TL ve üzeri seçili Bioderma ürün alışverişine ücretsiz kargo",
-  "conditions": "Seçili ürünlerin toplamı 350 TL ve üzeri olduğunda kargo avantajı sepette uygulanır. Kargo bedelini Bioderma’nın Trendyol mağazası karşılar.",
-  "campaignPage": "https://www.trendyol.com/magaza/bioderma-m-166958"
- },
- "32112616": {
-  "name": "CeraVe",
-  "id": "offer-f89b9fe2c304f8395a19bf392cc637d9",
-  "offerKey": "trendyol-957496-32112616",
-  "description": "50 ml CeraVe Nemlendirici Krem, kampanya kapsamındaki cilt bakım ürünlerinden biri.",
-  "offer": "Seçili ürünlerde ikinci ürüne %10 indirim",
-  "conditions": "Kampanya listesindeki seçili ürünlerde indirim ikinci ürüne uygulanır. Kupon kodu gerekmez.",
-  "campaignPage": "https://www.trendyol.com/magaza/cerave-m-957496"
- },
- "32152539": {
-  "name": "Clinique",
-  "id": "offer-1617173f05bcb2b85f51609247c4ae22",
-  "offerKey": "trendyol-108362-32152539",
-  "description": "Moisture Surge 100 Saat Etkili Nemlendirici Yüz Kremi’nin 15 ml ve 50 ml boyları kampanya listesinde yer alıyor.",
-  "offer": "Seçili Clinique ürünlerinde sepette %25 indirim",
-  "conditions": "İndirim, Clinique Trendyol mağazasının 32152539 numaralı kampanya listesinde yer alan ürünlerde sepette uygulanır. Kupon kodu gerekmez.",
-  "campaignPage": "https://www.trendyol.com/magaza/clinique-m-108362"
- },
- "32153608": {
-  "name": "Aveda",
-  "id": "offer-d71d704ebd9bf2cb855b7e34acfa19de",
-  "offerKey": "trendyol-107097-32153608",
-  "description": "Rosemary Mint 250 ml şampuan, kampanyaya dahil saç bakım ürünlerinden biri.",
-  "offer": "Seçili ürünlerde sepette %21 indirim",
-  "conditions": "İndirim, Aveda Trendyol mağazasının 32153608 numaralı kampanya listesindeki seçili ürünlerde sepette uygulanır. Kupon kodu gerekmez.",
-  "campaignPage": "https://www.trendyol.com/magaza/aveda-m-107097"
- },
- "32113011": {
-  "name": "Etat Pur",
-  "id": "offer-865e3d4fdea59f807f409438deb9b39f",
-  "offerKey": "trendyol-827715-32113011",
-  "description": "Kapsama Pure Active Niacinamide %5 15 ml gibi seçili cilt bakım ürünleri dahil.",
-  "offer": "Seçili Etat Pur ürünlerinde sepette %35 indirim",
-  "conditions": "Kampanya listesindeki ürünlere indirim sepette uygulanır. Kampanya kodu gerekmez.",
-  "campaignPage": "https://www.trendyol.com/magaza/etat-pur-m-827715"
- },
- "32177810": {
-  "name": "Etat Pur",
-  "id": "offer-96192117315e6a457e18931dafffc626",
-  "offerKey": "trendyol-827715-32177810",
-  "description": "Pure Active Niacinamide %5 15 ml, kampanyaya dahil ürünlerden biri.",
-  "offer": "Seçili Etat Pur ürünlerinde 1.750 TL’ye 500 TL indirim",
-  "conditions": "Kampanya listesindeki ürünlerin toplamı 1.750 TL’ye ulaştığında 500 TL indirim sepette uygulanır. Kampanya kodu gerekmez.",
-  "campaignPage": "https://www.trendyol.com/magaza/etat-pur-m-827715"
- },
- "32126269": {
-  "name": "Institut Esthederm",
-  "id": "offer-a2a24a77a57628b7922c323ad992247a",
-  "offerKey": "trendyol-881820-32126269",
-  "description": "Osmoclean Gentle Deep Pore Cleanser 75 ml kampanya kapsamındaki cilt bakım ürünleri arasında.",
-  "offer": "Seçili ürünlerde sepette %35 indirim",
-  "conditions": "İndirim, Institut Esthederm Trendyol mağazasının 32126269 numaralı kampanya listesinde yer alan seçili ürünlerde sepette uygulanır. Kupon kodu gerekmez.",
-  "campaignPage": "https://www.trendyol.com/magaza/institut-esthederm-m-881820"
- },
- "32135553": {
-  "name": "Institut Esthederm",
-  "id": "offer-bf26785343187a315ad9c77a647d7d16",
-  "offerKey": "trendyol-881820-32135553",
-  "description": "Osmoclean Lightening Buffing Mask 75 ml, resmî kampanya listesinde yer alan cilt bakım ürünlerinden biri.",
-  "offer": "Seçili ürünlerde 2.500 TL’ye 300 TL indirim",
-  "conditions": "İndirim, Institut Esthederm Trendyol mağazasının 32135553 numaralı kampanya listesindeki seçili ürünlerle 2.500 TL tutar koşulu sağlandığında uygulanır. Kupon kodu gerekmez.",
-  "campaignPage": "https://www.trendyol.com/magaza/institut-esthederm-m-881820"
- },
- "32085973": {
-  "name": "La Roche Posay",
-  "id": "offer-ba07348cf90b03163a87467c03d92b92",
-  "offerKey": "trendyol-365501-32085973",
-  "description": "Kampanyaya dahil cilt bakım ürünleri arasında Cicaplast Baume B5+ 40 ml yer alıyor.",
-  "offer": "Seçili La Roche-Posay ürünlerinde ikinci ürüne %10 indirim",
-  "conditions": "Teklif, Trendyol’daki La Roche Posay mağazasının kampanyaya dahil ürünleriyle sınırlıdır. Geçerli ürünler resmî kampanya sayfasında listelenir. Kupon gerekmez.",
-  "campaignPage": "https://www.trendyol.com/magaza/la-roche-posay-m-365501"
- },
- "32121633": {
-  "name": "Lancôme",
-  "id": "offer-61d4567cb5f0096c187dbad4ab64840a",
-  "offerKey": "trendyol-210033-32121633",
-  "description": "Kampanya listesinde Rénergie Yeux 20 ml göz çevresi bakım kremi ve Hydra Zen 50 ml likit nemlendirici yer alır.",
-  "offer": "Seçili ürünlerde sepette %25 indirim",
-  "conditions": "İndirim, Lancôme Trendyol mağazasının 32121633 numaralı kampanya listesinde yer alan ürünlerde sepette uygulanır. Kupon kodu gerekmez.",
-  "campaignPage": "https://www.trendyol.com/magaza/lancome-m-210033"
- },
- "32121658": {
-  "name": "Lancôme",
-  "id": "offer-284ab1db96c2da1f086db52b4ed75fc9",
-  "offerKey": "trendyol-210033-32121658",
-  "description": "Rénergie Triple Serum ve Génifique Ultimate Serum’un 20 ml boyları kampanya kapsamındaki cilt bakım ürünleri arasında.",
-  "offer": "Seçili ürünlerde sepette %30 indirim",
-  "conditions": "İndirim, Lancôme Trendyol mağazasının 32121658 numaralı kampanya listesinde yer alan ürünlerde sepette uygulanır. Kupon kodu gerekmez.",
-  "campaignPage": "https://www.trendyol.com/magaza/lancome-m-210033"
- },
- "117160199": {
-  "name": "Cosmed Cosmeceuticals",
-  "id": "offer-0dfa516c65081f3a8799b14ecc81e760",
-  "offerKey": "hepsiburada-cosmedcosmeceuticals-117160199",
-  "description": "Sepette uygulanır. Uygun ücretli ürünler arasında Atopia Cleansing Oil 200 ml bulunur.",
-  "offer": "Cosmed Cosmeceuticals satıcılı ürünlerde 1.000 TL ve üzeri alışverişe 210 TL indirim",
-  "conditions": "Yalnızca resmî kampanya listesine dahil ürünler geçerlidir. Kupon gerekmez. Son gün 22 Aralık 2026, 23.59 TSİ.",
-  "campaignPage": "https://www.hepsiburada.com/magaza/cosmedcosmeceuticals"
- },
- "117160202": {
-  "name": "Cosmed Cosmeceuticals",
-  "id": "offer-cb30fb6d8c6da7ce0c19ff0ff2ea7f9f",
-  "offerKey": "hepsiburada-cosmedcosmeceuticals-117160202",
-  "description": "Sepette uygulanır. Uygun ücretli ürünler arasında Atopia Cleansing Oil 200 ml bulunur.",
-  "offer": "Cosmed Cosmeceuticals satıcılı ürünlerde 2.100 TL ve üzeri alışverişe 500 TL indirim",
-  "conditions": "Yalnızca resmî kampanya listesine dahil ürünler geçerlidir. Kupon gerekmez. Son gün 22 Aralık 2026, 23.59 TSİ.",
-  "campaignPage": "https://www.hepsiburada.com/magaza/cosmedcosmeceuticals"
- },
- "32085146": {
-  "name": "Vichy",
-  "id": "offer-aa43f5e0282c7a881a6acfa869fda285",
-  "offerKey": "trendyol-803195-32085146",
-  "description": "Kampanya kapsamında Vichy Dercos saç bakım ürünleri yer alıyor.",
-  "offer": "Seçili ürünlerde ikinci ürüne %10 indirim",
-  "conditions": "İndirim, resmî Vichy Trendyol mağazasındaki kampanyaya dahil seçili ürünlerin ikinci ürünü için geçerlidir.",
-  "campaignPage": "https://www.trendyol.com/magaza/vichy-m-803195"
- }
+// A photo identifies the brand. Campaign eligibility remains in the campaign terms.
+const photoBrandNames=['Bioderma','CeraVe','Clinique','Aveda','Etat Pur','Institut Esthederm','La Roche Posay','Lancôme','Cosmed Cosmeceuticals','Vichy'];
+const scanWords=value=>String(value||'').replace(/[İı]/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const scanKey=value=>scanWords(value).replace(/ /g,'');
+const photoBrandAliases={
+ celenesbysweden:['celenes'],cerave:['cera ve'],cosmedcosmeceuticals:['cosmed'],
+ institutesthederm:['esthederm'],larocheposay:['la rocheposay','laroche posay','larocheposay']
 };
-// Image evidence remains in memory. Never send recognized text, photos or product IDs to the API.
-const scanWords=s=>String(s||'').replace(/[İı]/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9+]+/g,' ').trim();
-const scanKey=s=>scanWords(s).replace(/ /g,'');
-function identifyPhoto(result,catalog){
- const text=' '+scanWords(result.text)+' ',compact=scanKey(text),tokens=new Set(text.trim().split(' '));
- const names=new Map([...scanCatalog.map(r=>r[1]),...catalog.map(o=>o.brand)].map(n=>[scanKey(n),n]));
- const aliases={celenesbysweden:['celenes'],cosmedcosmeceuticals:['cosmed'],institutesthederm:['esthederm'],larocheposay:['la roche posay']};
- const detected=[...names.keys()].filter(k=>k.length>=3&&[k,...(aliases[k]||[])].some(v=>
-   k.length>5?compact.includes(scanKey(v)):tokens.has(v)));
- const brands=detected.filter(k=>!detected.some(other=>other!==k&&other.includes(k)));
- if(brands.length!==1)return {brand:'',product:null};
- const key=brands[0],brand=names.get(key);
- const sizes=new Set([...String(result.text).toLowerCase().matchAll(/(?:^|[^\d.,])(\d{1,4})\s*m[lℓ]\b/g)].map(m=>Number(m[1])));
- const candidates=scanCatalog.filter(([id,n,label,size,terms])=>scanKey(n)===key&&
-  sizes.size===1&&sizes.has(size)&&terms.split('|').some(group=>group.split(' ').every(t=>tokens.has(t))));
- const distances=result.distances||{};
- const visual=scanCatalog.filter(r=>scanKey(r[1])===key&&Number.isFinite(distances[r[0]])&&distances[r[0]]>=0)
-   .sort((a,b)=>distances[a[0]]-distances[b[0]]);
- // Vision feature print revision 2. Never infer a size or grant eligibility from appearance alone.
- const product=candidates.length===1&&visual[0]===candidates[0]&&distances[candidates[0][0]]<=1.05?candidates[0]:null;
- return {brand,product};
-}
-function photoOffers(match,catalog){
- const related=catalog.filter(o=>match.brand&&scanKey(o.brand)===scanKey(match.brand)&&!expired(o.raw)&&o.raw.active!==0);
- const exact=related.filter(o=>match.product&&(
-  (Array.isArray(o.raw.eligibleProductIds)&&o.raw.eligibleProductIds.includes(match.product[0]))||
-  match.product[5].some(k=>{
-   const evidence=scanEvidence[k];
-   return evidence&&Object.keys(evidence).every(field=>o.raw[field]===evidence[field]);
-  })));
- return {related,exact};
+function identifyPhoto(text,catalog){
+ const words=' '+scanWords(text)+' ';
+ const names=new Map([...photoBrandNames,...catalog.map(offer=>offer.brand)].map(name=>[scanKey(name),name]));
+ const matches=[...names].filter(([key,name])=>key.length>=3&&
+  [scanWords(name),...(photoBrandAliases[key]||[])].some(alias=>words.includes(' '+alias+' ')));
+ const brands=matches.filter(([key])=>!matches.some(([other])=>other!==key&&
+  (photoBrandAliases[other]||[]).some(alias=>scanKey(alias)===key)));
+ return brands.length===1?brands[0][1]:'';
 }
 const photoIcon=path=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
 const cameraGlyph=photoIcon('<path d="M3 6.5h4L9 3.5h6l2 3h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>');
 const galleryGlyph=photoIcon('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.6"/><path d="m4 18 5-5 3 3 5-6 4 5"/>');
-const scanEntry='<button type="button" class="ps-bc-entry" data-scan="open" aria-label="Ürün Tara">'+cameraGlyph+'</button>';
-let scanState='intro',scanMatch=null,scanBusy=false,scanRevision=0;
+const scanEntry='<button type="button" class="ps-bc-entry" data-scan="open" aria-label="Fotoğrafla Ara">'+cameraGlyph+'</button>';
+let scanState='intro',scannedBrand=null,scanBusy=false,scanRevision=0;
 function scanPage(){
  const button=(op,label,alt=false,glyph='')=>'<button type="button" class="'+(alt?'ps-bc-alt':'ps-cta')+'" data-scan="'+op+'">'+glyph+label+'</button>';
  const gallery=button('gallery','Galeriden seç',true,galleryGlyph);
  const panel=(title,copy)=>'<div class="ps-nativeempty">'+cameraGlyph+'<h2>'+title+'</h2><p role="status">'+esc(copy)+'</p></div>';
- const cards=(heading,list)=>!list.length?'':'<div class="ps-home"><section class="ps-brandcampaigns"><div class="ps-sectionheading"><h2>'+esc(heading)+'</h2></div>'+carousel(list.filter(o=>o.artworkReady),'large')+(list.some(o=>!o.artworkReady)?campaignRows(list.filter(o=>!o.artworkReady)):'')+'</section></div>';
- let title='Ürün Tara',content='',fallback=false;
- if(scanState==='result'&&scanMatch){
-  const {brand,product,thumb}=scanMatch,{related,exact}=photoOffers(scanMatch,offers);
-  if(product){
-   title='Ürün ve kampanyalar';
-   content='<div class="ps-bc-product">'+(thumb?'<img alt="" src="data:image/jpeg;base64,'+thumb+'">':cameraGlyph)+'<div><strong>'+esc(brand)+'</strong><p>'+esc(product[2])+' · '+product[3]+' ml</p></div></div>';
-   content+=exact.length?cards('Bu ürüne uygun kampanyalar',exact):'<p role="status">Bu ürün için kampanya bulunamadı.</p>'+cards(brand+' kampanyaları',related);
-   content+=button('again','Yeni ürün tara');
-  }else{
-   fallback=true;
-   content=panel('Ürün bulunamadı',related.length?'Ürünü tekrar çekebilir veya aşağıdaki '+brand+' kampanyalarına göz atabilirsin.':'Ürünün ön yüzünü iyi ışıkta tekrar çek veya galerinden başka bir fotoğraf seç.')+button('camera','Tekrar çek',false,cameraGlyph)+gallery+cards(brand+' kampanyaları',related);
-  }
- }else if(scanState==='offline')content=panel('Bağlantı kurulamadı','Güncel kampanyalar kontrol edilemedi.')+button('retry','Tekrar dene')+button('again','Yeni ürün tara',true);
- else if(scanState==='denied')content=panel('Kamera erişimi kapalı','Galerinden bir ürün fotoğrafı seçebilir veya Ayarlar’dan kamera erişimine izin verebilirsin.')+button('gallery','Galeriden seç',false,galleryGlyph)+button('settings','Ayarları aç',true)+button('camera','Tekrar dene',true);
+ const empty=scanState==='result';
+ let content;
+ if(empty){
+  const copy=scannedBrand?'Bu markanın şu an aktif kampanyası bulunmuyor, diğer marka kampanyalarını aşağıdan keşfet.':'Marka adı net görünecek şekilde tekrar çek veya galeriden başka bir fotoğraf seç.';
+  content=panel('Kampanya bulunamadı',copy)
+   +'<div class="ps-bc-retry">'+button('camera','Tekrar çek',false,cameraGlyph)+gallery+'</div>'
+   +'<div class="ps-home">'+homeBrandCampaigns(spreadCampaigns(offers,'discovery'))+'</div>';
+ }else if(scanState==='offline')content=panel('Bağlantı kurulamadı','Güncel kampanyalar kontrol edilemedi.')+button('retry','Tekrar dene')+button('again','Yeni fotoğraf tara',true);
+ else if(scanState==='denied')content=panel('Kamera erişimi kapalı','Galerinden bir ürün fotoğrafı seçebilir veya Ayarlar’dan kamera erişimine izin verebilirsin.')+button('gallery','Galeriden seç',false,galleryGlyph)+button('settings','Ayarları aç',true);
  else if(scanState==='unavailable')content=panel('Görüntü alınamadı','Kamerayı tekrar aç veya başka bir fotoğraf seç.')+button('camera','Kamerayı aç',false,cameraGlyph)+gallery;
- else content=panel('Ürününü göster','Ürünün ön yüzünü çek veya galerinden bir fotoğraf seç.')+button('camera','Kamerayı aç',false,cameraGlyph)+gallery;
- return '<main class="ps-realdetail ps-bc"><header class="ps-detailtop"><button data-scan="back" aria-label="Geri">'+icon('chevron-left')+'</button><strong tabindex="-1">'+title+'</strong></header><div class="ps-bc-body'+(fallback?' balanced':'')+'">'+content+'</div></main>';
+ else content=panel('Ürün fotoğrafını çek','Marka adı görünecek şekilde ürünün fotoğrafını çek veya galeriden bir görsel seç.')+button('camera','Kamerayı aç',false,cameraGlyph)+gallery;
+ return '<main class="ps-realdetail ps-bc"><header class="ps-detailtop"><button data-scan="back" aria-label="Geri">'+icon('chevron-left')+'</button><strong tabindex="-1">Fotoğrafla Ara</strong></header><div class="ps-bc-body'+(empty?' balanced':'')+'">'+content+'</div></main>';
 }
 function showScan(state){
  scanState=state;render();screen.scrollTop=0;
+ const body=screen.querySelector('.ps-bc-body');if(body)body.scrollTop=0;
  screen.querySelector('.ps-detailtop strong')?.focus({preventScroll:true});
 }
 async function scanAction(op){
- if(op==='open'){navigation.push(capturePage());view='scan';scanMatch=null;showScan('intro');return;}
+ if(op==='open'){navigation.push(capturePage());view='scan';scannedBrand=null;showScan('intro');return;}
  if(view!=='scan')return;
  if(op==='back'||op==='again'){
-  ++scanRevision;scanBusy=false;scanMatch=null;
+  ++scanRevision;scanBusy=false;scannedBrand=null;
   if(scanState!=='intro'||op==='again'){showScan('intro');return;}
   const previous=navigation.pop();if(previous)restorePage(previous);else{view='home';render();}return;
  }
@@ -561,10 +385,9 @@ async function scanAction(op){
    const result=await server('scan/'+op);
    if(!valid()||result.state==='cancel')return;
    if(result.state!=='read'){showScan(result.state==='denied'?'denied':'unavailable');return;}
-   scanMatch=identifyPhoto(result,offers);
-   if(scanMatch.product&&typeof result.thumb==='string'&&result.thumb.length<100000&&/^[A-Za-z0-9+/=]+$/.test(result.thumb))scanMatch.thumb=result.thumb;
+   scannedBrand=identifyPhoto(result.text,offers);
   }
-  if(!scanMatch)return;
+  if(scannedBrand===null)return;
   if(op==='retry'||Date.now()-scanFeedAt>campaignRefreshInterval){
    try{
     if(campaignRefreshPending)await campaignRefreshPending;
@@ -575,7 +398,14 @@ async function scanAction(op){
     applyCampaignRows(feed.campaigns);
    }catch{if(valid())showScan('offline');return;}
   }
-  if(valid())showScan('result');
+  if(!valid())return;
+  const match=scannedBrand&&offers.find(offer=>scanKey(offer.brand)===scanKey(scannedBrand)&&!expired(offer));
+  if(!match){showScan('result');return;}
+  navigation.push({...capturePage(),photoSearchFilters:campaignFilters,photoSearchCategories:selectedCategories});
+  brand=match.brand;
+  query='';type='Tümü';campaignFilters=emptyCampaignFilters();selectedCategories=[];
+  scanState='intro';scannedBrand=null;
+  view='brand';render();screen.scrollTop=0;
  }catch{if(valid())showScan('unavailable');}
  finally{if(seq===scanRevision){scanBusy=false;target?.removeAttribute('aria-busy');}}
 }
@@ -854,7 +684,8 @@ root.addEventListener('scroll',e=>{if(!e.target.classList?.contains('ps-lastdayr
 const newestWindow=7*86400;
 function newestOffers(source=offers,time=Math.floor(Date.now()/1000)){return source.filter(o=>Number.isFinite(o.publishedAt)&&o.publishedAt>0&&o.publishedAt<=time&&o.publishedAt>=time-newestWindow&&!expired(o)).sort((a,b)=>b.publishedAt-a.publishedAt||a.id.localeCompare(b.id));}
 function newestFeature(source){const arr=spreadCampaigns(newestOffers(source).filter(o=>o.artworkReady),'newest');return `<section class="ps-recentcampaigns"><div class="ps-sectionheading"><h2>En Yeni Kampanyalar</h2><button type="button" class="ps-seeall cursor-interaction" data-newest="1" aria-label="Son 7 günde yayınlanan kampanyaları keşfet">Keşfet${icon('chevron-right')}</button></div>${arr.length?carousel(arr,'small'):'<div class="ps-newestempty">Son 7 günde yayınlanan yeni bir kampanya bulunmuyor.</div>'}</section>`;}
-function discovery(){if(query.trim())return searchResults();const arr=spreadCampaigns(offers.filter(matchesSearch),'discovery');const top=arr.filter(o=>o.artworkReady).slice(0,20);return `${arr.length?'':`<div class="ps-empty" role="status">${query?'Aramana uygun kampanya bulunamadı.':'Yeni ayrıcalıklar yakında'}</div>`}<section class="ps-brandcampaigns"><div class="ps-sectionheading"><h2>Marka Kampanyaları</h2><button type="button" class="ps-seeall cursor-interaction" data-home-all="1" aria-label="Tüm marka kampanyalarını gör">Tümünü Gör${icon('chevron-right')}</button></div>${carousel(top,'large')}</section>${marketplaceViews.map(scope=>marketplaceFeature(scope,spreadCampaigns(marketplaceOffers(scope),scope))).join('')}${categoryRounds()}${codeFeature(arr)}${newestFeature(arr)}${lastDayFeature(arr)}${brandRounds()}${discountTiles()}`}
+function homeBrandCampaigns(arr){return `<section class="ps-brandcampaigns"><div class="ps-sectionheading"><h2>Marka Kampanyaları</h2><button type="button" class="ps-seeall cursor-interaction" data-home-all="1" aria-label="Tüm marka kampanyalarını gör">Tümünü Gör${icon('chevron-right')}</button></div>${carousel(arr.filter(o=>o.artworkReady&&!expired(o)).slice(0,20),'large')}</section>`;}
+function discovery(){if(query.trim())return searchResults();const arr=spreadCampaigns(offers.filter(matchesSearch),'discovery');return `${arr.length?'':`<div class="ps-empty" role="status">${query?'Aramana uygun kampanya bulunamadı.':'Yeni ayrıcalıklar yakında'}</div>`}${homeBrandCampaigns(arr)}${marketplaceViews.map(scope=>marketplaceFeature(scope,spreadCampaigns(marketplaceOffers(scope),scope))).join('')}${categoryRounds()}${codeFeature(arr)}${newestFeature(arr)}${lastDayFeature(arr)}${brandRounds()}${discountTiles()}`}
 
 const discountRates={};
 let discountThreshold='all';
