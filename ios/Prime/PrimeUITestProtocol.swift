@@ -57,6 +57,8 @@ final class PrimeUITestProtocol: URLProtocol {
             if ProcessInfo.processInfo.arguments.contains("--fail-notification-read") {
                 status = 503; result = ["error": "Test: bildirim kaydedilemedi."]
             } else { defaults.set(true, forKey: "read"); result = ["ok": true, "is_read": 1] }
+        } else if route == "push/sync" {
+            result = ["registered": body["enabled"] as? Bool == true]
         } else if route == "delete-account" {
             result = ["ok": true, "deleted": true]
         } else if route != "logout" && route != "notifications/preference" {

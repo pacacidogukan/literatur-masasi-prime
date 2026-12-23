@@ -1,0 +1,38 @@
+name: Prime push delivery
+
+on:
+  schedule:
+    - cron: '3-58/5 * * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['TestFlight processing status']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: prime-push-delivery
+  cancel-in-progress: false
+
+jobs:
+  deliver:
+    if: >-
+      (github.event_name != 'schedule' || vars.PRIME_APNS_KEY_ID != '') &&
+      (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deliver eligible campaign events to APNs
+        env:
+          PRIME_APNS_KEY_ID: ${{ vars.PRIME_APNS_KEY_ID || secrets.PRIME_APNS_KEY_ID }}
+          PRIME_APNS_PRIVATE_KEY: ${{ secrets.PRIME_APNS_PRIVATE_KEY }}
+        run: node scripts/prime-deliver-push.mjs

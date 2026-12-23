@@ -275,14 +275,33 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(estimate.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 Aralık 2024")).firstMatch.exists)
     }
-    func testNotificationsAreHidden() {
-        login(); home()
-        XCTAssertEqual(app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bildirimlerim")).count, 0)
+    func testNotificationSettingsAndCampaignRouting() {
+        home()
         tap("Profili aç")
-        XCTAssertEqual(app.webViews.switches.matching(NSPredicate(format: "label CONTAINS %@", "Bildirim")).count, 0)
-        XCTAssertFalse(button("Bildirimlerim").exists)
-        relaunch(); home()
-        XCTAssertEqual(app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bildirimlerim")).count, 0)
+        tap("Bildirimler")
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Bildirimleri al")).firstMatch.exists)
+        let campaignCategories = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kampanya kategorileri")).firstMatch
+        XCTAssertTrue(campaignCategories.waitForExistence(timeout: 10))
+        campaignCategories.tap()
+        XCTAssertEqual(web.switches.count, 12)
+        tap("Geri")
+        let productCategories = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ürün kategorileri")).firstMatch
+        XCTAssertTrue(productCategories.waitForExistence(timeout: 10))
+        productCategories.tap()
+        XCTAssertEqual(web.switches.count, 3)
+
+        app.terminate()
+        app.launchArguments = ["--prime-ui-tests", "--prime-push-campaign=solgar"]
+        app.launch()
+        XCTAssertTrue(web.staticTexts["Test ayrıcalığı"].waitForExistence(timeout: 30))
+        tap("Geri")
+        home()
+
+        app.terminate()
+        app.launchArguments = ["--prime-ui-tests", "--prime-push-campaign=expired-fixture"]
+        app.launch()
+        XCTAssertTrue(web.staticTexts["Kampanya artık aktif değil"].waitForExistence(timeout: 30))
     }
     func testNoCredentialInputOnOpening() {
         home()

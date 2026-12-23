@@ -109,7 +109,14 @@ jobs:
           const bundles = await api('/v1/bundleIds?filter[identifier]=' + bundle);
           const bundleRecord = bundles.find(x => x.attributes.identifier === bundle);
           if (!bundleRecord) fail('Expected bundle ID is not registered.');
-          const profileName = 'Prime App Store ' + registeredCert.id;
+          const capabilities = await api('/v1/bundleIds/' + bundleRecord.id + '/bundleIdCapabilities');
+          if (!capabilities.some(item => item.attributes.capabilityType === 'PUSH_NOTIFICATIONS')) {
+            await api('/v1/bundleIdCapabilities', 'POST', { data: {
+              type: 'bundleIdCapabilities', attributes: { capabilityType: 'PUSH_NOTIFICATIONS' },
+              relationships: { bundleId: { data: { type: 'bundleIds', id: bundleRecord.id } } },
+            } });
+          }
+          const profileName = 'Prime App Store Push ' + registeredCert.id;
           const profiles = await api('/v1/profiles?filter[profileType]=IOS_APP_STORE&filter[name]=' + encodeURIComponent(profileName) + '&include=bundleId,certificates&limit=200');
           let profile = profiles.find(x => x.attributes.profileState === 'ACTIVE' && Date.parse(x.attributes.expirationDate) > Date.now() &&
             x.relationships?.bundleId?.data?.id === bundleRecord.id &&
@@ -131,7 +138,7 @@ jobs:
           const plist = command('/usr/bin/security', ['cms', '-D', '-i', profilePath]);
           const decoded = path.join(temp, 'prime-profile.plist');
           writeFileSync(decoded, plist, { mode: 0o600 });
-          command('/usr/bin/python3', ['-c', 'import plistlib,sys; p=plistlib.load(open(sys.argv[1],"rb")); assert p["TeamIdentifier"]==["X4U9PDJ3X7"]; assert p["Entitlements"]["application-identifier"]=="X4U9PDJ3X7.com.literaturmasasi.prime"; assert not p["Entitlements"].get("get-task-allow",False)', decoded]);
+          command('/usr/bin/python3', ['-c', 'import plistlib,sys; p=plistlib.load(open(sys.argv[1],"rb")); assert p["TeamIdentifier"]==["X4U9PDJ3X7"]; assert p["Entitlements"]["application-identifier"]=="X4U9PDJ3X7.com.literaturmasasi.prime"; assert not p["Entitlements"].get("get-task-allow",False); assert p["Entitlements"].get("aps-environment")=="production"', decoded]);
           appendFileSync(process.env.GITHUB_ENV, 'PRIME_PROFILE_UUID=' + uuid + '\nPRIME_SIGNING_IDENTITY=' + identity + '\n');
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'Signing identity and App Store profile verified for team X4U9PDJ3X7 and com.literaturmasasi.prime.\n');
           JS

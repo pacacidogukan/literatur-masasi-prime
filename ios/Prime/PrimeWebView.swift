@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import UserNotifications
 import UIKit
 import AVFoundation
 
@@ -413,13 +414,25 @@ struct PrimeWebView: UIViewRepresentable {
             foregroundWebView = view
             NotificationCenter.default.addObserver(self, selector: #selector(refreshOnForeground),
                 name: UIApplication.didBecomeActiveNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(pushTokenChanged),
+                name: PrimePushDelegate.tokenChanged, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(pushCampaignOpened),
+                name: PrimePushDelegate.campaignOpened, object: nil)
         }
         func stopObservingForeground() {
             NotificationCenter.default.removeObserver(self, name: UIApplication.didBecomeActiveNotification, object: nil)
+            NotificationCenter.default.removeObserver(self, name: PrimePushDelegate.tokenChanged, object: nil)
+            NotificationCenter.default.removeObserver(self, name: PrimePushDelegate.campaignOpened, object: nil)
             foregroundWebView = nil
         }
         @objc private func refreshOnForeground() {
             foregroundWebView?.evaluateJavaScript("document.dispatchEvent(new Event('prime-foreground'))", completionHandler: nil)
+        }
+        @objc private func pushTokenChanged() {
+            foregroundWebView?.evaluateJavaScript("document.dispatchEvent(new Event('prime-push-token'))", completionHandler: nil)
+        }
+        @objc private func pushCampaignOpened() {
+            foregroundWebView?.evaluateJavaScript("document.dispatchEvent(new Event('prime-push-open'))", completionHandler: nil)
         }
         var webRoot: URL?
         private let apiRoot = URL(string: "https://prime-campaign-editor.pacacidogukan.chatgpt.site/api/mobile/")!
@@ -437,7 +450,7 @@ struct PrimeWebView: UIViewRepresentable {
             return URLSession(configuration: config, delegate: redirectGuard, delegateQueue: nil)
         }()
         private let methods = ["feedback":"POST","analytics/events":"POST","me":"GET", "access":"POST", "campaigns":"GET", "reveal":"POST",
-            "notifications":"GET", "notifications/read":"POST", "notifications/preference":"POST", "logout":"POST", "delete-account":"POST"]
+            "notifications":"GET", "notifications/read":"POST", "notifications/preference":"POST", "push/sync":"POST", "logout":"POST", "delete-account":"POST"]
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
                                    replyHandler: @escaping (Any?, String?) -> Void) {
@@ -452,6 +465,42 @@ struct PrimeWebView: UIViewRepresentable {
                 if path == "uitest/trace" { replyHandler(["status":200, "data":["ok":true]], nil); return }
             }
             #endif
+            if ["push/state", "push/enable", "push/settings", "push/pending", "push/consumed"].contains(path) {
+                Task { @MainActor in
+                    let center = UNUserNotificationCenter.current()
+                    let body = payload["body"] as? [String: Any]
+                    switch path {
+                    case "push/settings":
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                        replyHandler(["status": 200, "data": ["ok": true]], nil)
+                    case "push/pending":
+                        let id = PrimePushDelegate.active?.pendingCampaign ?? ""
+                        replyHandler(["status": 200, "data": ["campaignId": id]], nil)
+                    case "push/consumed":
+                        if let id = body?["campaignId"] as? String { PrimePushDelegate.active?.consume(id) }
+                        replyHandler(["status": 200, "data": ["ok": true]], nil)
+                    default:
+                        #if DEBUG
+                        if ProcessInfo.processInfo.arguments.contains("--prime-ui-tests") {
+                            replyHandler(["status": 200, "data": ["permission": "authorized"]], nil)
+                            return
+                        }
+                        #endif
+                        var settings = await center.notificationSettings()
+                        if path == "push/enable", settings.authorizationStatus == .notDetermined {
+                            do { _ = try await center.requestAuthorization(options: [.alert, .badge, .sound]) }
+                            catch { replyHandler(nil, "Bildirim izni alınamadı."); return }
+                            settings = await center.notificationSettings()
+                        }
+                        let permission = PrimePushDelegate.permission(settings.authorizationStatus)
+                        if path == "push/enable", permission == "authorized" { PrimePushDelegate.active?.register(force: true) }
+                        replyHandler(["status": 200, "data": ["permission": permission]], nil)
+                    }
+                }
+                return
+            }
             if path == "scan/camera" || path == "scan/gallery" {
                 let web = message.webView
                 DispatchQueue.main.async { [photoPicker] in
@@ -646,6 +695,33 @@ struct PrimeWebView: UIViewRepresentable {
                 var body = requestBody
                 do {
                     if path == "access" { body["installationId"] = try SecureStore.installationID() }
+                    var pushPermission: String?
+                    if path == "push/sync" {
+                        let center = UNUserNotificationCenter.current()
+                        let permission = PrimePushDelegate.permission(await center.notificationSettings().authorizationStatus)
+                        let enabled = body["enabled"] as? Bool == true
+                        let push = PrimePushDelegate.active
+                        #if DEBUG
+                        let testing = ProcessInfo.processInfo.arguments.contains("--prime-ui-tests")
+                        #else
+                        let testing = false
+                        #endif
+                        if enabled && permission == "authorized" && !testing {
+                            push?.register()
+                            if push?.token == nil {
+                                replyHandler(["status": 200, "data": [
+                                    "permission": permission,
+                                    "pending": push?.registrationFailed != true,
+                                    "unavailable": push?.registrationFailed == true
+                                ]], nil)
+                                return
+                            }
+                        }
+                        pushPermission = testing ? "authorized" : permission
+                        body["installationId"] = try SecureStore.installationID()
+                        body["enabled"] = enabled && (permission == "authorized" || testing)
+                        body["token"] = body["enabled"] as? Bool == true ? push?.token : nil
+                    }
                     if path == "reveal", var analytics = body["analytics"] as? [String: Any] { analytics["version"] = "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))"; body["analytics"] = analytics }
                     if path == "analytics/events" || path == "feedback" { body["version"] = "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))" }
                     var request = URLRequest(url: apiRoot.appendingPathComponent(path))
@@ -674,6 +750,7 @@ struct PrimeWebView: UIViewRepresentable {
                     if path == "delete-account", (200..<300).contains(http.statusCode), result["deleted"] as? Bool == true {
                         SecureStore.clear("session")
                         SecureStore.clear("installation")
+                        PrimePushDelegate.active?.clear()
                     }
                     let invalidSession = http.statusCode == 401 || (path == "me" && result["authorized"] as? Bool == false)
                     if path == "logout" || (invalidSession && requestToken == SecureStore.read("session")) {
@@ -682,6 +759,7 @@ struct PrimeWebView: UIViewRepresentable {
                     if path == "reveal", (200..<300).contains(http.statusCode) {
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
                     }
+                    if let pushPermission { result["permission"] = pushPermission }
                     replyHandler(["status":http.statusCode, "data":result], nil)
                 } catch {
                     if path == "logout" { SecureStore.clear("session") }
