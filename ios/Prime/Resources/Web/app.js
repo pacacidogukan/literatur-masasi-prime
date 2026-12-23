@@ -126,7 +126,7 @@ async function server(path,body){
  };
  const epoch=campaignEpoch,revision=sessionRevision;
  let response=await send();
- if(response.status===401&&(path==='campaigns'||path==='reveal'||path==='feedback')&&epoch===campaignEpoch&&!deleteBusy){
+ if(response.status===401&&(path==='campaigns'||path==='reveal'||path==='feedback'||path==='push/sync')&&epoch===campaignEpoch&&!deleteBusy){
   if(revision===sessionRevision){
    if(!sessionRenewal){
     sessionRenewal=server('access',{}).then(()=>{sessionRevision++;}).finally(()=>{sessionRenewal=null;});
@@ -273,11 +273,12 @@ async function start(freshSession=false){
   campaignSignature=JSON.stringify(result.campaigns);
   lastCampaignAttempt=Date.now();
   loaded=true;view='home';navigation.length=0;render();
+  void openPushCampaign();void syncPushPreferences();
  }catch{
   if(epoch===campaignEpoch){loadError=true;render();}
  }finally{startupPending=false;}
 }
-async function deleteData(){if(deleteBusy)return;deleteBusy=true;campaignEpoch++;try{await sessionRenewal?.catch(()=>{});const result=await server('delete-account',{});if(result.deleted!==true)throw Error('Silme işlemi doğrulanamadı.');setAnalyticsAllowed(false);favorites.clear();persistFavorites();profilePhotoEpoch++;profilePhotoBusy=false;settingsPhoto=null;settingsName='';profileNameDraft='';feedbackDraft={type:feedbackTypes[0],message:'',email:''};feedbackRequest=null;feedbackSuccess=false;profileMessage='';profileError='';writeLocal('lmprime-photo',null);writeLocal('lmprime-name','');campaignFilters=emptyCampaignFilters();selectedCategories=[];navigation.length=0;await start(true);}catch(e){showError('Veriler silinemedi. Tekrar dene.');}finally{deleteBusy=false;}}
+async function deleteData(){if(deleteBusy)return;deleteBusy=true;campaignEpoch++;try{await sessionRenewal?.catch(()=>{});const result=await server('delete-account',{});if(result.deleted!==true)throw Error('Silme işlemi doğrulanamadı.');setAnalyticsAllowed(false);favorites.clear();persistFavorites();profilePhotoEpoch++;profilePhotoBusy=false;settingsPhoto=null;settingsName='';profileNameDraft='';feedbackDraft={type:feedbackTypes[0],message:'',email:''};feedbackRequest=null;feedbackSuccess=false;profileMessage='';profileError='';writeLocal('lmprime-photo',null);writeLocal('lmprime-name','');pushPreferences=pushDefaults;pushPermission='';pushMessage='';writeLocal('lmprime-push-v1',pushDefaults);writeLocal('lmprime-push-subscribed',false);campaignFilters=emptyCampaignFilters();selectedCategories=[];navigation.length=0;await start(true);}catch(e){showError('Veriler silinemedi. Tekrar dene.');}finally{deleteBusy=false;}}
 root.addEventListener('click',async e=>{const a=e.target.closest('a[href]');if(!a)return;e.preventDefault();if(a.closest('.ps-copydialog')&&current&&couponUnavailable(current)){handleCouponUpdate();return;}const url=website(a.getAttribute('href'));if(!url){showError('Mağaza bağlantısı bulunmuyor.');return;}const id=view==='detail'&&current&&a.closest('[data-detail-id]')?current.id:null;if(id)trackAnalytics('store_click',id);try{const fallback=website(a.dataset.homeFallback);await server('open-external',fallback?{url,fallback}:{url});if(id)trackAnalytics('store_open',id);}catch(e){if(id)trackAnalytics('store_error',id);showError(e.message);}},true);
 setInterval(()=>{if(!loaded||document.hidden)return;if(codeSheetOpen){handleCouponUpdate();return;}const active=offers.filter(o=>!expired(o));if(active.length===offers.length)return;applyCampaignRows(active.map(o=>o.raw));},1000);
 
@@ -357,7 +358,7 @@ function scanPage(){
  else if(scanState==='denied')content=panel('Kamera erişimi kapalı','Galerinden bir ürün fotoğrafı seçebilir veya Ayarlar’dan kamera erişimine izin verebilirsin.')+button('gallery','Galeriden seç',false,galleryGlyph)+button('settings','Ayarları aç',true);
  else if(scanState==='unavailable')content=panel('Görüntü alınamadı','Kamerayı tekrar aç veya başka bir fotoğraf seç.')+button('camera','Kamerayı aç',false,cameraGlyph)+gallery;
  else content=panel('Ürün fotoğrafını çek','Marka adı görünecek şekilde ürünün fotoğrafını çek veya galeriden bir görsel seç.')+button('camera','Kamerayı aç',false,cameraGlyph)+gallery;
- return '<main class="ps-realdetail ps-bc"><header class="ps-detailtop"><button data-scan="back" aria-label="Geri">'+icon('chevron-left')+'</button><strong tabindex="-1">Fotoğrafla Ara</strong></header><div class="ps-bc-body'+(empty?' balanced':'')+'">'+content+'</div></main>';
+ return '<main class="ps-realdetail ps-bc" data-scan-state="'+scanState+'"><header class="ps-detailtop"><button data-scan="back" aria-label="Geri">'+icon('chevron-left')+'</button><strong role="heading" aria-level="1" tabindex="-1">Fotoğrafla Ara</strong></header><div class="ps-bc-body'+(empty?' balanced':'')+'">'+content+'</div></main>';
 }
 function showScan(state){
  scanState=state;render();screen.scrollTop=0;
@@ -924,12 +925,12 @@ function nativeCampaignGroup(){
  return brandCampaignPage(campaignGroup,arr,category);
 }
 
-let settingsNotifications=false,settingsPhoto=readLocal('lmprime-photo',null);
+let settingsPhoto=readLocal('lmprime-photo',null);
 let settingsName=String(readLocal('lmprime-name','')||'').trim().slice(0,60),profileNameDraft=settingsName;
 let profilePhotoBusy=false,profilePhotoEpoch=0,profileMessage='',profileError='';
-const settingsViews=['settings','personal','notifications','privacy','terms','deleteAccount','feedback','contact'];
+const settingsViews=['settings','personal','notifications','notificationCategories','notificationProducts','notificationUnavailable','privacy','terms','deleteAccount','feedback','contact'];
 function settingIcon(name){
- const paths={star:'<path d="m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7-6.3-3.3-6.3 3.3 1.2-7-5.1-5 7.1-1Z"/>',camera:'<path d="M14 4h-4L8 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-4z"/><circle cx="12" cy="13" r="4"/>','trash-2':'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>','shield-check':'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11zM9 12l2 2 4-4"/>','file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6"/>'};
+ const paths={bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-9 12a2.5 2.5 0 0 0 6 0"/>',star:'<path d="m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7-6.3-3.3-6.3 3.3 1.2-7-5.1-5 7.1-1Z"/>',camera:'<path d="M14 4h-4L8 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-4z"/><circle cx="12" cy="13" r="4"/>','trash-2':'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>','shield-check':'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11zM9 12l2 2 4-4"/>','file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6"/>'};
  const glyph=paths[name]?`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`:icon(name);
  return `<span class="ps-profileglyph" aria-hidden="true">${glyph}</span>`;
 }
@@ -951,7 +952,7 @@ const contactLinks=[
 ];
 const feedbackTypes=['Geri bildirim','Öneri','Şikâyet','Prime’da görmek istiyorum'];
 let feedbackDraft={type:feedbackTypes[0],message:'',email:''},feedbackBusy=false,feedbackSuccess=false,feedbackRequest=null;
-function settingsPage(){const version=appInfo.version?'Versiyon '+appInfo.version+(appInfo.build?' ('+appInfo.build+')':'')+(/^\d{2}\.\d{2}\.\d{4}$/.test(appInfo.date)?' · '+appInfo.date:''):'';return `<div class="ps-profilepage ps-profilehome">${settingsHeader('Profil')}<main class="ps-profilecontent"><button type="button" class="ps-profilecard cursor-interaction" data-view="personal" aria-label="Profili düzenle"><span class="ps-profileavatar">${settingsAvatar()}</span><span class="ps-profilecopy"><strong>${esc(profileDisplayName())}</strong><small>Profili düzenle</small></span>${icon('chevron-right')}</button><div class="ps-profilemenu">${settingsMenu('Geri Bildirim ve Öneriler','message-circle','feedback')}<button type="button" class="cursor-interaction" data-review-app="1">${settingIcon('star')}<span>Bizi App Store’da Değerlendir</span>${icon('chevron-right')}</button>${settingsMenu('İletişim','mail','contact')}${settingsMenu('Verilerimi sil','trash-2','deleteAccount')}</div><p id="ps-review-status" class="ps-profilefeedback" role="status"></p><footer class="ps-profilelegal"><div><button type="button" data-view="privacy">Gizlilik</button><span aria-hidden="true">·</span><button type="button" data-view="terms">Kullanıcı Sözleşmesi</button></div><p>${esc(version)}</p></footer></main></div>`;}
+function settingsPage(){const version=appInfo.version?'Versiyon '+appInfo.version+(appInfo.build?' ('+appInfo.build+')':'')+(/^\d{2}\.\d{2}\.\d{4}$/.test(appInfo.date)?' · '+appInfo.date:''):'';return `<div class="ps-profilepage ps-profilehome">${settingsHeader('Profil')}<main class="ps-profilecontent"><button type="button" class="ps-profilecard cursor-interaction" data-view="personal" aria-label="Profili düzenle"><span class="ps-profileavatar">${settingsAvatar()}</span><span class="ps-profilecopy"><strong>${esc(profileDisplayName())}</strong><small>Profili düzenle</small></span>${icon('chevron-right')}</button><div class="ps-profilemenu">${settingsMenu('Bildirimler','bell','notifications')}${settingsMenu('Geri Bildirim ve Öneriler','message-circle','feedback')}<button type="button" class="cursor-interaction" data-review-app="1">${settingIcon('star')}<span>Bizi App Store’da Değerlendir</span>${icon('chevron-right')}</button>${settingsMenu('İletişim','mail','contact')}${settingsMenu('Verilerimi sil','trash-2','deleteAccount')}</div><p id="ps-review-status" class="ps-profilefeedback" role="status"></p><footer class="ps-profilelegal"><div><button type="button" data-view="privacy">Gizlilik</button><span aria-hidden="true">·</span><button type="button" data-view="terms">Kullanıcı Sözleşmesi</button></div><p>${esc(version)}</p></footer></main></div>`;}
 function contactPage(){return `<div class="ps-contactcards"><button type="button" data-contact-mail="1">${settingIcon('mail')}<span>E-posta<small>marka@literaturmasasi.com</small></span>${icon('chevron-right')}</button>${contactLinks.map(([name,glyph,url])=>`<button type="button" data-contact-url="${esc(url)}" ${url?'':'disabled'}>${settingIcon(glyph)}<span>${esc(name)}${url?'':'<small>Bağlantı henüz doğrulanmadı</small>'}</span>${icon('chevron-right')}</button>`).join('')}</div><p id="ps-contact-status" role="status" class="ps-profilefeedback"></p>`;}
 function feedbackPage(){return `<form id="ps-feedback-form" class="ps-nameeditor ps-feedbackform" ${feedbackSuccess?'inert':''}><fieldset><legend class="ps-visually-hidden">Konu</legend>${feedbackTypes.map(type=>`<label class="ps-feedbackchoice"><span>${type}</span><input type="radio" name="feedbackType" value="${type}" ${feedbackDraft.type===type?'checked':''}></label>`).join('')}</fieldset><label for="ps-feedback-message">Mesajın</label><textarea id="ps-feedback-message" required maxlength="2000" placeholder="Düşüncelerini bizimle paylaş…">${esc(feedbackDraft.message)}</textarea><input id="ps-feedback-email" type="email" maxlength="254" autocomplete="email" aria-label="E-posta (isteğe bağlı)" placeholder="E-posta (isteğe bağlı)" value="${esc(feedbackDraft.email)}"><button class="ps-profilesave" type="submit" ${feedbackBusy?'disabled':''}>Gönder</button><p id="ps-feedback-status" class="ps-profilefeedback" role="status"></p></form>${feedbackSuccess?`<div class="ps-feedbackoverlay"><section role="dialog" aria-modal="true" aria-label="Mesajın başarıyla gönderildi" class="ps-feedbackdialog"><h2>Mesajın başarıyla gönderildi.</h2><p>Teşekkür ederiz!</p><button type="button" class="ps-profilesave" data-feedback-close="1">Tamam</button></section></div>`:''}`;}
 async function sendFeedback(){
@@ -981,9 +982,148 @@ async function openContact(path,body,statusId){
  try{await server(path,body);const status=root.querySelector(statusId);if(status&&path==='contact-email')status.textContent='E-posta uygulamasında mesajını gönderebilirsin.';}
  catch(e){const status=root.querySelector(statusId);if(status)status.textContent=e.message||'Bağlantı açılamadı.';}
 }
+const productCategoryOptions=[['supplements','Gıda Takviyeleri'],['care','Dermokozmetik ve Kişisel Bakım'],['sports','Sporcu Beslenmesi']];
+const pushDefaults={enabled:false,newBrand:false,rate:false,categories:[],products:[],productScope:'selected'};
+const storedPushPreferences=readLocal('lmprime-push-v1',pushDefaults);
+let pushPreferences=storedPushPreferences.enabled?{
+ ...storedPushPreferences,productScope:'selected',
+ products:storedPushPreferences.productScope==='selected'||storedPushPreferences.products.length
+  ?storedPushPreferences.products:productCategoryOptions.map(([id])=>id)
+}:pushDefaults;
+let pushPermission='',pushMessage='',pushBusy=false,pushRevision=0,pushSync=null,pushOpening=false;
+const pushViews=['notifications','notificationCategories','notificationProducts'];
+const refreshPushPage=()=>{if(pushViews.includes(view))render();};
+function pushRow(key,label,glyph,{description='',value=false,summary}={}){
+ const control=summary===undefined?'role="switch" aria-checked="'+value+'"':'';
+ const tail=summary===undefined?'<span class="ps-push-switch" aria-hidden="true"></span>':'<span class="ps-push-tail">'+esc(summary)+icon('chevron-right')+'</span>';
+ return '<button type="button" class="ps-push-row" data-push="'+esc(key)+'" '+control+' '+(summary===undefined&&(key==='enabled'?pushBusy:!pushPreferences.enabled)?'disabled':'')+'>'+settingIcon(glyph)+'<span class="ps-push-copy"><strong>'+esc(label)+'</strong>'+(description?'<small>'+esc(description)+'</small>':'')+'</span>'+tail+'</button>';
+}
+const pushCard=body=>'<div class="ps-push-card">'+body+'</div>';
+function pushPage(){
+ if(view==='notificationCategories'||view==='notificationProducts'){
+  const product=view==='notificationProducts';
+  const items=product?productCategoryOptions.map(([id,label],i)=>[id,label,['shopping-basket','sparkles','badge-check'][i]]):cats.slice(1).map(([label,glyph])=>[label,label,glyph]);
+  const key=product?'products':'categories';
+  return '<div class="ps-push-heading"><h2>'+(product?'Ürün alanları':'Kampanya türleri')+'</h2><small>'+pushPreferences[key].length+' / '+items.length+' seçili</small></div><div class="ps-push-card ps-push-list">'+items.map(([id,label,glyph])=>pushRow(key+':'+id,label,glyph,{value:pushPreferences[key].includes(id)})).join('')+'</div>';
+ }
+ const master=pushCard(pushRow('enabled','Bildirimleri al','bell',{value:pushPreferences.enabled}));
+ const denied=pushPermission==='denied'?pushCard('<div class="ps-push-notice"><strong>Cihazda bildirim izni kapalı</strong><p class="ps-push-hint">Bildirim alabilmek için Ayarlar’dan Prime’a izin ver.</p><button type="button" class="ps-profilesave" data-push="settings">Ayarları aç</button></div>'):'';
+ const criteria=pushCard(pushRow('openCategories','Kampanya kategorileri','tags',{description:'Hangi kampanya türlerinden haberdar olacağını seç.',summary:pushPreferences.categories.length+'/12'})
+  +pushRow('newBrand','Yeni marka kampanyaları','shopping-bag',{description:'Seçtiğin ürün alanlarında yeni kampanya yayınlandığında.',value:pushPreferences.newBrand})
+  +pushRow('rate','%50 ve üzeri','badge-percent',{description:'İndirim oranı doğrulanan kampanyalar.',value:pushPreferences.rate}));
+ const products=pushCard(pushRow('openProducts','Ürün kategorileri','shopping-basket',{description:'Bildirim almak istediğin ürün alanlarını seç.',summary:pushPreferences.products.length+'/3'}));
+ return master+denied+'<div class="ps-push-heading"><h2>Ne zaman bildirim alacağım?</h2></div>'+criteria+'<div class="ps-push-heading"><h2>Hangi ürünler için?</h2></div>'+products
+  +'<p class="ps-push-hint" role="status" '+(pushMessage?'':'hidden')+'>'+esc(pushMessage)+'</p>'
+  +(pushMessage?'<button type="button" class="text-link" data-push="retry">Tekrar dene</button>':'');
+}
+async function syncPushPreferences(){
+ if(pushSync||deleteBusy||!loaded)return pushSync;
+ const revision=pushRevision;
+ const epoch=campaignEpoch;
+ const preferences=pushPreferences;
+ const permissionBefore=pushPermission,messageBefore=pushMessage;
+ if(!preferences.enabled&&!readLocal('lmprime-push-subscribed',false))return;
+ pushSync=(async()=>{
+  try{
+   const result=await server('push/sync',preferences);
+   if(epoch!==campaignEpoch)return;
+   if(result.permission)pushPermission=result.permission;
+   if(typeof result.registered==='boolean')writeLocal('lmprime-push-subscribed',result.registered);
+   pushMessage=result.pending?'Cihaz bildirim kaydı bekleniyor.':(result.unavailable?'Cihaz bildirim kaydı yapılamadı.':'');
+  }catch{if(epoch===campaignEpoch)pushMessage='Bildirim tercihleri eşitlenemedi.';}
+  finally{
+   pushSync=null;
+   if(epoch===campaignEpoch){
+    if(view==='notifications'&&(permissionBefore==='denied')!==(pushPermission==='denied'))refreshPushPage();
+    else if(view==='notifications'&&messageBefore!==pushMessage){
+     const status=screen.querySelector('.ps-push-hint[role="status"]');
+     const retry=screen.querySelector('[data-push="retry"]');
+     if(status){
+      status.textContent=pushMessage;
+      status.hidden=!pushMessage;
+      if(pushMessage&&!retry)status.insertAdjacentHTML('afterend','<button type="button" class="text-link" data-push="retry">Tekrar dene</button>');
+      if(!pushMessage)retry?.remove();
+     }
+    }
+    if(revision!==pushRevision)void syncPushPreferences();
+   }
+  }
+ })();
+ return pushSync;
+}
+async function refreshPushPermission(){
+ try{const result=await server('push/state');const wasDenied=pushPermission==='denied';pushPermission=result.permission;if(view==='notifications'&&wasDenied!==(pushPermission==='denied'))refreshPushPage();}
+ catch{/* Leave the previous status until the next application activation. */}
+}
+async function pushAction(action){
+ if(action==='settings'){try{await server('push/settings');}catch{pushMessage='Ayarlar açılamadı.';refreshPushPage();}return;}
+ if(action==='retry'){
+  try{if(pushPreferences.enabled)await server('push/enable');}catch{/* The next sync reports the connection state. */}
+  await syncPushPreferences();return;
+ }
+ if(action==='openCategories'||action==='openProducts'){
+  navigation.push(capturePage());view=action==='openCategories'?'notificationCategories':'notificationProducts';render();screen.scrollTop=0;return;
+ }
+ if(action!=='enabled'&&!pushPreferences.enabled)return;
+ if(action==='enabled'&&!pushPreferences.enabled){
+  if(pushBusy)return;
+  const epoch=campaignEpoch;
+  pushBusy=true;refreshPushPage();
+  try{const result=await server('push/enable');if(epoch!==campaignEpoch)return;pushPermission=result.permission;}
+  catch{pushMessage='Bildirim izni kontrol edilemedi.';}
+  finally{pushBusy=false;refreshPushPage();}
+  if(pushPermission!=='authorized'||epoch!==campaignEpoch)return;
+ }
+ const split=action.indexOf(':');
+ if(split>0){
+  const key=action.slice(0,split),value=action.slice(split+1);
+  if(key!=='categories'&&key!=='products')return;
+  const selection=new Set(pushPreferences[key]);
+  if(selection.has(value))selection.delete(value);else selection.add(value);
+  pushPreferences={...pushPreferences,[key]:[...selection]};
+ }else{
+  if(!['enabled','newBrand','rate'].includes(action))return;
+  if(action==='enabled'){
+   pushPreferences=pushPreferences.enabled?pushDefaults:{
+    enabled:true,newBrand:true,rate:true,productScope:'selected',
+    categories:cats.slice(1).map(([label])=>label),
+    products:productCategoryOptions.map(([id])=>id)
+   };
+  }else pushPreferences={...pushPreferences,[action]:!pushPreferences[action]};
+ }
+ ++pushRevision;writeLocal('lmprime-push-v1',pushPreferences);refreshPushPage();void syncPushPreferences();
+}
+async function openPushCampaign(){
+ if(!loaded||deleteBusy||pushOpening)return;
+ const epoch=campaignEpoch;
+ pushOpening=true;
+ try{
+  const {campaignId}=await server('push/pending');
+  if(!campaignId||epoch!==campaignEpoch)return;
+  const {campaigns}=await server('campaigns');
+  if(epoch!==campaignEpoch||!Array.isArray(campaigns))return;
+  // A push is an event snapshot. Resolve its ID against the current, published catalogue.
+  if(codeSheetOpen){codeSheetOpen=false;codeCopied=false;deferredCampaignRows=null;}
+  applyCampaignRows(campaigns);
+  navigation.length=0;view='home';query='';type='Tümü';filterOpen=false;
+  const offer=offers.find(item=>item.id===campaignId&&!expired(item));
+  if(offer){
+   navigation.push(capturePage());returnView='home';current=offer;view='detail';codeSheetOpen=false;codeCopied=false;
+  }else{view='notificationUnavailable';}
+  render();screen.scrollTop=0;
+  await server('push/consumed',{campaignId});
+ }catch{
+  // Retain the native pending ID for the next foreground refresh if the catalogue is unavailable.
+ }finally{pushOpening=false;}
+}
+document.addEventListener('prime-push-token',()=>{if(loaded)void syncPushPreferences();});
+document.addEventListener('prime-push-open',()=>{if(loaded)void openPushCampaign();});
+document.addEventListener('prime-foreground',()=>{if(loaded){void refreshPushPermission();void syncPushPreferences();void openPushCampaign();}});
+
 function settingsSubpage(){let title='',body='';
  if(view==='personal'){title='Profili düzenle';body=`<section class="ps-photoeditor" aria-labelledby="ps-photo-title"><h2 id="ps-photo-title">Profil fotoğrafı</h2><span class="ps-profileavatar ps-profileavatar-large">${settingsAvatar()}</span><div class="ps-photoactions"><button type="button" class="ps-photochoose cursor-interaction" data-profile-pick-photo="1" ${profilePhotoBusy?'disabled':''}>${settingIcon('camera')}${settingsPhoto?'Fotoğrafı değiştir':'Fotoğraf ekle'}</button>${settingsPhoto?`<button type="button" class="ps-photoremove cursor-interaction" data-remove-settings-photo="1" ${profilePhotoBusy?'disabled':''}>${settingIcon('trash-2')}Fotoğrafı kaldır</button>`:''}</div><input id="ps-settings-photo" type="file" accept="image/*" class="ps-profilefile" aria-label="Profil fotoğrafı seç" ${profilePhotoBusy?'disabled':''}><p class="ps-profilehint">En fazla 5 MB. Fotoğrafın yuvarlak alanda ortalanır.</p></section><form class="ps-nameeditor" id="ps-profile-form"><label for="ps-profile-name">İsim</label><input id="ps-profile-name" name="profile-name" type="text" maxlength="60" autocomplete="given-name" enterkeyhint="done" aria-label="Profil adı" placeholder="Adını yaz" value="${esc(profileNameDraft)}"><button type="submit" class="ps-profilesave cursor-interaction" data-profile-save-name="1">İsmi kaydet</button></form>${profileFeedback()}<p class="ps-profilehint">İsim ve fotoğraf isteğe bağlıdır; yalnızca bu cihazda saklanır.</p>`;}
- if(view==='notifications'){title='Bildirimlerim';body=`<div class="ps-nativeempty"><h2>Henüz bildirimin yok</h2><p>Yeni ayrıcalıklar burada görünecek.</p></div>`;}
+ if(pushViews.includes(view)){title={notifications:'Bildirimler',notificationCategories:'Kampanya Kategorileri',notificationProducts:'Ürün Kategorileri'}[view];body=pushPage();}
+ if(view==='notificationUnavailable'){title='Prime Ayrıcalıkları';body='<div class="ps-nativeempty"><h2>Kampanya artık aktif değil</h2><p>Güncel kampanyaları Ana Sayfa’dan keşfedebilirsin.</p><button type="button" data-view="home">Ana Sayfaya dön</button></div>';}
  if(view==='feedback'){title='Geri Bildirim ve Öneriler';body=feedbackPage();}
  if(view==='contact'){title='İletişim';body=contactPage();}
  if(view==='privacy'){
@@ -999,7 +1139,7 @@ function settingsSubpage(){let title='',body='';
  }
  if(view==='terms'){title='Kullanıcı Sözleşmesi';body=`<div class="document">${settingsTerms}</div>`;}
  if(view==='deleteAccount'){title='Verileri sil';body=`<div class="document"><h1>Verilerimi sil</h1><p>Teknik oturumun ve varsa bildirim kayıtların silinir. Bu cihazdaki favorilerin, profil ismin, fotoğrafın ve kaydedilen kampanya kodların da kaldırılır.</p><p>Bu işlem geri alınamaz. Sonrasında uygulama bilgi istemeden yeniden açılır. Takma adlı kullanım istatistikleri, güvenlik sayaçları ve ayrı iletilen geri bildirimler bu işlemle silinmez.</p><button class="primary cursor-interaction" data-settings-delete="1">Verileri sil</button><button class="text-link cursor-interaction" data-view="settings">Vazgeç</button></div>`;}
- return `<div class="ps-profilepage">${settingsHeader(title)}<main class="ps-profilecontent">${body}</main></div>`;
+ return `<div class="ps-profilepage">${settingsHeader(title)}<main class="ps-profilecontent${pushViews.includes(view)?' ps-push-content':''}">${body}</main></div>`;
 }
 function renderProfile(){if(view==='personal'||view==='settings')render();}
 function saveProfileName(value=profileNameDraft){
@@ -1034,7 +1174,6 @@ async function saveProfilePhoto(file){
  finally{if(epoch===profilePhotoEpoch){profilePhotoBusy=false;renderProfile();}}
 }
 root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.settingsNotifications){settingsNotifications=!settingsNotifications;render();}
  if(d.profilePickPhoto){root.querySelector('#ps-settings-photo')?.click();return;}
  if(d.profileSaveName){e.preventDefault?.();saveProfileName(root.querySelector('#ps-profile-name')?.value??profileNameDraft);return;}
  if(d.removeSettingsPhoto){removeProfilePhoto();return;}
@@ -1096,7 +1235,6 @@ function syncArtworkFrames(){
  for(const x of layouts){x.frame.style.width=x.width+'px';x.frame.style.height=x.height+'px';if(x.media)x.parent.style.height=(x.height+artworkContract.inset*2)+'px';}
 }
 // Campaign discovery filters: OR within a facet, AND between facets.
-const productCategoryOptions=[['supplements','Gıda Takviyeleri'],['care','Dermokozmetik ve Kişisel Bakım'],['sports','Sporcu Beslenmesi']];
 const emptyCampaignFilters=()=>({products:[],brands:[],platforms:[],rates:[],published:[],ending:[],codes:[],saved:[],sort:'discover'});
 const cloneCampaignFilters=f=>JSON.parse(JSON.stringify({...emptyCampaignFilters(),...f}));
 let campaignFilters=emptyCampaignFilters(),filterDraft=null,filterDraftCategories=null,filterOpen=false,filterGroup='all',filterAllBrands=false,filterFocus=null,filterDragStart=null;
@@ -1245,7 +1383,7 @@ function syncLaunchSurface(){
  const visible=!loaded;
  const redHeader=loaded&&(view==='home'
   ? screen.scrollTop<(screen.querySelector('.ps-homeheader')?.offsetHeight??Infinity)
-  : ['brands','brand','campaigns','campaignGroup','category','newest',...marketplaceViews,'discount','favorites','detail','scan','settings','personal','notifications','privacy','terms','deleteAccount','feedback','contact'].includes(view));
+  : ['brands','brand','campaigns','campaignGroup','category','newest',...marketplaceViews,'discount','favorites','detail','scan','settings','personal','notifications','notificationCategories','notificationProducts','notificationUnavailable','privacy','terms','deleteAccount','feedback','contact'].includes(view));
  const couponSheetVisible=loaded&&view==='detail'&&codeSheetOpen;
  const dimOpacity=couponSheetVisible?0.4:0;
  const dimmed=dimOpacity>0;
@@ -1262,6 +1400,7 @@ function render(){
  }
  screen.style.overflowY=loaded&&view==='detail'?'hidden':'auto';const loadingNav=root.querySelector('.ps-nav');if(loadingNav)loadingNav.style.display=!loaded?'none':'';if(!loaded){screen.innerHTML=loadError?'<div class="ps-nativeempty" role="alert"><h2>Kampanyalar yüklenemedi</h2><p>Bağlantını kontrol ederek tekrar dene.</p><button data-retry="1">Tekrar dene</button></div>':`<div class="launch-splash"><span class="launch-brand">Prime</span></div>`;syncLaunchSurface();return;}const nav=root.querySelector('.ps-nav');if(nav)nav.style.display=(view==='detail'||view==='scan'||settingsViews.includes(view))?'none':'';const detailScroll=view==='detail'&&screen.querySelector('.ps-realdetail')?.dataset.detailId===current?.id?screen.querySelector('.ps-detail-scroll')?.scrollTop:0;screen.innerHTML=view==='scan'?scanPage():view==='home'?home():view==='brands'?brands():view==='brand'?brandpage():view==='category'?categorypage():['newest',...marketplaceViews,'discount'].includes(view)?campaignBrowsePage(view):view==='detail'?detail():view==='filter'?filter():view==='campaigns'?nativeCampaigns():view==='campaignGroup'?nativeCampaignGroup():view==='favorites'?nativeFavorites():view==='settings'?settingsPage():settingsViews.includes(view)?settingsSubpage():home();root.querySelectorAll('.ps-previewnav [data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));root.querySelectorAll('.ps-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===(view==='campaignGroup'||(view==='detail'&&returnView==='campaignGroup')?(campaignOrigin==='favorites'?'favorites':'campaigns'):view==='detail'?returnView:view)));screen.querySelectorAll('img').forEach(img=>{img.decoding='async';if(!img.closest('.ps-nativehero')&&!img.closest('.ps-carousel.large'))img.loading='lazy';});syncArtworkFrames();if(detailScroll)screen.querySelector('.ps-detail-scroll').scrollTop=detailScroll;if(filterOpen)redrawCampaignFilterSheet();syncLaunchSurface();if(typeof lucide!=='undefined')lucide.createIcons();}
 root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.push){void pushAction(d.push);return;}
 if(d.scan){void scanAction(d.scan);return;}
 // Keep the submit button attached until the browser dispatches the form submit.
 if(b.form?.id==='ps-feedback-form'&&b.type==='submit')return;
@@ -1296,11 +1435,11 @@ if(d.reviewApp){void openContact('open-external',{url:'https://apps.apple.com/tr
 if(d.feedbackClose){closeFeedbackDialog();return;}
 if(d.contactMail){void openContact('contact-email',{},'#ps-contact-status');return;}
 if(d.contactUrl){void openContact('open-external',{url:d.contactUrl},'#ps-contact-status');return;}
-if(d.settingsBack||d.action==='back'){feedbackSuccess=false;const p=navigation.pop();if(p){restorePage(p);return;}view=view==='settings'?'home':settingsViews.includes(view)?'settings':'home';render();screen.scrollTop=0;return;}
+if(d.settingsBack||d.action==='back'){feedbackSuccess=false;const p=navigation.pop();if(p){restorePage(p);return;}view=view==='settings'||view==='notificationUnavailable'?'home':settingsViews.includes(view)?'settings':'home';render();screen.scrollTop=0;return;}
 const previous=capturePage();
 const route=d.homeProducts||d.newest||d.homeAll||d.view||d.discount||d.campaignGroup||d.brand||d.offer||d.type||d.nativeSearch;
 if(route){if(d.view&&['home','brands','campaigns','favorites'].includes(d.view))navigation.length=0;else navigation.push(previous);}
-if(d.view){if(d.view==='personal'){profileNameDraft=settingsName;profileMessage='';profileError='';}if(d.view==='home')categoryScroll=0;if(d.view==='filter')returnView=view;view=d.view;query='';type='Tümü';}
+if(d.view){if(d.view==='personal'){profileNameDraft=settingsName;profileMessage='';profileError='';}if(d.view==='home')categoryScroll=0;if(d.view==='filter')returnView=view;view=d.view;query='';type='Tümü';if(view==='notifications')void refreshPushPermission();}
 else if(d.newest){type='Tümü';query='';view='newest';}
 else if(d.homeAll||d.homeProducts){
  type='Tümü';query='';view='campaigns';

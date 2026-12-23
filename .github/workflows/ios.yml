@@ -43,6 +43,7 @@ jobs:
       - run: node tests/client.cjs
       - run: node tests/campaign-order.cjs
       - run: node tests/ios.cjs
+      - run: node tests/push-delivery.mjs
       - name: Verify live mobile gateway session and campaign delivery for TestFlight
         env:
           # TestFlight may validate the app while the live catalogue is intentionally paused.
