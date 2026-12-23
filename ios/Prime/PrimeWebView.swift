@@ -471,8 +471,9 @@ struct PrimeWebView: UIViewRepresentable {
                     let body = payload["body"] as? [String: Any]
                     switch path {
                     case "push/settings":
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
+                        guard let url = URL(string: UIApplication.openSettingsURLString),
+                              await UIApplication.shared.open(url) else {
+                            replyHandler(nil, "Ayarlar açılamadı."); return
                         }
                         replyHandler(["status": 200, "data": ["ok": true]], nil)
                     case "push/pending":
