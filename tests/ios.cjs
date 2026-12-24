@@ -34,6 +34,8 @@ assert.equal(run('pushPreferences.categories.length'),12);
 assert.equal(run('pushPreferences.products.length'),3);
 assert(run('!pushPreferences.newBrand&&pushPreferences.rate'));
 assert.equal(requests.at(-1).body.newBrand,false);
+assert.equal(run('pushPreferences.campaignConsent'),1);
+assert(!('campaignConsent' in requests.at(-1).body));
 assert.doesNotMatch(screen.innerHTML,/Yeni marka kampanyaları|Hangi ürünler için/);
 assert.match(screen.innerHTML,/Kampanya kategorileri[\s\S]*Ürün kategorileri[\s\S]*%50 ve üzeri/);
 for(const [fixture,failed] of [[{pending:true},false],[{unavailable:true},true],[{pending:true},false],[null,false]]){
@@ -487,7 +489,21 @@ assert.equal(run('favorites.size'),1);
 assert(store.get('lmprime-favorites').includes('live'));
 assert(screen.notes.some(note=>note.textContent.includes('Veriler silinemedi')));
 deleteAcknowledged=true;
+const deleteBridge=box.window.webkit.messageHandlers.primeAPI.postMessage;
+let stoppedCount=0;
+run("writeLocal('lmprime-push-subscribed',true)");
+box.window.webkit.messageHandlers.primeAPI.postMessage=async m=>{
+ if(m.path!=='push/sync')return deleteBridge(m);
+ assert.equal(m.body.enabled,false);
+ stoppedCount++;
+ if(stoppedCount===1)return {status:401,data:{}};
+ return {status:200,data:{registered:stoppedCount===2}};
+};
 await run('deleteData()');
+assert.equal(run('favorites.size'),1);
+await run('deleteData()');
+assert.equal(stoppedCount,3);
+box.window.webkit.messageHandlers.primeAPI.postMessage=deleteBridge;
 assert(requests.some(x=>x.path==='delete-account'));
 assert.equal(run('favorites.size'),0);
 

@@ -126,14 +126,15 @@ async function server(path,body){
  };
  const epoch=campaignEpoch,revision=sessionRevision;
  let response=await send();
- if(response.status===401&&(path==='campaigns'||path==='reveal'||path==='feedback'||path==='push/sync')&&epoch===campaignEpoch&&!deleteBusy){
+ const cleanup=path==='push/sync'&&body===pushDefaults;
+ if(response.status===401&&(path==='campaigns'||path==='reveal'||path==='feedback'||path==='push/sync')&&epoch===campaignEpoch&&(!deleteBusy||cleanup)){
   if(revision===sessionRevision){
    if(!sessionRenewal){
     sessionRenewal=server('access',{}).then(()=>{sessionRevision++;}).finally(()=>{sessionRenewal=null;});
    }
    await sessionRenewal;
   }
-  if(epoch===campaignEpoch&&!deleteBusy)response=await send();
+  if(epoch===campaignEpoch&&(!deleteBusy||cleanup))response=await send();
  }
  if(response.status<200||response.status>=300)throw Error(response.data?.error||'İşlem tamamlanamadı.');
  return response.data;
@@ -278,7 +279,12 @@ async function start(freshSession=false){
   if(epoch===campaignEpoch){loadError=true;render();}
  }finally{startupPending=false;}
 }
-async function deleteData(){if(deleteBusy)return;deleteBusy=true;campaignEpoch++;try{await pushSync?.catch(()=>{});await sessionRenewal?.catch(()=>{});const result=await server('delete-account',{});if(result.deleted!==true)throw Error('Silme işlemi doğrulanamadı.');setAnalyticsAllowed(false);favorites.clear();persistFavorites();profilePhotoEpoch++;profilePhotoBusy=false;settingsPhoto=null;settingsName='';profileNameDraft='';feedbackDraft={type:feedbackTypes[0],message:'',email:''};feedbackRequest=null;feedbackSuccess=false;profileMessage='';profileError='';writeLocal('lmprime-photo',null);writeLocal('lmprime-name','');pushPreferences=pushDefaults;pushPermission='';pushMessage='';writeLocal('lmprime-push-v1',pushDefaults);writeLocal('lmprime-push-subscribed',false);campaignFilters=emptyCampaignFilters();selectedCategories=[];navigation.length=0;await start(true);}catch(e){showError('Veriler silinemedi. Tekrar dene.');}finally{deleteBusy=false;}}
+async function deleteData(){if(deleteBusy)return;deleteBusy=true;campaignEpoch++;try{await pushSync?.catch(()=>{});await sessionRenewal?.catch(()=>{});if(pushPreferences.enabled||readLocal('lmprime-push-subscribed',false)){
+ const stopped=await server('push/sync',pushDefaults);
+ if(stopped.registered!==false)throw Error('Bildirim kaydı kaldırılamadı.');
+ pushPreferences=pushDefaults;writeLocal('lmprime-push-v1',pushDefaults);writeLocal('lmprime-push-subscribed',false);
+}
+const result=await server('delete-account',{});if(result.deleted!==true)throw Error('Silme işlemi doğrulanamadı.');setAnalyticsAllowed(false);favorites.clear();persistFavorites();profilePhotoEpoch++;profilePhotoBusy=false;settingsPhoto=null;settingsName='';profileNameDraft='';feedbackDraft={type:feedbackTypes[0],message:'',email:''};feedbackRequest=null;feedbackSuccess=false;profileMessage='';profileError='';writeLocal('lmprime-photo',null);writeLocal('lmprime-name','');pushPreferences=pushDefaults;pushPermission='';pushMessage='';writeLocal('lmprime-push-v1',pushDefaults);writeLocal('lmprime-push-subscribed',false);campaignFilters=emptyCampaignFilters();selectedCategories=[];navigation.length=0;await start(true);}catch(e){showError('Veriler silinemedi. Tekrar dene.');}finally{deleteBusy=false;}}
 root.addEventListener('click',async e=>{const a=e.target.closest('a[href]');if(!a)return;e.preventDefault();if(a.closest('.ps-copydialog')&&current&&couponUnavailable(current)){handleCouponUpdate();return;}const url=website(a.getAttribute('href'));if(!url){showError('Mağaza bağlantısı bulunmuyor.');return;}const id=view==='detail'&&current&&a.closest('[data-detail-id]')?current.id:null;if(id)trackAnalytics('store_click',id);try{const fallback=website(a.dataset.homeFallback);await server('open-external',fallback?{url,fallback}:{url});if(id)trackAnalytics('store_open',id);}catch(e){if(id)trackAnalytics('store_error',id);showError(e.message);}},true);
 setInterval(()=>{if(!loaded||document.hidden)return;if(codeSheetOpen){handleCouponUpdate();return;}const active=offers.filter(o=>!expired(o));if(active.length===offers.length)return;applyCampaignRows(active.map(o=>o.raw));},1000);
 
@@ -985,7 +991,11 @@ async function openContact(path,body,statusId){
 const productCategoryOptions=[['supplements','Gıda Takviyeleri'],['care','Dermokozmetik ve Kişisel Bakım'],['sports','Sporcu Beslenmesi']];
 const pushDefaults={enabled:false,newBrand:false,rate:false,categories:[],products:[],productScope:'selected'};
 const storedPushPreferences=readLocal('lmprime-push-v1',pushDefaults);
-let pushPreferences=storedPushPreferences.enabled?{
+if(storedPushPreferences.enabled&&storedPushPreferences.campaignConsent!==1){
+ writeLocal('lmprime-push-subscribed',true);
+ writeLocal('lmprime-push-v1',pushDefaults);
+}
+let pushPreferences=storedPushPreferences.enabled&&storedPushPreferences.campaignConsent===1?{
  ...storedPushPreferences,newBrand:false,productScope:'selected',
  products:storedPushPreferences.productScope==='selected'||storedPushPreferences.products.length
   ?storedPushPreferences.products:productCategoryOptions.map(([id])=>id)
@@ -1020,7 +1030,7 @@ async function syncPushPreferences(){
  if(pushSync||deleteBusy||!loaded)return pushSync;
  const revision=pushRevision;
  const epoch=campaignEpoch;
- const preferences=pushPreferences;
+ const {campaignConsent,...preferences}=pushPreferences;
  const permissionBefore=pushPermission,messageBefore=pushMessage;
  if(!preferences.enabled&&!readLocal('lmprime-push-subscribed',false))return;
  pushSync=(async()=>{
@@ -1088,7 +1098,7 @@ async function pushAction(action){
   if(!['enabled','rate'].includes(action))return;
   if(action==='enabled'){
    pushPreferences=pushPreferences.enabled?pushDefaults:{
-    enabled:true,newBrand:false,rate:true,productScope:'selected',
+    enabled:true,campaignConsent:1,newBrand:false,rate:true,productScope:'selected',
     categories:cats.slice(1).map(([label])=>label),
     products:productCategoryOptions.map(([id])=>id)
    };
