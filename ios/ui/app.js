@@ -126,14 +126,15 @@ async function server(path,body){
  };
  const epoch=campaignEpoch,revision=sessionRevision;
  let response=await send();
- if(response.status===401&&(path==='campaigns'||path==='reveal'||path==='feedback'||path==='push/sync')&&epoch===campaignEpoch&&!deleteBusy){
+ const cleanup=path==='push/sync'&&body===pushDefaults;
+ if(response.status===401&&(path==='campaigns'||path==='reveal'||path==='feedback'||path==='push/sync')&&epoch===campaignEpoch&&(!deleteBusy||cleanup)){
   if(revision===sessionRevision){
    if(!sessionRenewal){
     sessionRenewal=server('access',{}).then(()=>{sessionRevision++;}).finally(()=>{sessionRenewal=null;});
    }
    await sessionRenewal;
   }
-  if(epoch===campaignEpoch&&!deleteBusy)response=await send();
+  if(epoch===campaignEpoch&&(!deleteBusy||cleanup))response=await send();
  }
  if(response.status<200||response.status>=300)throw Error(response.data?.error||'İşlem tamamlanamadı.');
  return response.data;
@@ -278,7 +279,12 @@ async function start(freshSession=false){
   if(epoch===campaignEpoch){loadError=true;render();}
  }finally{startupPending=false;}
 }
-async function deleteData(){if(deleteBusy)return;deleteBusy=true;campaignEpoch++;try{await sessionRenewal?.catch(()=>{});const result=await server('delete-account',{});if(result.deleted!==true)throw Error('Silme işlemi doğrulanamadı.');setAnalyticsAllowed(false);favorites.clear();persistFavorites();profilePhotoEpoch++;profilePhotoBusy=false;settingsPhoto=null;settingsName='';profileNameDraft='';feedbackDraft={type:feedbackTypes[0],message:'',email:''};feedbackRequest=null;feedbackSuccess=false;profileMessage='';profileError='';writeLocal('lmprime-photo',null);writeLocal('lmprime-name','');pushPreferences=pushDefaults;pushPermission='';pushMessage='';writeLocal('lmprime-push-v1',pushDefaults);writeLocal('lmprime-push-subscribed',false);campaignFilters=emptyCampaignFilters();selectedCategories=[];navigation.length=0;await start(true);}catch(e){showError('Veriler silinemedi. Tekrar dene.');}finally{deleteBusy=false;}}
+async function deleteData(){if(deleteBusy)return;deleteBusy=true;campaignEpoch++;try{await pushSync?.catch(()=>{});await sessionRenewal?.catch(()=>{});if(pushPreferences.enabled||readLocal('lmprime-push-subscribed',false)){
+ const stopped=await server('push/sync',pushDefaults);
+ if(stopped.registered!==false)throw Error('Bildirim kaydı kaldırılamadı.');
+ pushPreferences=pushDefaults;writeLocal('lmprime-push-v1',pushDefaults);writeLocal('lmprime-push-subscribed',false);
+}
+const result=await server('delete-account',{});if(result.deleted!==true)throw Error('Silme işlemi doğrulanamadı.');setAnalyticsAllowed(false);favorites.clear();persistFavorites();profilePhotoEpoch++;profilePhotoBusy=false;settingsPhoto=null;settingsName='';profileNameDraft='';feedbackDraft={type:feedbackTypes[0],message:'',email:''};feedbackRequest=null;feedbackSuccess=false;profileMessage='';profileError='';writeLocal('lmprime-photo',null);writeLocal('lmprime-name','');pushPreferences=pushDefaults;pushPermission='';pushMessage='';writeLocal('lmprime-push-v1',pushDefaults);writeLocal('lmprime-push-subscribed',false);campaignFilters=emptyCampaignFilters();selectedCategories=[];navigation.length=0;await start(true);}catch(e){showError('Veriler silinemedi. Tekrar dene.');}finally{deleteBusy=false;}}
 root.addEventListener('click',async e=>{const a=e.target.closest('a[href]');if(!a)return;e.preventDefault();if(a.closest('.ps-copydialog')&&current&&couponUnavailable(current)){handleCouponUpdate();return;}const url=website(a.getAttribute('href'));if(!url){showError('Mağaza bağlantısı bulunmuyor.');return;}const id=view==='detail'&&current&&a.closest('[data-detail-id]')?current.id:null;if(id)trackAnalytics('store_click',id);try{const fallback=website(a.dataset.homeFallback);await server('open-external',fallback?{url,fallback}:{url});if(id)trackAnalytics('store_open',id);}catch(e){if(id)trackAnalytics('store_error',id);showError(e.message);}},true);
 setInterval(()=>{if(!loaded||document.hidden)return;if(codeSheetOpen){handleCouponUpdate();return;}const active=offers.filter(o=>!expired(o));if(active.length===offers.length)return;applyCampaignRows(active.map(o=>o.raw));},1000);
 
@@ -985,7 +991,11 @@ async function openContact(path,body,statusId){
 const productCategoryOptions=[['supplements','Gıda Takviyeleri'],['care','Dermokozmetik ve Kişisel Bakım'],['sports','Sporcu Beslenmesi']];
 const pushDefaults={enabled:false,newBrand:false,rate:false,categories:[],products:[],productScope:'selected'};
 const storedPushPreferences=readLocal('lmprime-push-v1',pushDefaults);
-let pushPreferences=storedPushPreferences.enabled?{
+if(storedPushPreferences.enabled&&storedPushPreferences.campaignConsent!==1){
+ writeLocal('lmprime-push-subscribed',true);
+ writeLocal('lmprime-push-v1',pushDefaults);
+}
+let pushPreferences=storedPushPreferences.enabled&&storedPushPreferences.campaignConsent===1?{
  ...storedPushPreferences,newBrand:false,productScope:'selected',
  products:storedPushPreferences.productScope==='selected'||storedPushPreferences.products.length
   ?storedPushPreferences.products:productCategoryOptions.map(([id])=>id)
@@ -996,7 +1006,7 @@ const refreshPushPage=()=>{if(pushViews.includes(view))render();};
 function pushRow(key,label,glyph,{description='',value=false,summary}={}){
  const control=summary===undefined?'role="switch" aria-checked="'+value+'"':'';
  const tail=summary===undefined?'<span class="ps-push-switch" aria-hidden="true"></span>':'<span class="ps-push-tail">'+esc(summary)+icon('chevron-right')+'</span>';
- return '<button type="button" class="ps-push-row" data-push="'+esc(key)+'" '+control+' '+(summary===undefined&&(key==='enabled'?pushBusy:!pushPreferences.enabled)?'disabled':'')+'>'+settingIcon(glyph)+'<span class="ps-push-copy"><strong>'+esc(label)+'</strong>'+(description?'<small>'+esc(description)+'</small>':'')+'</span>'+tail+'</button>';
+ return '<button type="button" class="ps-push-row" data-push="'+esc(key)+'" '+control+(key==='enabled'?' aria-describedby="push-consent"':'')+' '+(summary===undefined&&(key==='enabled'?pushBusy:!pushPreferences.enabled)?'disabled':'')+'>'+settingIcon(glyph)+'<span class="ps-push-copy"><strong>'+esc(label)+'</strong>'+(description?'<small>'+esc(description)+'</small>':'')+'</span>'+tail+'</button>';
 }
 const pushCard=body=>'<div class="ps-push-card">'+body+'</div>';
 function pushPage(){
@@ -1006,11 +1016,12 @@ function pushPage(){
   const key=product?'products':'categories';
   return '<div class="ps-push-heading"><h2>'+(product?'Ürün alanları':'Kampanya türleri')+'</h2><small>'+pushPreferences[key].length+' / '+items.length+' seçili</small></div><div class="ps-push-card ps-push-list">'+items.map(([id,label,glyph])=>pushRow(key+':'+id,label,glyph,{value:pushPreferences[key].includes(id)})).join('')+'</div>';
  }
- const master=pushCard(pushRow('enabled','Bildirimleri al','bell',{value:pushPreferences.enabled}));
+ const consent=pushPreferences.enabled?'Kampanya ve indirim bildirimlerini buradan kapatabilirsin.':'Açtığında kampanya ve promosyon bildirimleri almayı kabul edersin. Başlangıçta tüm kategoriler ve %50 ve üzeri seçeneği açıktır. Tercihlerini değiştirebilir veya bildirimleri buradan kapatabilirsin.';
+ const master=pushCard(pushRow('enabled','Bildirimleri al','bell',{value:pushPreferences.enabled}))+'<p class="ps-push-hint" id="push-consent">'+consent+'</p>';
  const denied=pushPermission==='denied'?pushCard('<div class="ps-push-notice"><strong>Cihazda bildirim izni kapalı</strong><p class="ps-push-hint">Bildirim alabilmek için Ayarlar’dan Prime’a izin ver.</p><button type="button" class="ps-profilesave" data-push="settings">Ayarları aç</button></div>'):'';
  const criteria=pushCard(pushRow('openCategories','Kampanya kategorileri','tags',{description:'Hangi kampanya türlerinden haberdar olacağını seç.',summary:pushPreferences.categories.length+'/12'})
   +pushRow('openProducts','Ürün kategorileri','shopping-basket',{description:'Bildirim almak istediğin ürün alanlarını seç.',summary:pushPreferences.products.length+'/3'})
-  +pushRow('rate','%50 ve üzeri','badge-percent',{description:'İndirim oranı doğrulanan kampanyalar.',value:pushPreferences.rate}));
+  +pushRow('rate','%50 ve üzeri','badge-percent',{description:'Seçtiğin ürünlerde, kampanya türünden bağımsız olarak en az %50 indirim.',value:pushPreferences.rate}));
  return master+denied+'<div class="ps-push-heading"><h2>Ne zaman bildirim alacağım?</h2></div>'+criteria
   +'<p class="ps-push-hint" role="status" '+(pushMessage?'':'hidden')+'>'+esc(pushMessage)+'</p>'
   +(pushMessage?'<button type="button" class="text-link" data-push="retry">Tekrar dene</button>':'');
@@ -1019,11 +1030,12 @@ async function syncPushPreferences(){
  if(pushSync||deleteBusy||!loaded)return pushSync;
  const revision=pushRevision;
  const epoch=campaignEpoch;
- const preferences=pushPreferences;
+ const {campaignConsent,...preferences}=pushPreferences;
  const permissionBefore=pushPermission,messageBefore=pushMessage;
  if(!preferences.enabled&&!readLocal('lmprime-push-subscribed',false))return;
  pushSync=(async()=>{
   try{
+   if(preferences.enabled)writeLocal('lmprime-push-subscribed',true);
    const result=await server('push/sync',preferences);
    if(epoch!==campaignEpoch)return;
    if(result.permission)pushPermission=result.permission;
@@ -1086,7 +1098,7 @@ async function pushAction(action){
   if(!['enabled','rate'].includes(action))return;
   if(action==='enabled'){
    pushPreferences=pushPreferences.enabled?pushDefaults:{
-    enabled:true,newBrand:false,rate:true,productScope:'selected',
+    enabled:true,campaignConsent:1,newBrand:false,rate:true,productScope:'selected',
     categories:cats.slice(1).map(([label])=>label),
     products:productCategoryOptions.map(([id])=>id)
    };
@@ -1212,15 +1224,20 @@ const settingsTerms = `<h1>Prime Kullanıcı Sözleşmesi</h1>
 <h2>İletişim</h2>
 <p>Destek ve talepler için marka@literaturmasasi.com adresine yazabilirsin.</p>`;
 const settingsPrivacy = `<h1>Prime Gizlilik Bilgilendirmesi</h1>
-<p>Son güncelleme: 15.12.2026</p>
+<p>Son güncelleme: 24.12.2026</p>
 <p>Veri sorumlusu Doğukan Paçacı’dır. İletişim adresi marka@literaturmasasi.com.</p>
 <p><a href="https://literaturmasasi.com/prime/gizlilik">Gizlilik politikasını web sitesinde aç</a></p>
 <h2>Hizmet ve güvenlik</h2>
 <p>Kurulum kimliği ve teknik oturum anahtarı, talep ettiğin hizmeti sunmak için otomatik oluşturulur (KVKK m. 5/2-c). Oturum anahtarı iOS Keychain’de, özeti sunucuda tutulur. Oturum en fazla 30 gün geçerlidir ve gerekirse yenilenir. Ağ adresi, kötüye kullanımı önlemek için KVKK m. 5/2-f kapsamındaki meşru menfaat uyarınca otomatik işlenir. Güvenlik sayaçları özet anahtarlarla tutulur.</p>
+<h2>Fotoğrafla Ara</h2>
+<p>İstersen kamerayla fotoğraf çekebilir veya galerinden bir görsel seçebilirsin. Prime, Apple Vision ile ambalajdaki yazıyı cihazında okur ve markayı eşleştirir. Bu aramada görsel ve okunan metin Prime sunucusuna gönderilmez. Kampanya listesini yenilemek için internet kullanılır. Sonuçlar markaya aittir. Ürünün kampanyaya dahil olup olmadığını koşullardan kontrol edebilirsin.</p>
+<h2>Kampanya bildirimleri</h2>
+<p>Bildirimler isteğe bağlıdır. İzin verdiğinde Prime, Apple’ın bildirim belirtecini (APNs), kurulum kimliğini ve kategori ve indirim tercihlerini teknik oturumunla birlikte Prime sunucusuna iletir. Prime, seçimine uygun kampanyaları Apple’ın bildirim hizmeti üzerinden gönderir ve yinelenen gönderimleri önlemek için teslim kayıtları tutar.</p>
+<p>Profil → Bildirimler bölümünde kapattığında, sunucuyla eşitleme tamamlanınca bu kurulumun bildirim kaydı, tercihleri ve ilgili teslim kayıtları silinir. Bağlantı hatasında tekrar dene. Verilerimi sil işlemi de oturumuna bağlı bildirim kayıtlarını kaldırır. Bildirim izni olmadan kampanyaları inceleyebilirsin.</p>
 <h2>Geri bildirim ve hak talepleri</h2>
 <p>Elektronik formdan gönderdiğin mesaj, konu ve varsa e-posta adresi talebini incelemek ve yanıtlamak için işlenir (KVKK m. 5/2-f). KVKK kapsamındaki başvuruların kaydı ve yanıtlanması hukuki yükümlülüğe dayanır (KVKK m. 5/2-ç). Bilgi, düzeltme ve silme taleplerini marka@literaturmasasi.com adresine iletebilirsin.</p>
 <h2>Cihazdaki bilgiler ve silme</h2>
-<p>Favoriler, isteğe bağlı profil ismi ve fotoğrafı cihazda saklanır. Profil → Verilerimi sil, cihazdaki Prime verilerini ve sunucudaki teknik oturumu siler. Ayrı gönderilmiş destek mesajları, güvenlik sayaçları ve daha önce gönderilmiş takma adlı istatistikler bu işlemle silinmez.</p>
+<p>Favoriler, isteğe bağlı profil ismi ve fotoğrafı cihazda saklanır. Profil → Verilerimi sil, cihazdaki Prime verilerini, sunucudaki teknik oturumu ve bağlı bildirim kayıtlarını siler. Ayrı gönderilmiş destek mesajları, güvenlik sayaçları ve daha önce gönderilmiş takma adlı istatistikler bu işlemle silinmez.</p>
 <p>Kullanım analitiği ayrı açık rızana dayanır (KVKK m. 5/1). İzni kapattığında yeni olay gönderimi durur ve gönderilmeyi bekleyen olaylar cihazdan kaldırılır. Saklama süreleri, hizmet sağlayıcılar ve diğer hakların için web sitesindeki politikaya bakabilirsin.</p>`;
 
 // iOS WKWebView can collapse percentage-sized media inside a flex button.
