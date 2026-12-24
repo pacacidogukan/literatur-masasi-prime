@@ -11,10 +11,10 @@ vm.createContext(box);vm.runInContext(fs.readFileSync('ios/ui/artwork-contract.j
 (async()=>{await new Promise(r=>setImmediate(r));assert.equal(run('loaded'),true);assert.equal(run('offers.length'),2);
 assert.deepEqual(requests.filter(x=>['me','campaigns','access'].includes(x.path)).map(x=>x.path),['campaigns','access','campaigns']);
 // Use the real settings actions with native permission and sync responses.
-let pushFixture=null;
+let pushFixture=null,permissionFixture='authorized';
 const previousBridge=box.window.webkit.messageHandlers.primeAPI.postMessage;
 box.window.webkit.messageHandlers.primeAPI.postMessage=async message=>{
- if(message.path==='push/enable')return {status:200,data:{permission:'authorized'}};
+ if(message.path==='push/enable'||message.path==='push/state')return {status:200,data:{permission:permissionFixture}};
  if(message.path==='push/sync'){
   requests.push(message);
   if(pushFixture)return {status:200,data:pushFixture};
@@ -38,6 +38,21 @@ assert.equal(run('pushPreferences.campaignConsent'),1);
 assert(!('campaignConsent' in requests.at(-1).body));
 assert.doesNotMatch(screen.innerHTML,/Yeni marka kampanyaları|Hangi ürünler için/);
 assert.match(screen.innerHTML,/Kampanya kategorileri[\s\S]*Ürün kategorileri[\s\S]*%50 ve üzeri/);
+const savedPreferences=run('JSON.stringify(pushPreferences)');
+permissionFixture='notDetermined';
+await run('refreshPushPermission()');
+assert.match(screen.innerHTML,/data-push="authorize"/);
+assert.doesNotMatch(screen.innerHTML,/data-push="retry"/);
+permissionFixture='denied';
+await run("pushAction('authorize')");
+assert.match(screen.innerHTML,/data-push="settings"/);
+permissionFixture='notDetermined';
+await run('refreshPushPermission()');
+permissionFixture='authorized';
+await run("pushAction('authorize')");
+assert.equal(run('JSON.stringify(pushPreferences)'),savedPreferences);
+assert.doesNotMatch(screen.innerHTML,/data-push="authorize"|data-push="settings"/);
+assert.equal(requests.at(-1).body.enabled,true);
 for(const [fixture,failed] of [[{pending:true},false],[{unavailable:true},true],[{pending:true},false],[null,false]]){
  pushFixture=fixture;
  await run("pushAction('retry')");

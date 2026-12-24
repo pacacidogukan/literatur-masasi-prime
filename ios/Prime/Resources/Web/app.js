@@ -1018,11 +1018,13 @@ function pushPage(){
  }
  const consent=pushPreferences.enabled?'Kampanya ve indirim bildirimlerini buradan kapatabilirsin.':'Açtığında kampanya ve promosyon bildirimleri almayı kabul edersin. Başlangıçta tüm kategoriler ve %50 ve üzeri seçeneği açıktır. Tercihlerini değiştirebilir veya bildirimleri buradan kapatabilirsin.';
  const master=pushCard(pushRow('enabled','Bildirimleri al','bell',{value:pushPreferences.enabled}))+'<p class="ps-push-hint" id="push-consent">'+consent+'</p>';
+ const needsPermission=pushPreferences.enabled&&pushPermission==='notDetermined';
+ const request=needsPermission?pushCard('<div class="ps-push-notice"><strong>Bildirim izni gerekiyor</strong><p class="ps-push-hint">Tercihlerin kayıtlı. Bu cihazda bildirim almak için izin ver.</p><button type="button" class="ps-profilesave" data-push="authorize" '+(pushBusy?'disabled':'')+'>İzin iste</button></div>'):'';
  const denied=pushPermission==='denied'?pushCard('<div class="ps-push-notice"><strong>Cihazda bildirim izni kapalı</strong><p class="ps-push-hint">Bildirim alabilmek için Ayarlar’dan Prime’a izin ver.</p><button type="button" class="ps-profilesave" data-push="settings">Ayarları aç</button></div>'):'';
  const criteria=pushCard(pushRow('openCategories','Kampanya kategorileri','tags',{description:'Hangi kampanya türlerinden haberdar olacağını seç.',summary:pushPreferences.categories.length+'/12'})
   +pushRow('openProducts','Ürün kategorileri','shopping-basket',{description:'Bildirim almak istediğin ürün alanlarını seç.',summary:pushPreferences.products.length+'/3'})
   +pushRow('rate','%50 ve üzeri','badge-percent',{description:'Seçtiğin ürünlerde, kampanya türünden bağımsız olarak en az %50 indirim.',value:pushPreferences.rate}));
- return master+denied+'<div class="ps-push-heading"><h2>Ne zaman bildirim alacağım?</h2></div>'+criteria
+ return master+request+denied+'<div class="ps-push-heading"><h2>Ne zaman bildirim alacağım?</h2></div>'+criteria
   +'<p class="ps-push-hint" role="status" '+(pushMessage?'':'hidden')+'>'+esc(pushMessage)+'</p>'
   +(pushMessage?'<button type="button" class="text-link" data-push="retry">Tekrar dene</button>':'');
 }
@@ -1045,7 +1047,7 @@ async function syncPushPreferences(){
   finally{
    pushSync=null;
    if(epoch===campaignEpoch){
-    if(view==='notifications'&&(permissionBefore==='denied')!==(pushPermission==='denied'))refreshPushPage();
+    if(view==='notifications'&&permissionBefore!==pushPermission)refreshPushPage();
     else if(view==='notifications'&&messageBefore!==pushMessage){
      const status=screen.querySelector('.ps-push-hint[role="status"]');
      const retry=screen.querySelector('[data-push="retry"]');
@@ -1063,7 +1065,7 @@ async function syncPushPreferences(){
  return pushSync;
 }
 async function refreshPushPermission(){
- try{const result=await server('push/state');const wasDenied=pushPermission==='denied';pushPermission=result.permission;if(view==='notifications'&&wasDenied!==(pushPermission==='denied'))refreshPushPage();}
+ try{const result=await server('push/state');const previous=pushPermission;pushPermission=result.permission;if(view==='notifications'&&previous!==pushPermission)refreshPushPage();}
  catch{/* Leave the previous status until the next application activation. */}
 }
 async function pushAction(action){
@@ -1078,7 +1080,9 @@ async function pushAction(action){
   navigation.push(capturePage());view=action==='openCategories'?'notificationCategories':'notificationProducts';render();screen.scrollTop=0;return;
  }
  if(action!=='enabled'&&!pushPreferences.enabled)return;
- if(action==='enabled'&&!pushPreferences.enabled){
+ const restoring=action==='authorize';
+ if(restoring&&pushPermission!=='notDetermined')return;
+ if(restoring||(action==='enabled'&&!pushPreferences.enabled)){
   if(pushBusy)return;
   const epoch=campaignEpoch;
   pushBusy=true;pushMessage='';refreshPushPage();
@@ -1086,6 +1090,7 @@ async function pushAction(action){
   catch{pushMessage='Bildirim izni kontrol edilemedi.';return;}
   finally{pushBusy=false;refreshPushPage();}
   if(pushPermission!=='authorized'||epoch!==campaignEpoch)return;
+  if(restoring){++pushRevision;await syncPushPreferences();return;}
  }
  const split=action.indexOf(':');
  if(split>0){
@@ -1129,7 +1134,7 @@ async function openPushCampaign(){
   // Retain the native pending ID for the next foreground refresh if the catalogue is unavailable.
  }finally{pushOpening=false;}
 }
-document.addEventListener('prime-push-token',()=>{if(loaded)void syncPushPreferences();});
+document.addEventListener('prime-push-token',()=>{if(loaded){++pushRevision;void syncPushPreferences();}});
 document.addEventListener('prime-push-open',()=>{if(loaded)void openPushCampaign();});
 document.addEventListener('prime-foreground',()=>{if(loaded){void refreshPushPermission();void syncPushPreferences();void openPushCampaign();}});
 
