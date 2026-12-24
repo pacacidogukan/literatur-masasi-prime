@@ -25,6 +25,9 @@ box.window.webkit.messageHandlers.primeAPI.postMessage=async message=>{
 run("view='notifications';render()");
 assert.doesNotMatch(screen.innerHTML,/Değişiklikler otomatik kaydedilir|Bildirim almak için bir kriter seç/);
 assert.match(screen.innerHTML,/Ne zaman bildirim alacağım\?/);
+assert.match(screen.innerHTML,/aria-describedby="push-consent"/);
+assert.match(screen.innerHTML,/kampanya ve promosyon bildirimleri almayı kabul edersin/);
+assert.match(run('settingsPrivacy'),/Apple Vision[\s\S]*APNs[\s\S]*teslim kayıtları silinir/);
 await run("pushAction('enabled')");
 await run('pushSync');
 assert.equal(run('pushPreferences.categories.length'),12);
