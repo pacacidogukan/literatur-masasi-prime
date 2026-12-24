@@ -288,6 +288,15 @@ final class PrimeFlowTests: XCTestCase {
         tap("Geri")
         let productCategories = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ürün kategorileri")).firstMatch
         XCTAssertTrue(productCategories.waitForExistence(timeout: 10))
+        let discount = web.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "%50 ve üzeri")).firstMatch
+        XCTAssertTrue(discount.waitForExistence(timeout: 10))
+        XCTAssertFalse(web.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Yeni marka kampanyaları")).firstMatch.exists)
+        XCTAssertFalse(web.staticTexts["Hangi ürünler için?"].exists)
+        let first = campaignCategories.frame, second = productCategories.frame, third = discount.frame
+        XCTAssertEqual(first.height, second.height, accuracy: 1)
+        XCTAssertEqual(second.height, third.height, accuracy: 1)
+        XCTAssertEqual(first.maxY, second.minY, accuracy: 1)
+        XCTAssertEqual(second.maxY, third.minY, accuracy: 1)
         productCategories.tap()
         XCTAssertEqual(web.switches.count, 3)
 

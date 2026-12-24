@@ -11,11 +11,13 @@ vm.createContext(box);vm.runInContext(fs.readFileSync('ios/ui/artwork-contract.j
 (async()=>{await new Promise(r=>setImmediate(r));assert.equal(run('loaded'),true);assert.equal(run('offers.length'),2);
 assert.deepEqual(requests.filter(x=>['me','campaigns','access'].includes(x.path)).map(x=>x.path),['campaigns','access','campaigns']);
 // Use the real settings actions with native permission and sync responses.
+let pushFixture=null;
 const previousBridge=box.window.webkit.messageHandlers.primeAPI.postMessage;
 box.window.webkit.messageHandlers.primeAPI.postMessage=async message=>{
  if(message.path==='push/enable')return {status:200,data:{permission:'authorized'}};
  if(message.path==='push/sync'){
   requests.push(message);
+  if(pushFixture)return {status:200,data:pushFixture};
   return {status:200,data:{registered:message.body.enabled,permission:'authorized'}};
  }
  return previousBridge(message);
@@ -27,7 +29,18 @@ await run("pushAction('enabled')");
 await run('pushSync');
 assert.equal(run('pushPreferences.categories.length'),12);
 assert.equal(run('pushPreferences.products.length'),3);
-assert(run('pushPreferences.newBrand&&pushPreferences.rate'));
+assert(run('!pushPreferences.newBrand&&pushPreferences.rate'));
+assert.equal(requests.at(-1).body.newBrand,false);
+assert.doesNotMatch(screen.innerHTML,/Yeni marka kampanyaları|Hangi ürünler için/);
+assert.match(screen.innerHTML,/Kampanya kategorileri[\s\S]*Ürün kategorileri[\s\S]*%50 ve üzeri/);
+for(const [fixture,failed] of [[{pending:true},false],[{unavailable:true},true],[{pending:true},false],[null,false]]){
+ pushFixture=fixture;
+ await run("pushAction('retry')");
+ run('render()');
+ assert.equal(screen.innerHTML.includes('data-push="retry"'),failed);
+ assert.equal(screen.innerHTML.includes('Bildirim ayarları güncellenemedi.'),failed);
+ assert.doesNotMatch(screen.innerHTML,/kaydı bekleniyor/);
+}
 assert.equal(requests.at(-1).body.productScope,'selected');
 for(const id of ['supplements','care','sports'])await run("pushAction('products:"+id+"')");
 await run('pushSync');

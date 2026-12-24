@@ -986,7 +986,7 @@ const productCategoryOptions=[['supplements','Gıda Takviyeleri'],['care','Dermo
 const pushDefaults={enabled:false,newBrand:false,rate:false,categories:[],products:[],productScope:'selected'};
 const storedPushPreferences=readLocal('lmprime-push-v1',pushDefaults);
 let pushPreferences=storedPushPreferences.enabled?{
- ...storedPushPreferences,productScope:'selected',
+ ...storedPushPreferences,newBrand:false,productScope:'selected',
  products:storedPushPreferences.productScope==='selected'||storedPushPreferences.products.length
   ?storedPushPreferences.products:productCategoryOptions.map(([id])=>id)
 }:pushDefaults;
@@ -1009,10 +1009,9 @@ function pushPage(){
  const master=pushCard(pushRow('enabled','Bildirimleri al','bell',{value:pushPreferences.enabled}));
  const denied=pushPermission==='denied'?pushCard('<div class="ps-push-notice"><strong>Cihazda bildirim izni kapalı</strong><p class="ps-push-hint">Bildirim alabilmek için Ayarlar’dan Prime’a izin ver.</p><button type="button" class="ps-profilesave" data-push="settings">Ayarları aç</button></div>'):'';
  const criteria=pushCard(pushRow('openCategories','Kampanya kategorileri','tags',{description:'Hangi kampanya türlerinden haberdar olacağını seç.',summary:pushPreferences.categories.length+'/12'})
-  +pushRow('newBrand','Yeni marka kampanyaları','shopping-bag',{description:'Seçtiğin ürün alanlarında yeni kampanya yayınlandığında.',value:pushPreferences.newBrand})
+  +pushRow('openProducts','Ürün kategorileri','shopping-basket',{description:'Bildirim almak istediğin ürün alanlarını seç.',summary:pushPreferences.products.length+'/3'})
   +pushRow('rate','%50 ve üzeri','badge-percent',{description:'İndirim oranı doğrulanan kampanyalar.',value:pushPreferences.rate}));
- const products=pushCard(pushRow('openProducts','Ürün kategorileri','shopping-basket',{description:'Bildirim almak istediğin ürün alanlarını seç.',summary:pushPreferences.products.length+'/3'}));
- return master+denied+'<div class="ps-push-heading"><h2>Ne zaman bildirim alacağım?</h2></div>'+criteria+'<div class="ps-push-heading"><h2>Hangi ürünler için?</h2></div>'+products
+ return master+denied+'<div class="ps-push-heading"><h2>Ne zaman bildirim alacağım?</h2></div>'+criteria
   +'<p class="ps-push-hint" role="status" '+(pushMessage?'':'hidden')+'>'+esc(pushMessage)+'</p>'
   +(pushMessage?'<button type="button" class="text-link" data-push="retry">Tekrar dene</button>':'');
 }
@@ -1029,8 +1028,8 @@ async function syncPushPreferences(){
    if(epoch!==campaignEpoch)return;
    if(result.permission)pushPermission=result.permission;
    if(typeof result.registered==='boolean')writeLocal('lmprime-push-subscribed',result.registered);
-   pushMessage=result.pending?'Cihaz bildirim kaydı bekleniyor.':(result.unavailable?'Cihaz bildirim kaydı yapılamadı.':'');
-  }catch{if(epoch===campaignEpoch)pushMessage='Bildirim tercihleri eşitlenemedi.';}
+   pushMessage=result.unavailable?'Bildirim ayarları güncellenemedi.':'';
+  }catch{if(epoch===campaignEpoch)pushMessage='Bildirim ayarları güncellenemedi.';}
   finally{
    pushSync=null;
    if(epoch===campaignEpoch){
@@ -1056,8 +1055,10 @@ async function refreshPushPermission(){
  catch{/* Leave the previous status until the next application activation. */}
 }
 async function pushAction(action){
- if(action==='settings'){try{await server('push/settings');}catch{pushMessage='Ayarlar açılamadı.';refreshPushPage();}return;}
+ if(action==='settings'){try{await server('push/settings');pushMessage='';refreshPushPage();}catch{pushMessage='Ayarlar açılamadı.';refreshPushPage();}return;}
  if(action==='retry'){
+  if(pushMessage==='Ayarlar açılamadı.')return pushAction('settings');
+  if(!pushPreferences.enabled&&pushMessage==='Bildirim izni kontrol edilemedi.')return pushAction('enabled');
   try{if(pushPreferences.enabled)await server('push/enable');}catch{/* The next sync reports the connection state. */}
   await syncPushPreferences();return;
  }
@@ -1068,9 +1069,9 @@ async function pushAction(action){
  if(action==='enabled'&&!pushPreferences.enabled){
   if(pushBusy)return;
   const epoch=campaignEpoch;
-  pushBusy=true;refreshPushPage();
+  pushBusy=true;pushMessage='';refreshPushPage();
   try{const result=await server('push/enable');if(epoch!==campaignEpoch)return;pushPermission=result.permission;}
-  catch{pushMessage='Bildirim izni kontrol edilemedi.';}
+  catch{pushMessage='Bildirim izni kontrol edilemedi.';return;}
   finally{pushBusy=false;refreshPushPage();}
   if(pushPermission!=='authorized'||epoch!==campaignEpoch)return;
  }
@@ -1082,10 +1083,10 @@ async function pushAction(action){
   if(selection.has(value))selection.delete(value);else selection.add(value);
   pushPreferences={...pushPreferences,[key]:[...selection]};
  }else{
-  if(!['enabled','newBrand','rate'].includes(action))return;
+  if(!['enabled','rate'].includes(action))return;
   if(action==='enabled'){
    pushPreferences=pushPreferences.enabled?pushDefaults:{
-    enabled:true,newBrand:true,rate:true,productScope:'selected',
+    enabled:true,newBrand:false,rate:true,productScope:'selected',
     categories:cats.slice(1).map(([label])=>label),
     products:productCategoryOptions.map(([id])=>id)
    };
