@@ -38,19 +38,24 @@ console.log('PASS: receipt deduplication, read-on-open, persistence, filter, una
 // Simulate a tap from the lock screen and a later foreground redelivery of its event.
 {
  const apns=box.window.webkit.messageHandlers.primeAPI,original=apns.postMessage;
- const consumed=[];
+ let feedCalls=0;const consumed=[];
  let message={campaignId:'live',event:'first',receipts};
  apns.postMessage=async({path,body})=>{
   if(path==='push/pending')return {status:200,data:message};
   if(path==='push/consumed'){consumed.push(body.event);return {status:200,data:{ok:true}}}
-  if(path==='campaigns')return {status:200,data:{campaigns:rows}};
+  if(path==='campaigns'){feedCalls++;return {status:200,data:{campaigns:rows}};}
   throw Error(path);
  };
  await run('openPushCampaign()');
  assert.equal(run('view'),'detail');assert.equal(run('unreadCount()'),2);assert.equal(consumed[0],'first');
  await run('openPushCampaign()');assert.equal(run('unreadCount()'),2);
+ assert.ok(feedCalls<=1,'Reuse the fresh catalogue on repeated notification opens');
  message.event='last';await run('openPushCampaign()');assert.equal(run('unreadCount()'),1);
  message={receipts};await run('openPushCampaign()');assert.equal(run('unreadCount()'),1);
+ run("receiveInbox(Array.from({length:500},(_,i)=>({id:'batch'+i,campaign:'live',at:i+1})))");
+ assert.equal(run("inboxPage().split('data-inbox-id=').length-1"),30);
+ assert.match(run("inboxPage()"),/data-inbox-more/);
+ run("markInbox(null)");assert.equal(run('unreadCount()'),0);
  apns.postMessage=original;
  run("inbox=[];writeLocal(inboxReadKey,[]);navigation.length=0;view='home';current=null;render()");
  console.log('PASS: notification tap, duplicate replay, same-campaign reminder, foreground refresh');
@@ -802,10 +807,30 @@ assert.equal(run("identifyPhoto('LA ROCHE-POSAY Cicaplast',[])"),'La Roche Posay
 assert.equal(run("identifyPhoto('CERAVE',[])"),'CeraVe');
 assert.equal(run("identifyPhoto('BIODERMA 250 ml',[])"),'Bioderma');
 assert.equal(run("identifyPhoto('biodermatics',[])"),'');
+assert.equal(run("identifyPhoto('ESTEELAUDER', [{brand:'Estée Lauder'}])"),'Estée Lauder');
+assert.equal(run("identifyPhoto('V I C H Y 50ml',[])"),'Vichy');
+assert.equal(run("identifyPhoto('KIEHLS', [{brand:'Kiehl’s'}])"),'Kiehl’s');
+assert.equal(run("identifyPhoto('ESTEELAUDER VICHY', [{brand:'Estée Lauder'}])"),'');
 assert.equal(run("identifyPhoto('Vichy and Clinique',[])"),'');
 const photoFixture={...rows[0],id:'photo-brand',name:'Bioderma',offer:'Bioderma marka kampanyası',expires:0};
 const originalBridge=bridge.postMessage;
 let completePhoto;
+bridge.postMessage=message=>message.path==='scan/gallery'?new Promise(done=>{completePhoto=done}):originalBridge(message);
+let failFeed=true;
+bridge.postMessage=async message=>{
+ if(message.path==='scan/gallery')return {status:200,data:{state:'read',text:'NEWBRAND'}};
+ if(message.path==='campaigns'){
+  if(failFeed)throw Error('offline');
+  return {status:200,data:{campaigns:[...rows,{...photoFixture,name:'New Brand'}]}};
+ }
+ return originalBridge(message);
+};
+run("scanFeedAt=0");await run("scanAction('gallery')");
+assert.equal(run("scanState"),'offline');
+failFeed=false;await run("scanAction('retry')");
+assert.equal(run("view"),'brand');assert.equal(run("brand"),'New Brand');
+assert.equal(run("scanTranscript"),null);
+run("restorePage(navigation.pop())");
 bridge.postMessage=message=>message.path==='scan/gallery'?new Promise(done=>{completePhoto=done}):originalBridge(message);
 const pendingPhoto=run("scanAction('gallery')");
 const samePage=screen.innerHTML;
