@@ -418,7 +418,7 @@ async function scanAction(op){
 }
 function header(){
  return `<header class="ps-homeheader">
-  <div class="ps-homebrand"><span class="ps-wordmark">Prime</span>${scanEntry}<button type="button" data-view="settings" aria-label="Profili aç">${icon('user-round')}${inboxBadge()}</button></div>
+  <div class="ps-homebrand"><span class="ps-wordmark">Prime</span>${scanEntry}<button type="button" data-view="settings" aria-label="Profili aç" ${unreadCount()?'aria-describedby="ps-profile-unread"':''}>${icon('user-round')}${inboxBadge(true)}</button></div>
   <button type="button" class="ps-homehero" data-home-all="1">
    <strong>Öne çıkan Prime fırsatları</strong>
    <span>Seçili markaların kampanyalarını keşfet.</span>
@@ -1004,9 +1004,9 @@ let pushPermission='',pushMessage='',pushBusy=false,pushRevision=0,pushSync=null
 const inboxReadKey='lmprime-inbox-read-v1';
 let inbox=[],inboxOnly=false,pushAgain=false;
 const unreadCount=()=>inbox.reduce((total,item)=>total+Number(!item.read),0);
-function inboxBadge(){
+function inboxBadge(profile=false){
  const count=unreadCount();
- return count?'<b class="ps-inbox-count" aria-label="'+count+' okunmamış bildirim">'+count+'</b>':'';
+ return count?'<b '+(profile?'id="ps-profile-unread" ':'')+'class="ps-inbox-count" aria-label="'+count+' okunmamış bildirim">'+count+'</b>':'';
 }
 function receiveInbox(items){
  if(!Array.isArray(items))return;

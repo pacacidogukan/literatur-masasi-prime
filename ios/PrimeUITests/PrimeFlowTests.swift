@@ -66,8 +66,12 @@ final class PrimeFlowTests: XCTestCase {
     func openInbox() {
         home()
         tap("Profili aç")
-        tap("Bildirimleri Yönet")
-        tap("Tüm Bildirimler")
+        // VoiceOver appends the live count to each navigation label.
+        for title in ["Bildirimleri Yönet", "Tüm Bildirimler"] {
+            let row = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 15))
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
     }
     func openSolgarCampaign() {
         tap("Markalar")
