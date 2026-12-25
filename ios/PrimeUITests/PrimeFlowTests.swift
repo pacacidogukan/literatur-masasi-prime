@@ -287,21 +287,24 @@ final class PrimeFlowTests: XCTestCase {
         app.launch()
         openInbox()
         let web = app.webViews.firstMatch
-        XCTAssertTrue(button("Okunmamış (2)").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.webViews.switches["Okunmamış (2)"].firstMatch.waitForExistence(timeout: 15))
         let unread = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Okunmamış, Solgar")).firstMatch
         XCTAssertTrue(unread.waitForExistence(timeout: 10))
-        unread.tap()
+        unread.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(web.staticTexts["Test ayrıcalığı"].firstMatch.waitForExistence(timeout: 15))
         XCTAssertFalse(button("Okundu olarak işaretle").exists)
         tap("Geri")
-        tap("Okunmamış (1)")
+        let remaining = app.webViews.switches["Okunmamış (1)"].firstMatch
+        XCTAssertTrue(remaining.waitForExistence(timeout: 10))
+        remaining.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Solgar, Test ayrıcalığı")).firstMatch.waitForNonExistence(timeout: 10))
         XCTAssertEqual(web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Okunmamış, Solgar")).count, 1)
         tap("Tümünü okundu olarak işaretle")
-        XCTAssertTrue(button("Okunmamış (0)").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.webViews.switches["Okunmamış (0)"].firstMatch.waitForExistence(timeout: 10))
         relaunch()
         openInbox()
-        XCTAssertTrue(button("Okunmamış (0)").waitForExistence(timeout: 10))
-        tap("Tümü")
+        XCTAssertTrue(app.webViews.switches["Okunmamış (0)"].firstMatch.waitForExistence(timeout: 10))
+        app.webViews.switches["Tümü"].firstMatch.tap()
         XCTAssertFalse(button("Tümünü okundu olarak işaretle").exists)
     }
     func testNotificationSettingsAndCampaignRouting() {
@@ -309,7 +312,7 @@ final class PrimeFlowTests: XCTestCase {
         tap("Profili aç")
         tap("Bildirimleri Yönet")
         tap("Tüm Bildirimler")
-        XCTAssertTrue(button("Tümü").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.webViews.switches["Tümü"].firstMatch.waitForExistence(timeout: 10))
         tap("Geri")
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Bildirimleri al")).firstMatch.exists)
