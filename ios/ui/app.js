@@ -228,7 +228,7 @@ function applyCampaignRows(rows){
  const reconcile=page=>{if(!page.current)return;page.current=fresh.get(page.current.id)||null;if(page.view==='detail'&&!page.current)page.view='home';};
  for(const page of navigation)reconcile(page);
  reconcile(position);
- if(settingsViews.includes(view)){current=position.current;return true;}
+ if(view!=='inbox'&&settingsViews.includes(view)){current=position.current;return true;}
  // A native capture can outlive an automatic feed refresh.
  if(view==='scan'&&scanBusy){current=position.current;return true;}
  if(position.view===view&&refreshFocusedSearch())return true;
@@ -284,7 +284,7 @@ async function deleteData(){if(deleteBusy)return;deleteBusy=true;campaignEpoch++
  if(stopped.registered!==false)throw Error('Bildirim kaydı kaldırılamadı.');
  pushPreferences=pushDefaults;writeLocal('lmprime-push-v1',pushDefaults);writeLocal('lmprime-push-subscribed',false);
 }
-const result=await server('delete-account',{});if(result.deleted!==true)throw Error('Silme işlemi doğrulanamadı.');inbox=[];inboxOnly=false;writeLocal(inboxReadKey,[]);setAnalyticsAllowed(false);favorites.clear();persistFavorites();profilePhotoEpoch++;profilePhotoBusy=false;settingsPhoto=null;settingsName='';profileNameDraft='';feedbackDraft={type:feedbackTypes[0],message:'',email:''};feedbackRequest=null;feedbackSuccess=false;profileMessage='';profileError='';writeLocal('lmprime-photo',null);writeLocal('lmprime-name','');pushPreferences=pushDefaults;pushPermission='';pushMessage='';writeLocal('lmprime-push-v1',pushDefaults);writeLocal('lmprime-push-subscribed',false);campaignFilters=emptyCampaignFilters();selectedCategories=[];navigation.length=0;await start(true);}catch(e){showError('Veriler silinemedi. Tekrar dene.');}finally{deleteBusy=false;}}
+const result=await server('delete-account',{});if(result.deleted!==true)throw Error('Silme işlemi doğrulanamadı.');inbox=[];inboxOnly=false;scanTranscript=null;++scanRevision;scanBusy=false;writeLocal(inboxReadKey,[]);setAnalyticsAllowed(false);favorites.clear();persistFavorites();profilePhotoEpoch++;profilePhotoBusy=false;settingsPhoto=null;settingsName='';profileNameDraft='';feedbackDraft={type:feedbackTypes[0],message:'',email:''};feedbackRequest=null;feedbackSuccess=false;profileMessage='';profileError='';writeLocal('lmprime-photo',null);writeLocal('lmprime-name','');pushPreferences=pushDefaults;pushPermission='';pushMessage='';writeLocal('lmprime-push-v1',pushDefaults);writeLocal('lmprime-push-subscribed',false);campaignFilters=emptyCampaignFilters();selectedCategories=[];navigation.length=0;await start(true);}catch(e){showError('Veriler silinemedi. Tekrar dene.');}finally{deleteBusy=false;}}
 root.addEventListener('click',async e=>{const a=e.target.closest('a[href]');if(!a)return;e.preventDefault();if(a.closest('.ps-copydialog')&&current&&couponUnavailable(current)){handleCouponUpdate();return;}const url=website(a.getAttribute('href'));if(!url){showError('Mağaza bağlantısı bulunmuyor.');return;}const id=view==='detail'&&current&&a.closest('[data-detail-id]')?current.id:null;if(id)trackAnalytics('store_click',id);try{const fallback=website(a.dataset.homeFallback);await server('open-external',fallback?{url,fallback}:{url});if(id)trackAnalytics('store_open',id);}catch(e){if(id)trackAnalytics('store_error',id);showError(e.message);}},true);
 setInterval(()=>{if(!loaded||document.hidden)return;if(codeSheetOpen){handleCouponUpdate();return;}const active=offers.filter(o=>!expired(o));if(active.length===offers.length)return;applyCampaignRows(active.map(o=>o.raw));},1000);
 
@@ -339,7 +339,7 @@ function identifyPhoto(text,catalog){
  const words=' '+scanWords(text)+' ';
  const names=new Map([...photoBrandNames,...catalog.map(offer=>offer.brand)].map(name=>[scanKey(name),name]));
  const matches=[...names].filter(([key,name])=>key.length>=3&&
-  [scanWords(name),...(photoBrandAliases[key]||[])].some(alias=>words.includes(' '+alias+' ')));
+  [scanWords(name),key,[...key].join(' '),...(photoBrandAliases[key]||[])].some(alias=>words.includes(' '+alias+' ')));
  const brands=matches.filter(([key])=>!matches.some(([other])=>other!==key&&
   (photoBrandAliases[other]||[]).some(alias=>scanKey(alias)===key)));
  return brands.length===1?brands[0][1]:'';
@@ -348,7 +348,7 @@ const photoIcon=path=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="non
 const cameraGlyph=photoIcon('<path d="M3 6.5h4L9 3.5h6l2 3h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>');
 const galleryGlyph=photoIcon('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.6"/><path d="m4 18 5-5 3 3 5-6 4 5"/>');
 const scanEntry='<button type="button" class="ps-bc-entry" data-scan="open" aria-label="Fotoğrafla Ara">'+cameraGlyph+'</button>';
-let scanState='intro',scannedBrand=null,scanBusy=false,scanRevision=0;
+let scanTranscript=null,scanState='intro',scannedBrand=null,scanBusy=false,scanRevision=0;
 function scanPage(){
  const button=(op,label,alt=false,glyph='')=>'<button type="button" class="'+(alt?'ps-bc-alt':'ps-cta')+'" data-scan="'+op+'">'+glyph+label+'</button>';
  const gallery=button('gallery','Galeriden seç',true,galleryGlyph);
@@ -372,15 +372,15 @@ function showScan(state){
  screen.querySelector('.ps-detailtop strong')?.focus({preventScroll:true});
 }
 async function scanAction(op){
- if(op==='open'){navigation.push(capturePage());view='scan';scannedBrand=null;showScan('intro');return;}
+ if(op==='open'){navigation.push(capturePage());view='scan';scanTranscript=null;scannedBrand=null;showScan('intro');return;}
  if(view!=='scan')return;
  if(op==='back'||op==='again'){
-  ++scanRevision;scanBusy=false;scannedBrand=null;
+  ++scanRevision;scanBusy=false;scanTranscript=null;scannedBrand=null;
   if(scanState!=='intro'||op==='again'){showScan('intro');return;}
   const previous=navigation.pop();if(previous)restorePage(previous);else{view='home';render();}return;
  }
  if(scanBusy)return;
- if(op==='settings'){try{await server('scan/settings');}catch{showScan('denied');}return;}
+ if(op==='settings'){try{await server('scan/settings');if(view==='scan'&&scanState==='denied')showScan('intro');}catch{if(view==='scan')showScan('denied');}return;}
  if(!['camera','gallery','retry'].includes(op))return;
  const seq=++scanRevision,epoch=campaignEpoch;
  const valid=()=>seq===scanRevision&&view==='scan'&&epoch===campaignEpoch;
@@ -392,26 +392,31 @@ async function scanAction(op){
    const result=await server('scan/'+op);
    if(!valid()||result.state==='cancel')return;
    if(result.state!=='read'){showScan(result.state==='denied'?'denied':'unavailable');return;}
-   scannedBrand=identifyPhoto(result.text,offers);
+   scanTranscript=scanWords(result.text);
   }
-  if(scannedBrand===null)return;
+  if(scanTranscript===null)return;
   if(op==='retry'||Date.now()-scanFeedAt>campaignRefreshInterval){
    try{
+    const previousFeed=scanFeedAt;
     if(campaignRefreshPending)await campaignRefreshPending;
     if(!valid())return;
-    const feed=await server('campaigns');
-    if(!valid())return;
-    if(!Array.isArray(feed.campaigns))throw Error();
-    applyCampaignRows(feed.campaigns);
+    if(previousFeed===scanFeedAt){
+     const feed=await server('campaigns');
+     if(!valid())return;
+     if(!Array.isArray(feed.campaigns))throw Error();
+     applyCampaignRows(feed.campaigns);
+    }
    }catch{if(valid())showScan('offline');return;}
   }
   if(!valid())return;
+  scannedBrand=identifyPhoto(scanTranscript,offers);
+  scanTranscript=null;
   const match=scannedBrand&&offers.find(offer=>scanKey(offer.brand)===scanKey(scannedBrand)&&!expired(offer));
   if(!match){showScan('result');return;}
   navigation.push({...capturePage(),photoSearchFilters:campaignFilters,photoSearchCategories:selectedCategories});
   brand=match.brand;
   query='';type='Tümü';campaignFilters=emptyCampaignFilters();selectedCategories=[];
-  scanState='intro';scannedBrand=null;
+  scanState='intro';scanTranscript=null;scannedBrand=null;
   view='brand';render();screen.scrollTop=0;
  }catch{if(valid())showScan('unavailable');}
  finally{if(seq===scanRevision){scanBusy=false;target?.removeAttribute('aria-busy');}}
@@ -1002,7 +1007,7 @@ let pushPreferences=storedPushPreferences.enabled&&storedPushPreferences.campaig
 }:pushDefaults;
 let pushPermission='',pushMessage='',pushBusy=false,pushRevision=0,pushSync=null,pushOpening=false;
 const inboxReadKey='lmprime-inbox-read-v1';
-let inbox=[],inboxOnly=false,pushAgain=false;
+let inboxLimit=30,inbox=[],inboxOnly=false,pushAgain=false;
 const unreadCount=()=>inbox.reduce((total,item)=>total+Number(!item.read),0);
 function inboxBadge(profile=false){
  const count=unreadCount();
@@ -1021,6 +1026,15 @@ function receiveInbox(items){
  if(JSON.stringify(next)===JSON.stringify(inbox))return;
  inbox=next;
  if(['home','settings','notifications','inbox'].includes(view)&&!filterOpen){
+  if(view==='home'){
+   const profile=screen.querySelector('.ps-homebrand [data-view="settings"]');
+   if(profile){
+    profile.querySelector('.ps-inbox-count')?.remove();
+    if(unreadCount()){profile.insertAdjacentHTML('beforeend',inboxBadge(true));profile.setAttribute('aria-describedby','ps-profile-unread');}
+    else profile.removeAttribute('aria-describedby');
+    return;
+   }
+  }
   const y=screen.scrollTop;render();screen.scrollTop=y;
  }
 }
@@ -1037,7 +1051,8 @@ function inboxPage(){
  if(!visible.length)return html+'<div class="ps-nativeempty">'+settingIcon('bell')+'<h2>'+(inbox.length?'Tüm bildirimleri okudun':'Henüz bildirimin yok')+'</h2><p>Yeni bildirimlerin burada görünecek.</p>'+(inbox.length?'<button data-inbox-tab="all">Tüm bildirimleri gör</button>':'')+'</div>';
  let day='';
  const catalogue=new Map(offers.filter(o=>!expired(o)).map(o=>[o.id,o]));
- for(const item of visible){
+ const clock=new Intl.DateTimeFormat('tr-TR',{hour:'2-digit',minute:'2-digit'});
+ for(const item of visible.slice(0,inboxLimit)){
   const date=new Date(item.at*1000),key=date.toDateString();
   if(day!==key){
    const label=key===today.toDateString()?'Bugün':key===yesterday.toDateString()?'Dün':date.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'});
@@ -1046,12 +1061,12 @@ function inboxPage(){
   }
   const offer=catalogue.get(item.campaign),title=offer?.brand||item.title||'Prime';
   const text=offer?.title||item.body||'Kampanya artık aktif değil';
-  const time=date.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+  const time=clock.format(date);
   const thumb=offer?campaignImage(offer,'square','ps-listthumb'):settingIcon('bell');
   html+='<button type="button" class="cursor-interaction" data-inbox-id="'+esc(item.id)+'" data-unread="'+!item.read+'" aria-label="'+esc((item.read?'':'Okunmamış, ')+title+', '+text+', '+time)+'">'+thumb+
    '<span><strong>'+esc(title)+(item.read?'':'<i aria-hidden="true"></i>')+'</strong><small class="ps-rowsummary">'+esc(text)+'</small><small>'+time+'</small></span>'+icon('chevron-right')+'</button>';
  }
- return html+'</div>';
+ return html+'</div>'+(visible.length>inboxLimit?'<button type="button" class="ps-bc-alt" data-inbox-more="1">Daha fazla göster</button>':'');
 }
 function openInboxItem(id){
  const item=inbox.find(row=>row.id===id);
@@ -1197,11 +1212,15 @@ async function openPushCampaign(){
   if(epoch!==campaignEpoch)return;
   receiveInbox(receipts);
   if(!campaignId)return;
-  const {campaigns}=await server('campaigns');
-  if(epoch!==campaignEpoch||!Array.isArray(campaigns))return;
+  if(campaignRefreshPending)await campaignRefreshPending;
+  if(epoch!==campaignEpoch)return;
+  const fresh=!codeSheetOpen&&Date.now()-scanFeedAt<5000&&offers.some(o=>o.id===campaignId&&!expired(o));
+  const campaigns=fresh?null:(await server('campaigns')).campaigns;
+  if(epoch!==campaignEpoch||(!fresh&&!Array.isArray(campaigns)))return;
   // A push is an event snapshot. Resolve its ID against the current, published catalogue.
   if(codeSheetOpen){codeSheetOpen=false;codeCopied=false;deferredCampaignRows=null;}
-  applyCampaignRows(campaigns);
+  if(!fresh)applyCampaignRows(campaigns);
+  ++scanRevision;scanBusy=false;scanTranscript=null;
   navigation.length=0;view='home';query='';type='Tümü';filterOpen=false;
   const offer=offers.find(item=>item.id===campaignId&&!expired(item));
   if(offer){
@@ -1214,7 +1233,7 @@ async function openPushCampaign(){
   // Retain the native pending ID for the next foreground refresh if the catalogue is unavailable.
  }finally{pushOpening=false;if(pushAgain){pushAgain=false;void openPushCampaign();}}
 }
-window.addEventListener?.('online',()=>{if(loaded&&(pushMessage||pushRetryTimer!==null)){pushFailures=0;void syncPushPreferences();}});
+window.addEventListener?.('online',()=>{if(loaded)void openPushCampaign();if(loaded&&(pushMessage||pushRetryTimer!==null)){pushFailures=0;void syncPushPreferences();}});
 document.addEventListener('prime-push-token',()=>{if(loaded){++pushRevision;void syncPushPreferences();}});
 document.addEventListener('prime-push-open',()=>{if(loaded)void openPushCampaign();});
 document.addEventListener('prime-foreground',()=>{if(loaded){void refreshPushPermission();void syncPushPreferences();void openPushCampaign();}});
@@ -1320,7 +1339,7 @@ const settingsPrivacy = `<h1>Prime Gizlilik Bilgilendirmesi</h1>
 <p>İstersen kamerayla fotoğraf çekebilir veya galerinden bir görsel seçebilirsin. Prime, Apple Vision ile ambalajdaki yazıyı cihazında okur ve markayı eşleştirir. Bu aramada görsel ve okunan metin Prime sunucusuna gönderilmez. Kampanya listesini yenilemek için internet kullanılır. Sonuçlar markaya aittir. Ürünün kampanyaya dahil olup olmadığını koşullardan kontrol edebilirsin.</p>
 <h2>Kampanya bildirimleri</h2>
 <p>Bildirimler isteğe bağlıdır. İzin verdiğinde Prime, Apple’ın bildirim belirtecini (APNs), kurulum kimliğini ve kategori ve indirim tercihlerini teknik oturumunla birlikte Prime sunucusuna iletir. Prime, seçimine uygun kampanyaları Apple’ın bildirim hizmeti üzerinden gönderir ve yinelenen gönderimleri önlemek için teslim kayıtları tutar.</p>
-<p>Profil → Bildirimler bölümünde kapattığında, sunucuyla eşitleme tamamlanınca bu kurulumun bildirim kaydı, tercihleri ve ilgili teslim kayıtları silinir. Bağlantı hatasında tekrar dene. Verilerimi sil işlemi de oturumuna bağlı bildirim kayıtlarını kaldırır. Bildirim izni olmadan kampanyaları inceleyebilirsin.</p>
+<p>Profil → Bildirimleri Yönet bölümünde kapattığında, sunucuyla eşitleme tamamlanınca bu kurulumun bildirim kaydı, tercihleri ve ilgili teslim kayıtları silinir. Bağlantı hatasında tekrar dene. Verilerimi sil işlemi de oturumuna bağlı bildirim kayıtlarını kaldırır. Son 500 bildirim ve okunma bilgileri bu cihazda tutulur. Verilerimi sil ile bu geçmişi de silebilirsin. Bildirim izni olmadan kampanyaları inceleyebilirsin.</p>
 <h2>Geri bildirim ve hak talepleri</h2>
 <p>Elektronik formdan gönderdiğin mesaj, konu ve varsa e-posta adresi talebini incelemek ve yanıtlamak için işlenir (KVKK m. 5/2-f). KVKK kapsamındaki başvuruların kaydı ve yanıtlanması hukuki yükümlülüğe dayanır (KVKK m. 5/2-ç). Bilgi, düzeltme ve silme taleplerini marka@literaturmasasi.com adresine iletebilirsin.</p>
 <h2>Cihazdaki bilgiler ve silme</h2>
@@ -1506,9 +1525,10 @@ function render(){
  screen.style.overflowY=loaded&&view==='detail'?'hidden':'auto';const loadingNav=root.querySelector('.ps-nav');if(loadingNav)loadingNav.style.display=!loaded?'none':'';if(!loaded){screen.innerHTML=loadError?'<div class="ps-nativeempty" role="alert"><h2>Kampanyalar yüklenemedi</h2><p>Bağlantını kontrol ederek tekrar dene.</p><button data-retry="1">Tekrar dene</button></div>':`<div class="launch-splash"><span class="launch-brand">Prime</span></div>`;syncLaunchSurface();return;}const nav=root.querySelector('.ps-nav');if(nav)nav.style.display=(view==='detail'||view==='scan'||settingsViews.includes(view))?'none':'';const detailScroll=view==='detail'&&screen.querySelector('.ps-realdetail')?.dataset.detailId===current?.id?screen.querySelector('.ps-detail-scroll')?.scrollTop:0;screen.innerHTML=view==='scan'?scanPage():view==='home'?home():view==='brands'?brands():view==='brand'?brandpage():view==='category'?categorypage():['newest',...marketplaceViews,'discount'].includes(view)?campaignBrowsePage(view):view==='detail'?detail():view==='filter'?filter():view==='campaigns'?nativeCampaigns():view==='campaignGroup'?nativeCampaignGroup():view==='favorites'?nativeFavorites():view==='settings'?settingsPage():settingsViews.includes(view)?settingsSubpage():home();root.querySelectorAll('.ps-previewnav [data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));root.querySelectorAll('.ps-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===(view==='campaignGroup'||(view==='detail'&&returnView==='campaignGroup')?(campaignOrigin==='favorites'?'favorites':'campaigns'):view==='detail'?returnView:view)));screen.querySelectorAll('img').forEach(img=>{img.decoding='async';if(!img.closest('.ps-nativehero')&&!img.closest('.ps-carousel.large'))img.loading='lazy';});syncArtworkFrames();if(detailScroll)screen.querySelector('.ps-detail-scroll').scrollTop=detailScroll;if(filterOpen)redrawCampaignFilterSheet();syncLaunchSurface();if(typeof lucide!=='undefined')lucide.createIcons();}
 root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 if(d.inboxId){openInboxItem(d.inboxId);return;}
-if(d.inboxTab){inboxOnly=d.inboxTab==='unread';render();screen.scrollTop=0;return;}
+if(d.inboxMore){const y=screen.scrollTop;inboxLimit+=30;render();screen.scrollTop=y;return;}
+if(d.inboxTab){inboxLimit=30;inboxOnly=d.inboxTab==='unread';render();screen.scrollTop=0;return;}
 if(d.inboxAll){markInbox(null);render();return;}
-if(d.view==='inbox')inboxOnly=false;
+if(d.view==='inbox'){inboxOnly=false;inboxLimit=30;}
 if(d.push){void pushAction(d.push);return;}
 if(d.scan){void scanAction(d.scan);return;}
 // Keep the submit button attached until the browser dispatches the form submit.
