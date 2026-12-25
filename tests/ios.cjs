@@ -38,6 +38,20 @@ assert.equal(run('pushPreferences.campaignConsent'),1);
 assert(!('campaignConsent' in requests.at(-1).body));
 assert.doesNotMatch(screen.innerHTML,/Yeni marka kampanyaları|Hangi ürünler için/);
 assert.match(screen.innerHTML,/Kampanya kategorileri[\s\S]*Ürün kategorileri[\s\S]*%50 ve üzeri/);
+pushFixture={pending:true};
+await run("syncPushPreferences()");
+assert.equal(run("pushMessage"),'');
+assert.equal(timers.get(run('pushRetryTimer')).delay,5000);
+pushFixture={unavailable:true};
+{const timer=run('pushRetryTimer');const callback=timers.get(timer).fn;timers.delete(timer);callback();}
+await run("pushSync");
+assert.equal(timers.get(run('pushRetryTimer')).delay,20000);
+pushFixture=null;
+{const timer=run('pushRetryTimer');const callback=timers.get(timer).fn;timers.delete(timer);callback();}
+await run("pushSync");
+assert.equal(run("pushMessage"),'');
+assert.equal(run("pushRetryTimer"),null);
+assert.equal(run("pushFailures"),0);
 const savedPreferences=run('JSON.stringify(pushPreferences)');
 permissionFixture='notDetermined';
 await run('refreshPushPermission()');
