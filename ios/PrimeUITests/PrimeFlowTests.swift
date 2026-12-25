@@ -278,7 +278,10 @@ final class PrimeFlowTests: XCTestCase {
     func testNotificationSettingsAndCampaignRouting() {
         home()
         tap("Profili aç")
-        tap("Bildirimler")
+        tap("Bildirimleri Yönet")
+        tap("Tüm Bildirimler")
+        XCTAssertTrue(button("Tümü").waitForExistence(timeout: 10))
+        tap("Geri")
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Bildirimleri al")).firstMatch.exists)
         let campaignCategories = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kampanya kategorileri")).firstMatch

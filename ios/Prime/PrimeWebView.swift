@@ -477,10 +477,13 @@ struct PrimeWebView: UIViewRepresentable {
                         }
                         replyHandler(["status": 200, "data": ["ok": true]], nil)
                     case "push/pending":
-                        let id = PrimePushDelegate.active?.pendingCampaign ?? ""
-                        replyHandler(["status": 200, "data": ["campaignId": id]], nil)
+                        let delegate = PrimePushDelegate.active
+                        let receipts = await delegate?.inbox() ?? []
+                        let result: [String: Any] = ["campaignId": delegate?.pendingCampaign ?? "",
+                            "event": delegate?.pendingEvent ?? "", "receipts": receipts]
+                        replyHandler(["status": 200, "data": result], nil)
                     case "push/consumed":
-                        if let id = body?["campaignId"] as? String { PrimePushDelegate.active?.consume(id) }
+                        if let id = body?["campaignId"] as? String { PrimePushDelegate.active?.consume(id, event: body?["event"] as? String ?? "") }
                         replyHandler(["status": 200, "data": ["ok": true]], nil)
                     default:
                         #if DEBUG

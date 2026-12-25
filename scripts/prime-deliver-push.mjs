@@ -34,7 +34,7 @@ export async function sendAPNs(client,auth,job,clock=seconds){
    if(status===410||status===400&&['BadDeviceToken','DeviceTokenNotForTopic'].includes(reason)){resolve('invalid');return;}
    resolve('retry');
   });
-  stream.end(JSON.stringify({aps:{alert:{title:job.title,body:job.body},sound:'default'},campaignId:job.campaignId}));
+  stream.end(JSON.stringify({aps:{alert:{title:job.title,body:job.body},sound:'default'},campaignId:job.campaignId,event:job.event}));
  }
  );
 }
