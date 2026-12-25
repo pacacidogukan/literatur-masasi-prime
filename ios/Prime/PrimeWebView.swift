@@ -477,10 +477,23 @@ struct PrimeWebView: UIViewRepresentable {
                         }
                         replyHandler(["status": 200, "data": ["ok": true]], nil)
                     case "push/pending":
-                        let id = PrimePushDelegate.active?.pendingCampaign ?? ""
-                        replyHandler(["status": 200, "data": ["campaignId": id]], nil)
+                        let delegate = PrimePushDelegate.active
+                        var receipts = delegate?.inbox() ?? []
+                        #if DEBUG
+                        let args = ProcessInfo.processInfo.arguments
+                        if args.contains("--prime-ui-tests"), args.contains("--prime-inbox-fixture") {
+                            let now = Date().timeIntervalSince1970
+                            receipts = [0, 1].map { index -> [String: Any] in
+                                ["id": "solgar:publish:\(index)", "campaign": "solgar",
+                                 "title": "Solgar", "body": "Test ayrıcalığı", "at": now - Double(index)]
+                            }
+                        }
+                        #endif
+                        let result: [String: Any] = ["campaignId": delegate?.pendingCampaign ?? "",
+                            "event": delegate?.pendingEvent ?? "", "receipts": receipts]
+                        replyHandler(["status": 200, "data": result], nil)
                     case "push/consumed":
-                        if let id = body?["campaignId"] as? String { PrimePushDelegate.active?.consume(id) }
+                        if let id = body?["campaignId"] as? String { PrimePushDelegate.active?.consume(id, event: body?["event"] as? String ?? "") }
                         replyHandler(["status": 200, "data": ["ok": true]], nil)
                     default:
                         #if DEBUG

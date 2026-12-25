@@ -64,8 +64,14 @@ final class PrimeFlowTests: XCTestCase {
     }
     func home() { XCTAssertTrue(button("Ana Sayfa").waitForExistence(timeout: 45), app.debugDescription) }
     func openInbox() {
-        let bell = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bildirimlerim")).firstMatch
-        XCTAssertTrue(bell.waitForExistence(timeout: 15)); bell.tap()
+        home()
+        tap("Profili aç")
+        // VoiceOver appends the live count to each navigation label.
+        for title in ["Bildirimleri Yönet", "Tüm Bildirimler"] {
+            let row = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 15))
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
     }
     func openSolgarCampaign() {
         tap("Markalar")
@@ -275,10 +281,39 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(estimate.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 Aralık 2024")).firstMatch.exists)
     }
+    func testNotificationInboxReadAndFilter() {
+        app.terminate()
+        app.launchArguments.append("--prime-inbox-fixture")
+        app.launch()
+        openInbox()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(app.webViews.switches["Okunmamış (2)"].firstMatch.waitForExistence(timeout: 15))
+        let unread = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Okunmamış, Solgar")).firstMatch
+        XCTAssertTrue(unread.waitForExistence(timeout: 10))
+        unread.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(web.staticTexts["Test ayrıcalığı"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(button("Okundu olarak işaretle").exists)
+        tap("Geri")
+        let remaining = app.webViews.switches["Okunmamış (1)"].firstMatch
+        XCTAssertTrue(remaining.waitForExistence(timeout: 10))
+        remaining.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Solgar, Test ayrıcalığı")).firstMatch.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Okunmamış, Solgar")).count, 1)
+        tap("Tümünü okundu olarak işaretle")
+        XCTAssertTrue(app.webViews.switches["Okunmamış (0)"].firstMatch.waitForExistence(timeout: 10))
+        relaunch()
+        openInbox()
+        XCTAssertTrue(app.webViews.switches["Okunmamış (0)"].firstMatch.waitForExistence(timeout: 10))
+        app.webViews.switches["Tümü"].firstMatch.tap()
+        XCTAssertFalse(button("Tümünü okundu olarak işaretle").exists)
+    }
     func testNotificationSettingsAndCampaignRouting() {
         home()
         tap("Profili aç")
-        tap("Bildirimler")
+        tap("Bildirimleri Yönet")
+        tap("Tüm Bildirimler")
+        XCTAssertTrue(app.webViews.switches["Tümü"].firstMatch.waitForExistence(timeout: 10))
+        tap("Geri")
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "Bildirimleri al")).firstMatch.exists)
         let campaignCategories = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kampanya kategorileri")).firstMatch

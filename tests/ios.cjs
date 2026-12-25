@@ -10,6 +10,51 @@ store.set('lmprime-analytics-queue',JSON.stringify([{id:'legacy',created:Date.no
 vm.createContext(box);vm.runInContext(fs.readFileSync('ios/ui/artwork-contract.js','utf8'),box);vm.runInContext(fs.readFileSync('ios/Prime/Resources/Web/icons.js','utf8'),box);let source=fs.readFileSync('ios/Prime/Resources/Web/app.js','utf8');vm.runInContext(source.replace(/^\(\(\)=>\{/,'').replace(/\}\)\(\);\s*$/,''),box);const run=s=>vm.runInContext(s,box);
 (async()=>{await new Promise(r=>setImmediate(r));assert.equal(run('loaded'),true);assert.equal(run('offers.length'),2);
 assert.deepEqual(requests.filter(x=>['me','campaigns','access'].includes(x.path)).map(x=>x.path),['campaigns','access','campaigns']);
+// A publication and a last-day reminder are different receipts for one campaign.
+const receipts=[{id:'first',campaign:'live',at:200,title:'Solgar',body:'test'},{id:'last',campaign:'live',at:300},{id:'gone',campaign:'missing',at:100,title:'<script>'}];
+run("view='home';receiveInbox("+JSON.stringify([...receipts,receipts[0]])+")");
+assert.equal(run('unreadCount()'),3);
+assert.match(run('header()'),/ps-inbox-count/);
+assert.match(run('settingsPage()'),/Bildirimleri Yönet/);
+assert.match(run('pushPage()'),/Tüm Bildirimler/);
+run("view='inbox';render()");
+assert(!screen.innerHTML.includes('<script>'));
+assert.equal((screen.innerHTML.match(/data-unread="true"/g)||[]).length,3);
+run("openInboxItem('first')");
+assert.equal(run('view'),'detail');
+assert.doesNotMatch(screen.innerHTML,/Okundu olarak işaretle/);
+run("restorePage(navigation.pop());openInboxItem('first');restorePage(navigation.pop())");
+assert.equal(run('unreadCount()'),2);
+assert.match(screen.innerHTML,/data-inbox-id="first" data-unread="false"/);
+run("inboxOnly=true;render()");
+assert(!screen.innerHTML.includes('data-inbox-id="first"'));
+run("openInboxItem('gone')");
+assert.equal(run('view'),'notificationUnavailable');
+run("restorePage(navigation.pop());markInbox(null);inbox=[];receiveInbox("+JSON.stringify(receipts)+")");
+assert.equal(run('unreadCount()'),0);
+assert.doesNotMatch(run('header()'),/ps-inbox-count/);
+run("inboxOnly=false;inbox=[];writeLocal(inboxReadKey,[]);view='home';current=null;render()");
+console.log('PASS: receipt deduplication, read-on-open, persistence, filter, unavailable offers and profile counter.');
+// Simulate a tap from the lock screen and a later foreground redelivery of its event.
+{
+ const apns=box.window.webkit.messageHandlers.primeAPI,original=apns.postMessage;
+ const consumed=[];
+ let message={campaignId:'live',event:'first',receipts};
+ apns.postMessage=async({path,body})=>{
+  if(path==='push/pending')return {status:200,data:message};
+  if(path==='push/consumed'){consumed.push(body.event);return {status:200,data:{ok:true}}}
+  if(path==='campaigns')return {status:200,data:{campaigns:rows}};
+  throw Error(path);
+ };
+ await run('openPushCampaign()');
+ assert.equal(run('view'),'detail');assert.equal(run('unreadCount()'),2);assert.equal(consumed[0],'first');
+ await run('openPushCampaign()');assert.equal(run('unreadCount()'),2);
+ message.event='last';await run('openPushCampaign()');assert.equal(run('unreadCount()'),1);
+ message={receipts};await run('openPushCampaign()');assert.equal(run('unreadCount()'),1);
+ apns.postMessage=original;
+ run("inbox=[];writeLocal(inboxReadKey,[]);navigation.length=0;view='home';current=null;render()");
+ console.log('PASS: notification tap, duplicate replay, same-campaign reminder, foreground refresh');
+}
 // Use the real settings actions with native permission and sync responses.
 let pushFixture=null,permissionFixture='authorized';
 const previousBridge=box.window.webkit.messageHandlers.primeAPI.postMessage;

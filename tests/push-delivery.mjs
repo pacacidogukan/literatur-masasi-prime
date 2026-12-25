@@ -29,7 +29,7 @@ try{
  assert.equal(headers['apns-push-type'],'alert');
  assert.equal(headers['apns-expiration'],'500');
  assert.equal(headers['apns-collapse-id'],requests[1].headers['apns-collapse-id']);
- assert.deepEqual(body,{aps:{alert:{title:job.title,body:job.body},sound:'default'},campaignId:job.campaignId});
+ assert.deepEqual(body,{aps:{alert:{title:job.title,body:job.body},sound:'default'},campaignId:job.campaignId,event:job.event});
  console.log('PASS: APNs HTTP/2 envelope, campaign ID, expiry, invalid token and retry handling.');
 }finally{
  client.close();
