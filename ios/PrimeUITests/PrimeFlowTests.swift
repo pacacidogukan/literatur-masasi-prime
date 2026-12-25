@@ -64,8 +64,10 @@ final class PrimeFlowTests: XCTestCase {
     }
     func home() { XCTAssertTrue(button("Ana Sayfa").waitForExistence(timeout: 45), app.debugDescription) }
     func openInbox() {
-        let bell = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bildirimlerim")).firstMatch
-        XCTAssertTrue(bell.waitForExistence(timeout: 15)); bell.tap()
+        home()
+        tap("Profili aç")
+        tap("Bildirimleri Yönet")
+        tap("Tüm Bildirimler")
     }
     func openSolgarCampaign() {
         tap("Markalar")
@@ -274,6 +276,29 @@ final class PrimeFlowTests: XCTestCase {
         let estimate = web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Tahmini kampanya bitişi")).firstMatch
         XCTAssertTrue(estimate.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 Aralık 2024")).firstMatch.exists)
+    }
+    func testNotificationInboxReadAndFilter() {
+        app.terminate()
+        app.launchArguments.append("--prime-inbox-fixture")
+        app.launch()
+        openInbox()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(button("Okunmamış (2)").waitForExistence(timeout: 15))
+        let unread = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Okunmamış, Solgar")).firstMatch
+        XCTAssertTrue(unread.waitForExistence(timeout: 10))
+        unread.tap()
+        XCTAssertTrue(web.staticTexts["Test ayrıcalığı"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(button("Okundu olarak işaretle").exists)
+        tap("Geri")
+        tap("Okunmamış (1)")
+        XCTAssertEqual(web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Okunmamış, Solgar")).count, 1)
+        tap("Tümünü okundu olarak işaretle")
+        XCTAssertTrue(button("Okunmamış (0)").waitForExistence(timeout: 10))
+        relaunch()
+        openInbox()
+        XCTAssertTrue(button("Okunmamış (0)").waitForExistence(timeout: 10))
+        tap("Tümü")
+        XCTAssertFalse(button("Tümünü okundu olarak işaretle").exists)
     }
     func testNotificationSettingsAndCampaignRouting() {
         home()
