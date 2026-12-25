@@ -478,7 +478,7 @@ struct PrimeWebView: UIViewRepresentable {
                         replyHandler(["status": 200, "data": ["ok": true]], nil)
                     case "push/pending":
                         let delegate = PrimePushDelegate.active
-                        var receipts = await delegate?.inbox() ?? []
+                        var receipts = delegate?.inbox() ?? []
                         #if DEBUG
                         let args = ProcessInfo.processInfo.arguments
                         if args.contains("--prime-ui-tests"), args.contains("--prime-inbox-fixture") {

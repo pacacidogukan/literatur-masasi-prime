@@ -79,9 +79,24 @@ final class PrimePushDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         return items
     }
 
-    func inbox() async -> [[String: Any]] {
-        let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
-        return remember(delivered.compactMap { Receipt($0) }).map {
+    // A delayed notification daemon must never block routing a tapped push.
+    // Respond with the durable snapshot first, then notify WebKit of any new receipts.
+    private var lastImport: TimeInterval = -60
+    func inbox() -> [[String: Any]] {
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - lastImport >= 1 {
+            lastImport = now
+            Task { @MainActor [weak self] in
+                let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+                guard let self, !delivered.isEmpty else { return }
+                let before = self.history.map { $0.id }
+                let after = self.remember(delivered.compactMap { Receipt($0) })
+                if before != after.map({ $0.id }) {
+                    NotificationCenter.default.post(name: Self.campaignOpened, object: nil)
+                }
+            }
+        }
+        return history.map {
             ["id": $0.id, "campaign": $0.campaign, "title": $0.title, "body": $0.body, "at": $0.at]
         }
     }
