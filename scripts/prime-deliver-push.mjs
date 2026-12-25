@@ -26,6 +26,7 @@ export async function sendAPNs(client,auth,job,clock=seconds){
   stream.once('response',h=>{status=Number(h[':status']);});
   stream.on('data',chunk=>{if(body.length<2048)body+=chunk;});
   stream.once('error',reject);
+  stream.once('aborted',()=>reject(Error('APNs stream aborted')));
   stream.once('end',()=>{
    if(status===200){resolve('sent');return;}
    let reason='';
@@ -55,9 +56,7 @@ async function main(){
  const keyPEM=process.env.PRIME_APNS_PRIVATE_KEY?.trim();
  if(!keyId||!keyPEM){
   const message='APNs provider secrets PRIME_APNS_KEY_ID and PRIME_APNS_PRIVATE_KEY are missing.';
-  if(process.env.GITHUB_EVENT_NAME==='workflow_dispatch')throw Error(message);
-  console.log('::warning::'+message);
-  return;
+  throw Error(message);
  }
  if(!/^[A-Z0-9]{10}$/.test(keyId))throw Error('Invalid APNs key ID.');
  const key=createPrivateKey(keyPEM.replaceAll('\\n','\n'));
@@ -65,6 +64,7 @@ async function main(){
  const auth=authorization(keyId,key);
  const {lease,jobs}=await dispatch({operation:'claim'});
  if(!jobs.length){console.log('No eligible campaign pushes.');return;}
+ console.log('Eligible pushes: '+jobs.length+'; oldest event age (seconds): '+Math.max(...jobs.map(j=>seconds()-Number(j.event.split(':').at(-1)))));
  const client=http2.connect('https://api.push.apple.com');
  client.on('error',()=>{});
  try{
@@ -81,7 +81,7 @@ async function main(){
   console.log(JSON.stringify(Object.fromEntries(['sent','invalid','retry','expired']
    .map(status=>[status,results.filter(item=>item.status===status).length]))));
   if(results.some(item=>item.status==='retry'))throw Error('APNs delivery requires retry.');
- }finally{client.close();}
+ }finally{client.destroy();}
 }
 if(process.argv[1]&&import.meta.url===new URL('file:'+process.argv[1]).href){
  main().catch(error=>{console.error(error.message);process.exitCode=1;});

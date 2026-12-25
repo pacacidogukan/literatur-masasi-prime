@@ -1028,8 +1028,19 @@ function pushPage(){
   +'<p class="ps-push-hint" role="status" '+(pushMessage?'':'hidden')+'>'+esc(pushMessage)+'</p>'
   +(pushMessage?'<button type="button" class="text-link" data-push="retry">Tekrar dene</button>':'');
 }
+let pushRetryTimer=null,pushFailures=0;
+function queuePushRetry(epoch){
+ const delay=[5000,20000,60000][pushFailures];
+ if(!delay||epoch!==campaignEpoch||deleteBusy)return;
+ ++pushFailures;
+ pushRetryTimer=setTimeout(()=>{
+  pushRetryTimer=null;
+  if(epoch===campaignEpoch&&!deleteBusy&&loaded)void syncPushPreferences();
+ },delay);
+}
 async function syncPushPreferences(){
  if(pushSync||deleteBusy||!loaded)return pushSync;
+ if(pushRetryTimer!==null){clearTimeout(pushRetryTimer);pushRetryTimer=null;}
  const revision=pushRevision;
  const epoch=campaignEpoch;
  const {campaignConsent,...preferences}=pushPreferences;
@@ -1039,11 +1050,12 @@ async function syncPushPreferences(){
   try{
    if(preferences.enabled)writeLocal('lmprime-push-subscribed',true);
    const result=await server('push/sync',preferences);
-   if(epoch!==campaignEpoch)return;
+   if(epoch!==campaignEpoch||revision!==pushRevision)return;
    if(result.permission)pushPermission=result.permission;
    if(typeof result.registered==='boolean')writeLocal('lmprime-push-subscribed',result.registered);
    pushMessage=result.unavailable?'Bildirim ayarları güncellenemedi.':'';
-  }catch{if(epoch===campaignEpoch)pushMessage='Bildirim ayarları güncellenemedi.';}
+   if(result.unavailable||result.pending)queuePushRetry(epoch);else pushFailures=0;
+  }catch{if(epoch===campaignEpoch&&revision===pushRevision){pushMessage='Bildirim ayarları güncellenemedi.';queuePushRetry(epoch);}}
   finally{
    pushSync=null;
    if(epoch===campaignEpoch){
@@ -1071,6 +1083,7 @@ async function refreshPushPermission(){
 async function pushAction(action){
  if(action==='settings'){try{await server('push/settings');pushMessage='';refreshPushPage();}catch{pushMessage='Ayarlar açılamadı.';refreshPushPage();}return;}
  if(action==='retry'){
+  pushFailures=0;
   if(pushMessage==='Ayarlar açılamadı.')return pushAction('settings');
   if(!pushPreferences.enabled&&pushMessage==='Bildirim izni kontrol edilemedi.')return pushAction('enabled');
   try{if(pushPreferences.enabled)await server('push/enable');}catch{/* The next sync reports the connection state. */}
@@ -1109,7 +1122,7 @@ async function pushAction(action){
    };
   }else pushPreferences={...pushPreferences,[action]:!pushPreferences[action]};
  }
- ++pushRevision;writeLocal('lmprime-push-v1',pushPreferences);refreshPushPage();void syncPushPreferences();
+ pushFailures=0;++pushRevision;writeLocal('lmprime-push-v1',pushPreferences);refreshPushPage();void syncPushPreferences();
 }
 async function openPushCampaign(){
  if(!loaded||deleteBusy||pushOpening)return;
@@ -1134,6 +1147,7 @@ async function openPushCampaign(){
   // Retain the native pending ID for the next foreground refresh if the catalogue is unavailable.
  }finally{pushOpening=false;}
 }
+window.addEventListener?.('online',()=>{if(loaded&&(pushMessage||pushRetryTimer!==null)){pushFailures=0;void syncPushPreferences();}});
 document.addEventListener('prime-push-token',()=>{if(loaded){++pushRevision;void syncPushPreferences();}});
 document.addEventListener('prime-push-open',()=>{if(loaded)void openPushCampaign();});
 document.addEventListener('prime-foreground',()=>{if(loaded){void refreshPushPermission();void syncPushPreferences();void openPushCampaign();}});

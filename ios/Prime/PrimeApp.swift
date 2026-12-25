@@ -32,6 +32,7 @@ final class PrimePushDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
     private(set) var token: String?
     private(set) var registrationFailed = false
     private var didRegister = false
+    private var lastRegistration: TimeInterval = 0
     private let pendingKey = "prime-pending-push-campaign"
 
     var pendingCampaign: String? { UserDefaults.standard.string(forKey: pendingKey) }
@@ -49,7 +50,10 @@ final class PrimePushDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
     }
 
     func register(force: Bool = false) {
-        guard !didRegister || force else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        // Recover after APNs/network failures or a missing callback. Never re-prompt here.
+        guard !didRegister || force || (token == nil && now - lastRegistration >= (registrationFailed ? 4 : 20)) else { return }
+        lastRegistration = now
         didRegister = true
         registrationFailed = false
         UIApplication.shared.registerForRemoteNotifications()
