@@ -124,10 +124,10 @@ const deviceConfigs = {
 };
 
 async function saveMedia(localization, device) {
-  const {folder, display} = deviceConfigs[device];
-  const source = new URL('screenshots/333.1/' + folder + '/', directory);
-  const files = readdirSync(source).filter(name => /^0[1-4]-.*\.jpg$/.test(name)).sort();
-  assert.equal(files.length, 4);
+  const {display} = deviceConfigs[device];
+  const source = new URL('screenshots/approved-six/', directory);
+  const files = readdirSync(source).filter(name => name.startsWith(device + '-') && /-0[1-6]\.jpg$/.test(name)).sort();
+  assert.equal(files.length, 6);
   const path = `/v1/appStoreVersionLocalizations/${localization.id}/appScreenshotSets`;
   let set = (await list(path)).find(row => row.attributes.screenshotDisplayType === display);
   if (!set) set = (await api('/v1/appScreenshotSets', 'POST', {
@@ -138,14 +138,18 @@ async function saveMedia(localization, device) {
   const existing = await list(memberPath);
   const requested = files.map(file => {
     const bytes = readFileSync(new URL(file, source));
-    return {bytes, name: `prime-333-${device}-${file}`, checksum: createHash('md5').update(bytes).digest('hex')};
+    return {bytes, name: `prime-approved-${file}`, checksum: createHash('md5').update(bytes).digest('hex')};
   });
   const old = existing.filter(item => !requested.some(file => file.name === item.attributes.fileName));
-  assert(old.length <= 6, 'Existing media would exceed the Apple limit before the new set is verified');
+  assert(old.length <= 4 && old.every(row => row.attributes.fileName.startsWith('prime-333-' + device + '-')),
+    'Do not overwrite screenshots selected outside this migration');
   const ids = [];
   for (const {bytes, name, checksum} of requested) {
     let item = existing.find(row => row.attributes.fileName === name);
-    if (item && (item.attributes.sourceFileChecksum !== checksum || item.attributes.assetDeliveryState?.state === 'FAILED')) {
+    if (item && item.attributes.assetDeliveryState?.state === 'COMPLETE') {
+      assert.equal(item.attributes.sourceFileChecksum,checksum,'Protect changed artwork');
+    }
+    if (item && ['FAILED','AWAITING_UPLOAD'].includes(item.attributes.assetDeliveryState?.state)) {
       await api('/v1/appScreenshots/' + item.id, 'DELETE');
       item = null;
     }
@@ -189,37 +193,15 @@ const mode = process.argv[2];
 assert(mode === 'product' || Object.hasOwn(deviceConfigs, mode));
 const app = (await api('/v1/apps/' + appId)).data;
 assert.equal(app.attributes.bundleId, 'com.literaturmasasi.prime');
-// Read only aggregate crash diagnostics. Never emit tester fields, raw logs or identifiers.
-if (mode === 'product' && reviewBuild === '407.1') {
-  try {
-    const result = await api('/v1/apps/' + appId + '/betaFeedbackCrashSubmissions?limit=50&include=build&fields[builds]=version&fields[betaFeedbackCrashSubmissions]=build,createdDate');
-    const builds = new Set(result.included?.filter(b=>b.attributes.version===reviewBuild).map(b=>b.id));
-    const crashes = result.data.filter(c=>builds.has(c.relationships?.build?.data?.id));
-    console.log('CRASH_COUNT', crashes.length, 'of', result.data.length);
-    for(const c of crashes.slice(0,5)){
-      const raw = (await api('/v1/betaFeedbackCrashSubmissions/'+c.id+'/crashLog')).data?.attributes?.logText || '';
-      const known = ['EXC_BREAKPOINT','SIGABRT','SIGTRAP','EXC_BAD_ACCESS','EXC_CRASH','EXC_RESOURCE','watchdog','_dispatch_assert_queue_fail','swift_task_checkIsolated','swift_task_reportUnexpectedExecutor','PrimePushDelegate','didReceive','userNotificationCenter','WKWebView','NSInvalidArgumentException','NSInternalInconsistencyException','UNNotification','SwiftUI','libswift_Concurrency','_assertionFailure','objc_exception_throw'];
-      console.log('CRASH_SIGNALS',raw.length,known.filter(x=>raw.includes(x)).join(','));
-      const thread = raw.match(/Thread \d+ Crashed[^\n]*\n((?:\d+\s+[^\n]+\n){1,14})/);
-      for(const line of raw.split('\n').filter(line=>/^\d+\s+[a-zA-Z0-9_.-]+\s+0x/.test(line)&&/UIKitCore|PrimePushDelegate|UserNotifications|Foundation|SwiftUI|WebKit/.test(line)).slice(0,35)){
-        console.log('CRASH_FRAME',line.replace(/^.*?0x[0-9a-fA-F]+\s+/,'').replace(/[^a-zA-Z0-9_. +():\[\]-]/g,'').slice(0,170));
-      }
-      if(thread)console.log('CRASH_MODULES', thread[1].split('\n').map(line=>line.match(/^\d+\s+([a-zA-Z0-9_.-]+)/)?.[1]).join(','));
-    }
-  }catch(e){console.log('CRASH_QUERY_UNAVAILABLE',e.status||'response');}
-}
 const version = (await list(`/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS&limit=50`)).find(row =>
   row.attributes.versionString === draft.version && editable.has(row.attributes.appStoreState ?? row.attributes.state));
 assert(version, 'Expected editable iOS version missing');
 const localization = (await list(`/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).find(row => row.attributes.locale === draft.locale);
 assert(localization, 'Expected Turkish App Store localization missing');
 if (mode === 'product') await saveProduct(version, localization, app);
-else {
-  // Never replace selected screenshots with the retired 333.1 set on unrelated pushes.
-  const sets=await list('/v1/appStoreVersionLocalizations/'+localization.id+'/appScreenshotSets');
-  for(const set of sets){
-    const shots=await list('/v1/appScreenshotSets/'+set.id+'/appScreenshots');
-    console.log('MEDIA_INVENTORY',set.attributes.screenshotDisplayType,shots.length,shots.map(s=>s.attributes.fileName).join(','));
-  }
-  console.log('MEDIA_SOURCES',readdirSync(directory),readdirSync(new URL('screenshots/',directory)),readdirSync(new URL('../.github/workflows/',directory)));
+else if (process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_EVENT_PATH &&
+         JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).head_commit?.message?.startsWith('Restore approved six-screen sets')) {
+  await saveMedia(localization, mode);
+} else {
+  console.log('Screenshots unchanged. This run is not the approved migration.');
 }
