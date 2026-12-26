@@ -49,14 +49,17 @@ final class PrimePushDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         let at: TimeInterval
 
         init?(_ note: UNNotification) {
-            let content = note.request.content
+            self.init(content: note.request.content, identifier: note.request.identifier, date: note.date)
+        }
+
+        init?(content: UNNotificationContent, identifier: String, date: Date) {
             guard let key = content.userInfo["campaignId"] as? String,
                   key.range(of: "^[A-Za-z0-9_-]{1,128}$", options: .regularExpression) != nil else { return nil }
             campaign = key
-            id = String(((content.userInfo["event"] as? String) ?? note.request.identifier).prefix(200))
+            id = String(((content.userInfo["event"] as? String) ?? identifier).prefix(200))
             title = String(content.title.prefix(120))
             body = String(content.body.prefix(240))
-            at = note.date.timeIntervalSince1970
+            at = date.timeIntervalSince1970
         }
     }
 
@@ -109,7 +112,11 @@ final class PrimePushDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--prime-ui-tests"),
            let fixture = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--prime-push-campaign=") }) {
-            routeCampaign(String(fixture.dropFirst("--prime-push-campaign=".count)))
+            simulateResponse(String(fixture.dropFirst("--prime-push-campaign=".count)))
+        }
+        if ProcessInfo.processInfo.arguments.contains("--prime-ui-tests"),
+           ProcessInfo.processInfo.arguments.contains("--prime-warm-push") {
+            NotificationCenter.default.addObserver(self, selector: #selector(armWarmPush), name: UIApplication.didEnterBackgroundNotification, object: nil)
         }
         #endif
         return true
@@ -140,34 +147,70 @@ final class PrimePushDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         NotificationCenter.default.post(name: Self.tokenChanged, object: nil)
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        if let receipt = Receipt(notification) {
-            await MainActor.run {
-                self.remember([receipt])
+    // UIKit takes a scene snapshot from its notification completion block.
+    // The async delegate thunk may resume on the generic executor even after
+    // MainActor.run. Invoke the system block explicitly on main, exactly once.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                             willPresent notification: UNNotification,
+                                             withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void) {
+        let receipt = Receipt(notification)
+        DispatchQueue.main.async {
+            defer { completionHandler([.banner, .list, .sound]) }
+            guard let receipt else { return }
+            self.remember([receipt])
+            NotificationCenter.default.post(name: Self.campaignOpened, object: nil)
+        }
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                             didReceive response: UNNotificationResponse,
+                                             withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
+        let receipt = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+            ? Receipt(response.notification) : nil
+        finishResponse(receipt, completion: completionHandler)
+    }
+
+    private nonisolated func finishResponse(_ receipt: Receipt?, completion: @escaping @Sendable () -> Void) {
+        DispatchQueue.main.async {
+            guard let receipt, !receipt.id.isEmpty else { completion(); return }
+            self.remember([receipt])
+            UserDefaults.standard.set(receipt.id, forKey: self.eventKey)
+            UserDefaults.standard.set(receipt.campaign, forKey: self.pendingKey)
+            completion()
+            // Keep pending state until the web client acknowledges this exact event.
+            // Cold launches and inactive scenes drain it on startup or foreground.
+            DispatchQueue.main.async {
+                guard UIApplication.shared.applicationState == .active,
+                      self.pendingEvent == receipt.id else { return }
                 NotificationCenter.default.post(name: Self.campaignOpened, object: nil)
             }
         }
-        return [.banner, .list, .sound]
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-              let id = response.notification.request.content.userInfo["campaignId"] as? String else { return }
-        let receipt = Receipt(response.notification)
-        await MainActor.run {
-            if let receipt {
-                self.remember([receipt])
-                UserDefaults.standard.set(receipt.id, forKey: self.eventKey)
+    #if DEBUG
+    @objc private func armWarmPush() {
+        NotificationCenter.default.removeObserver(self, name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(replayWarmPush), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    @objc private func replayWarmPush() {
+        NotificationCenter.default.removeObserver(self, name: UIApplication.didBecomeActiveNotification, object: nil)
+        simulateResponse("solgar")
+    }
+
+    private func simulateResponse(_ campaign: String) {
+        let content = UNMutableNotificationContent()
+        content.userInfo = ["campaignId": campaign, "event": campaign + ":publish:1798222723"]
+        content.title = "Sepette İndirim"
+        content.body = "Bioderma · Seçili ürünlerde 200 TL indirim"
+        let receipt = Receipt(content: content, identifier: UUID().uuidString, date: Date())
+        DispatchQueue.global(qos: .userInitiated).async {
+            self.finishResponse(receipt) {
+                dispatchPrecondition(condition: .onQueue(.main))
             }
-            self.routeCampaign(id)
         }
     }
-
-    private func routeCampaign(_ id: String) {
-        guard id.range(of: "^[A-Za-z0-9_-]{1,128}$", options: .regularExpression) != nil else { return }
-        UserDefaults.standard.set(id, forKey: pendingKey)
-        NotificationCenter.default.post(name: Self.campaignOpened, object: nil)
-    }
+    #endif
 
     func consume(_ id: String, event: String) {
         if pendingCampaign == id && (pendingEvent ?? "") == event {
