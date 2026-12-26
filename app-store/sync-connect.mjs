@@ -189,6 +189,22 @@ const mode = process.argv[2];
 assert(mode === 'product' || Object.hasOwn(deviceConfigs, mode));
 const app = (await api('/v1/apps/' + appId)).data;
 assert.equal(app.attributes.bundleId, 'com.literaturmasasi.prime');
+// Read only aggregate crash diagnostics. Never emit tester fields, raw logs or identifiers.
+if (mode === 'product' && reviewBuild === '407.1') {
+  try {
+    const result = await api('/v1/apps/' + appId + '/betaFeedbackCrashSubmissions?limit=50&include=build&fields[builds]=version&fields[betaFeedbackCrashSubmissions]=build,createdDate');
+    const builds = new Set(result.included?.filter(b=>b.attributes.version===reviewBuild).map(b=>b.id));
+    const crashes = result.data.filter(c=>builds.has(c.relationships?.build?.data?.id));
+    console.log('CRASH_COUNT', crashes.length, 'of', result.data.length);
+    for(const c of crashes.slice(0,5)){
+      const raw = (await api('/v1/betaFeedbackCrashSubmissions/'+c.id+'/crashLog')).data?.attributes?.logText || '';
+      const known = ['EXC_BREAKPOINT','SIGABRT','SIGTRAP','EXC_BAD_ACCESS','EXC_CRASH','EXC_RESOURCE','watchdog','_dispatch_assert_queue_fail','swift_task_checkIsolated','swift_task_reportUnexpectedExecutor','PrimePushDelegate','didReceive','userNotificationCenter','WKWebView','NSInvalidArgumentException','NSInternalInconsistencyException','UNNotification','SwiftUI','libswift_Concurrency','_assertionFailure','objc_exception_throw'];
+      console.log('CRASH_SIGNALS',raw.length,known.filter(x=>raw.includes(x)).join(','));
+      const thread = raw.match(/Thread \d+ Crashed[^\n]*\n((?:\d+\s+[^\n]+\n){1,14})/);
+      if(thread)console.log('CRASH_MODULES', thread[1].split('\n').map(line=>line.match(/^\d+\s+([a-zA-Z0-9_.-]+)/)?.[1]).join(','));
+    }
+  }catch(e){console.log('CRASH_QUERY_UNAVAILABLE',e.status||'response');}
+}
 const version = (await list(`/v1/apps/${appId}/appStoreVersions?filter[platform]=IOS&limit=50`)).find(row =>
   row.attributes.versionString === draft.version && editable.has(row.attributes.appStoreState ?? row.attributes.state));
 assert(version, 'Expected editable iOS version missing');
