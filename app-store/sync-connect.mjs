@@ -201,6 +201,9 @@ if (mode === 'product' && reviewBuild === '407.1') {
       const known = ['EXC_BREAKPOINT','SIGABRT','SIGTRAP','EXC_BAD_ACCESS','EXC_CRASH','EXC_RESOURCE','watchdog','_dispatch_assert_queue_fail','swift_task_checkIsolated','swift_task_reportUnexpectedExecutor','PrimePushDelegate','didReceive','userNotificationCenter','WKWebView','NSInvalidArgumentException','NSInternalInconsistencyException','UNNotification','SwiftUI','libswift_Concurrency','_assertionFailure','objc_exception_throw'];
       console.log('CRASH_SIGNALS',raw.length,known.filter(x=>raw.includes(x)).join(','));
       const thread = raw.match(/Thread \d+ Crashed[^\n]*\n((?:\d+\s+[^\n]+\n){1,14})/);
+      for(const line of raw.split('\n').filter(line=>/^\d+\s+[a-zA-Z0-9_.-]+\s+0x/.test(line)&&/UIKitCore|PrimePushDelegate|UserNotifications|Foundation|SwiftUI|WebKit/.test(line)).slice(0,35)){
+        console.log('CRASH_FRAME',line.replace(/^.*?0x[0-9a-fA-F]+\s+/,'').replace(/[^a-zA-Z0-9_. +():\[\]-]/g,'').slice(0,170));
+      }
       if(thread)console.log('CRASH_MODULES', thread[1].split('\n').map(line=>line.match(/^\d+\s+([a-zA-Z0-9_.-]+)/)?.[1]).join(','));
     }
   }catch(e){console.log('CRASH_QUERY_UNAVAILABLE',e.status||'response');}
@@ -211,4 +214,12 @@ assert(version, 'Expected editable iOS version missing');
 const localization = (await list(`/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations`)).find(row => row.attributes.locale === draft.locale);
 assert(localization, 'Expected Turkish App Store localization missing');
 if (mode === 'product') await saveProduct(version, localization, app);
-else await saveMedia(localization, mode);
+else {
+  // Never replace selected screenshots with the retired 333.1 set on unrelated pushes.
+  const sets=await list('/v1/appStoreVersionLocalizations/'+localization.id+'/appScreenshotSets');
+  for(const set of sets){
+    const shots=await list('/v1/appScreenshotSets/'+set.id+'/appScreenshots');
+    console.log('MEDIA_INVENTORY',set.attributes.screenshotDisplayType,shots.length,shots.map(s=>s.attributes.fileName).join(','));
+  }
+  console.log('MEDIA_SOURCES',readdirSync(directory),readdirSync(new URL('screenshots/',directory)),readdirSync(new URL('../.github/workflows/',directory)));
+}
