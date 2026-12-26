@@ -959,7 +959,9 @@ const contactLinks=[
  ['TikTok','tiktok','https://www.tiktok.com/@literaturmasasi'],
  ['YouTube','youtube','https://www.youtube.com/channel/UCD10yhLvpHWsSNhJYQfP45Q'],
  ['Facebook','facebook','https://www.facebook.com/916383931563763'],
- ['X (Twitter)','twitter','https://x.com/literaturmasasi']
+ ['X (Twitter)','twitter','https://x.com/literaturmasasi'],
+ ['Threads','threads','https://www.threads.com/@literaturmasasi'],
+ ['Web Sitesi','globe','https://literaturmasasi.com/']
 ];
 const feedbackTypes=['Geri bildirim','Öneri','Şikâyet','Prime’da görmek istiyorum'];
 let feedbackDraft={type:feedbackTypes[0],message:'',email:''},feedbackBusy=false,feedbackSuccess=false,feedbackRequest=null;

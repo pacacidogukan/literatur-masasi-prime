@@ -503,6 +503,22 @@ assert.match(run('contactPage()'),/https:\/\/x\.com\/literaturmasasi/);
 assert.match(run('feedbackPage()'),/Prime’da görmek istiyorum/);
 box.crypto=require('node:crypto').webcrypto;
 const feedbackBridge=box.window.webkit.messageHandlers.primeAPI,priorFeedbackBridge=feedbackBridge.postMessage;
+const contactButtons=run('contactPage()').split('</button>').slice(0,-1);
+assert.equal(contactButtons.length,8);
+const openedContacts=[];
+feedbackBridge.postMessage=async req=>{if(req.path!=='open-external')return priorFeedbackBridge(req);openedContacts.push(req.body.url);return {status:200,data:{ok:true}};};
+for(const [i,title,glyph,url] of [[6,'Threads','threads','https://www.threads.com/@literaturmasasi'],[7,'Web Sitesi','globe','https://literaturmasasi.com/']]){
+ const button=contactButtons[i];
+ assert.ok(button.includes('<span>'+title+'</span>')&&!button.includes('disabled'));
+ assert.ok(run('iconMarkup.'+glyph)&&button.includes(run('iconMarkup.'+glyph)));
+ const contactUrl=button.match(/data-contact-url="([^"]+)"/)[1];
+ assert.equal(contactUrl,url);
+ clickRoute({contactUrl});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(openedContacts.splice(0),[url]);
+}
+feedbackBridge.postMessage=priorFeedbackBridge;
+console.log('PASS: Threads and Web Sitesi contact order, icons and native link dispatch.');
 let feedbackFail=true,feedbackIds=[];
 feedbackBridge.postMessage=async request=>{if(request.path!=='feedback')return priorFeedbackBridge(request);feedbackIds.push(request.body.id);return feedbackFail?{status:503,data:{error:'Geçici hata'}}:{status:201,data:{ok:true,id:request.body.id}};};
 const priorFeedbackView=run('view');
