@@ -307,6 +307,24 @@ final class PrimeFlowTests: XCTestCase {
         app.webViews.switches["Tümü"].firstMatch.tap()
         XCTAssertFalse(button("Tümünü okundu olarak işaretle").exists)
     }
+    func testBackgroundNotificationCompletionAndResume() {
+        app.terminate()
+        app.launchArguments.append("--prime-warm-push")
+        app.launch()
+        home()
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20))
+        app.activate()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.staticTexts["Test ayrıcalığı"].firstMatch.waitForExistence(timeout: 30))
+        tap("Geri")
+        home()
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        home()
+        XCTAssertFalse(web.staticTexts["Prime Ayrıcalıkları"].exists)
+    }
+
     func testNotificationSettingsAndCampaignRouting() {
         home()
         tap("Profili aç")
