@@ -17,7 +17,7 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
  -webkit-user-select:text;user-select:text
 }
 
-#prime-square-campaigns{--ps-red:#ff3131;--ps-browse-inset:14px;--ps-browse-gap:8px;--ps-filter-ink:#50505a;--ps-filter-border:#ededef;--ps-filter-font-size:13px;--ps-content-inset:12px;--ps-ink:#34363a;--ps-muted:#74787f;--ps-line:#eceef0;--ps-bg:#f7f7f8;font-family:var(--ps-font);color:var(--ps-ink);padding:16px 6px}#prime-square-campaigns *{box-sizing:border-box}#prime-square-campaigns button,#prime-square-campaigns input,#prime-square-campaigns select{font:inherit}#prime-square-campaigns button,#prime-square-campaigns a{cursor:inherit}#prime-square-campaigns button{color:inherit}#prime-square-campaigns button:focus-visible,#prime-square-campaigns a:focus-visible{outline:2px solid var(--ps-red);outline-offset:3px}#prime-square-campaigns .ps-previewnav{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;max-width:420px;margin:0 auto 14px}#prime-square-campaigns .ps-previewnav button{background:white;border:1px solid #dedee2;border-radius:20px;padding:8px 12px;font-size:12px}#prime-square-campaigns .ps-previewnav button[aria-pressed=true]{background:#34363a;color:white}#prime-square-campaigns .ps-phone{max-width:390px;margin:auto;background:var(--ps-bg);border:7px solid #29292b;border-radius:40px;overflow:hidden;box-shadow:0 16px 42px #0002;color-scheme:light}#prime-square-campaigns .ps-status{background:white;padding:14px 22px 10px;font-size:13px;font-weight:600;display:flex;justify-content:space-between}#prime-square-campaigns .ps-status span{display:flex;gap:5px}#prime-square-campaigns svg{height:20px;width:20px;flex-shrink:0}#prime-square-campaigns .ps-status svg{height:14px;width:14px}#prime-square-campaigns .ps-header{padding:10px 15px 13px;background:linear-gradient(white,#fff7f7)}#prime-square-campaigns .ps-searchrow{display:flex;align-items:center;gap:10px}#prime-square-campaigns .ps-search{background:#fff;display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:10px 12px;border:1px solid var(--ps-filter-border);border-radius:10px;color:var(--ps-muted)}
+#prime-square-campaigns{--ps-red:#ff3131;--ps-browse-inset:14px;--ps-browse-gap:8px;--ps-filter-ink:#50505a;--ps-filter-border:#ededef;--ps-filter-font-size:13px;--ps-content-inset:12px;--ps-ink:#34363a;--ps-muted:#626770;--ps-line:#eceef0;--ps-bg:#f7f7f8;font-family:var(--ps-font);color:var(--ps-ink);padding:16px 6px}#prime-square-campaigns *{box-sizing:border-box}#prime-square-campaigns button,#prime-square-campaigns input,#prime-square-campaigns select{font:inherit}#prime-square-campaigns button,#prime-square-campaigns a{cursor:inherit}#prime-square-campaigns button{color:inherit}#prime-square-campaigns button:focus-visible,#prime-square-campaigns a:focus-visible{outline:2px solid var(--ps-red);outline-offset:3px}#prime-square-campaigns .ps-previewnav{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;max-width:420px;margin:0 auto 14px}#prime-square-campaigns .ps-previewnav button{background:white;border:1px solid #dedee2;border-radius:20px;padding:8px 12px;font-size:12px}#prime-square-campaigns .ps-previewnav button[aria-pressed=true]{background:#34363a;color:white}#prime-square-campaigns .ps-phone{max-width:390px;margin:auto;background:var(--ps-bg);border:7px solid #29292b;border-radius:40px;overflow:hidden;box-shadow:0 16px 42px #0002;color-scheme:light}#prime-square-campaigns .ps-status{background:white;padding:14px 22px 10px;font-size:13px;font-weight:600;display:flex;justify-content:space-between}#prime-square-campaigns .ps-status span{display:flex;gap:5px}#prime-square-campaigns svg{height:20px;width:20px;flex-shrink:0}#prime-square-campaigns .ps-status svg{height:14px;width:14px}#prime-square-campaigns .ps-header{padding:10px 15px 13px;background:linear-gradient(white,#fff7f7)}#prime-square-campaigns .ps-searchrow{display:flex;align-items:center;gap:10px}#prime-square-campaigns .ps-search{background:#fff;display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:10px 12px;border:1px solid var(--ps-filter-border);border-radius:10px;color:var(--ps-muted)}
 #prime-square-campaigns .ps-search:focus-within{border-color:#c6c8cc}#prime-square-campaigns .ps-search input{width:100%;min-width:0;border:0;background:none;font-size:var(--ps-filter-font-size);color:var(--ps-ink)}#prime-square-campaigns .ps-icon{display:grid;place-items:center;border:0;background:none;padding:8px;color:var(--ps-muted)}#prime-square-campaigns .ps-sectors{display:flex;gap:5px;margin-top:12px}#prime-square-campaigns .ps-sectors span{flex:1;border-radius:18px;background:#eeeef0;padding:8px 3px;font-size:10px;white-space:nowrap;text-align:center;color:var(--ps-muted)}#prime-square-campaigns .ps-sectors .active{background:#dedee2;color:var(--ps-ink)}#prime-square-campaigns .ps-main{padding:16px 15px 20px}#prime-square-campaigns .ps-rounds{display:flex;justify-content:space-between;gap:4px;margin-bottom:21px}#prime-square-campaigns .ps-rounds button{padding:0;background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11px;color:var(--ps-muted)}#prime-square-campaigns .ps-rounds b{width:51px;height:51px;border-radius:50%;background:#eaeaec;display:grid;place-items:center;font-weight:400}#prime-square-campaigns .ps-rounds .active b{background:#fff0f0;color:var(--ps-red);box-shadow:0 0 0 1.5px var(--ps-red)}#prime-square-campaigns .ps-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 14px}#prime-square-campaigns h2{font-size:18px;line-height:1.3;font-weight:600;letter-spacing:-.35px;margin:0}#prime-square-campaigns .ps-filter{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--ps-muted);border:0;background:none;padding:6px 0}#prime-square-campaigns .ps-filter svg{width:16px;height:16px}#prime-square-campaigns .ps-feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}#prime-square-campaigns .ps-offer{display:block;width:100%;min-width:0;padding:0;border:0;border-radius:17px;background:white;text-align:left;overflow:hidden;box-shadow:0 4px 14px #1423340b}#prime-square-campaigns .ps-offer.wide,#prime-square-campaigns .ps-offer.banner{grid-column:1/-1}#prime-square-campaigns .ps-media{display:flex;align-items:center;justify-content:center;background:white;overflow:hidden;width:100%;aspect-ratio:1/1}#prime-square-campaigns .wide .ps-media{aspect-ratio:3/2}#prime-square-campaigns .banner .ps-media{aspect-ratio:3/1}#prime-square-campaigns .ps-media img{display:block;width:100%;height:100%;object-fit:contain}#prime-square-campaigns .ps-copy{padding:12px;min-height:148px;display:flex;flex-direction:column}#prime-square-campaigns .ps-brand{font-family:var(--ps-font);font-size:11px;font-weight:500;line-height:1.3;color:var(--ps-muted);margin:0 0 7px;min-height:15px;letter-spacing:0}#prime-square-campaigns .ps-title{font-family:var(--ps-font);font-size:18px;font-weight:600;line-height:1.22;letter-spacing:-.35px;margin:0 0 7px}#prime-square-campaigns .ps-sub{font-family:var(--ps-font);font-size:12px;font-weight:400;line-height:1.45;color:var(--ps-muted);margin:0 0 11px}#prime-square-campaigns .ps-tag{display:flex;align-items:center;gap:4px;font-family:var(--ps-font);font-size:11px;font-weight:500;line-height:1.2;color:#666b72;background:#f1f2f4;border-radius:20px;padding:6px 8px;width:max-content;max-width:100%;margin-top:auto}#prime-square-campaigns .ps-tag svg{width:12px;height:12px}#prime-square-campaigns .ps-back{background:white;display:flex;align-items:center;justify-content:space-between;padding:11px 10px;font-size:16px;font-weight:600}#prime-square-campaigns .ps-detail h1{font-size:24px;font-weight:600;line-height:1.25;letter-spacing:-.5px;margin:9px 0 12px}#prime-square-campaigns .ps-detail .ps-brand{margin-top:16px}#prime-square-campaigns .ps-detail .ps-photo{border-radius:17px;overflow:hidden;width:100%;background:white}#prime-square-campaigns .ps-detail .ps-photo .ps-media{aspect-ratio:3/2}#prime-square-campaigns .ps-detail .ps-photo.square .ps-media{aspect-ratio:1/1}#prime-square-campaigns .ps-detail .ps-photo.banner .ps-media{aspect-ratio:3/1}#prime-square-campaigns .ps-paper{background:white;border-radius:17px;padding:16px;margin-top:14px}#prime-square-campaigns .ps-paper h3{font-size:15px;line-height:1.35;font-weight:600;margin:0 0 10px}#prime-square-campaigns .ps-paper p{font-size:13px;line-height:1.6;font-weight:400;color:var(--ps-muted);margin:8px 0}#prime-square-campaigns .ps-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--ps-line);font-size:12px;line-height:1.4}#prime-square-campaigns .ps-row:last-child{border:0}#prime-square-campaigns .ps-row span{color:var(--ps-muted)}#prime-square-campaigns .ps-row strong{text-align:right;font-weight:500}#prime-square-campaigns .ps-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:16px;border:0;border-radius:14px;background:var(--ps-red);color:white;text-decoration:none;padding:15px 12px;font-size:14px;font-weight:500}#prime-square-campaigns .ps-source{display:inline-flex;align-items:center;gap:5px;margin-top:12px;font-size:12px;color:var(--ps-muted);text-decoration:underline}#prime-square-campaigns .ps-source svg{width:14px;height:14px}#prime-square-campaigns .ps-note{font-size:11px;font-weight:400;line-height:1.55;color:var(--ps-muted);margin:12px 2px}#prime-square-campaigns .ps-nav{display:flex;justify-content:space-around;background:white;border-top:1px solid var(--ps-line);padding:11px 7px 8px}#prime-square-campaigns .ps-nav button{display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:none;padding:3px 11px;font-size:11px;color:#8994a2}#prime-square-campaigns .ps-nav .active{color:var(--ps-red)}#prime-square-campaigns .ps-homebar{height:23px;background:white;display:grid;place-items:center}#prime-square-campaigns .ps-homebar:after{content:'';height:4px;width:112px;border-radius:9px;background:#29292b}#prime-square-campaigns .ps-brandgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}#prime-square-campaigns .ps-brandtile{min-height:108px;padding:16px;border:0;border-radius:17px;background:white;box-shadow:0 4px 14px #1423340b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;font-size:16px;font-weight:600}#prime-square-campaigns .ps-brandtile span{font-size:11px;color:var(--ps-muted);font-weight:400}#prime-square-campaigns .ps-select{background:white;color:var(--ps-ink);border:1px solid #dddde2;border-radius:12px;padding:12px;font-size:14px;width:100%;margin:10px 0 18px}#prime-square-campaigns .ps-empty{grid-column:1/-1;padding:42px 14px;text-align:center;font-size:13px;color:var(--ps-muted)}#prime-square-campaigns .ps-previewnote{font-size:12px;text-align:center;line-height:1.5;margin:14px auto 0;max-width:390px;color:light-dark(#74787f,#b7bbc3)}#prime-square-campaigns .ps-brandhead{margin-bottom:18px}#prime-square-campaigns .ps-brandhead p{font-size:12px;color:var(--ps-muted);margin:7px 0 0}#prime-square-campaigns .ps-reset{margin:10px auto 0}#prime-square-campaigns .ps-research{border-top:1px solid var(--ps-line);padding-top:14px;margin-top:18px}#prime-square-campaigns .ps-research summary{font-size:12px;color:var(--ps-muted)}
 #prime-square-campaigns .ps-copy{height:190px;min-height:190px}#prime-square-campaigns .ps-tagrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:auto}#prime-square-campaigns .ps-tagrow .ps-tag{margin-top:0}#prime-square-campaigns .ps-method{font-size:11px;line-height:1.2;color:var(--ps-muted)}#prime-square-campaigns .ps-usage{display:flex;gap:3px;background:#eaeaec;border-radius:12px;padding:3px;margin:10px 0 18px}#prime-square-campaigns .ps-usage button{flex:1;background:none;color:var(--ps-muted);border:0;border-radius:9px;padding:10px 3px;font-size:12px}#prime-square-campaigns .ps-usage button.active{background:white;color:var(--ps-ink);box-shadow:0 2px 5px #0001}#prime-square-campaigns .ps-slide{display:flex;align-items:center;gap:11px;background:var(--ps-red);color:white;border-radius:40px;padding:6px;margin-top:16px}#prime-square-campaigns .ps-slide b{display:grid;place-items:center;width:44px;height:44px;flex-shrink:0;border-radius:50%;background:white;color:var(--ps-red)}#prime-square-campaigns .ps-slide label{flex:1;font-size:12px;line-height:1.4;padding-right:12px}#prime-square-campaigns .ps-slide input{display:block;width:100%;accent-color:white;margin:6px 0 2px}#prime-square-campaigns .ps-reveal{display:block;margin:10px auto 0;border:0;background:none;color:var(--ps-muted);font-size:12px;padding:8px}#prime-square-campaigns .ps-code{font-size:20px;letter-spacing:2px;text-align:center;padding:15px;background:#f1f2f4;border-radius:13px;margin-top:16px;font-weight:600}#prime-square-campaigns .ps-codeactions{display:flex;gap:8px}#prime-square-campaigns .ps-codeactions button{background:#f1f2f4;color:var(--ps-ink)}
 #prime-square-campaigns .ps-phone{max-width:410px;height:872px;display:flex;flex-direction:column;background:#fafafa}
@@ -27,7 +27,7 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-main.ps-home{padding:6px 0 24px}
 #prime-square-campaigns .ps-home .ps-head,#prime-square-campaigns .ps-home #ps-feed{margin-left:15px;margin-right:15px}
 #prime-square-campaigns .ps-brandrounds{display:flex;gap:13px;overflow-x:auto;padding:4px 15px 17px;scrollbar-width:none}
-#prime-square-campaigns .ps-brandrounds button{flex:0 0 61px;display:flex;flex-direction:column;align-items:center;gap:7px;border:0;padding:0;background:none;font-size:10px;color:#74787f}
+#prime-square-campaigns .ps-brandrounds button{flex:0 0 61px;display:flex;flex-direction:column;align-items:center;gap:7px;border:0;padding:0;background:none;font-size:10px;color:var(--ps-muted)}
 #prime-square-campaigns .ps-brandrounds b{height:61px;width:61px;border-radius:50%;background:#fff;border:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;font-size:10px;font-weight:500;color:#36373a;letter-spacing:-.3px}
 #prime-square-campaigns .ps-brandrounds span{white-space:nowrap}
 #prime-square-campaigns .ps-carousel{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:15px;padding:0 15px 12px;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
@@ -89,11 +89,11 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-detailbrand span{margin-top:25px}
 #prime-square-campaigns .ps-appdetail h1{font-size:23px;line-height:1.25;margin:0 0 9px}
 #prime-square-campaigns .ps-appdetail .ps-sub{font-size:13px}
-#prime-square-campaigns .ps-expiry{display:flex;align-items:center;gap:10px;color:#74787f;font-size:13px;padding:17px 0 13px;border-bottom:1px solid #eceef0;margin-top:1px}
+#prime-square-campaigns .ps-expiry{display:flex;align-items:center;gap:10px;color:var(--ps-muted);font-size:13px;padding:17px 0 13px;border-bottom:1px solid #eceef0;margin-top:1px}
 #prime-square-campaigns .ps-expiry svg{width:22px;height:22px}
-#prime-square-campaigns .ps-appdescription{font-size:13px;line-height:1.65;color:#74787f;margin:19px 0 0}
+#prime-square-campaigns .ps-appdescription{font-size:13px;line-height:1.65;color:var(--ps-muted);margin:19px 0 0}
 #prime-square-campaigns .ps-detailfacts{margin-top:15px}
-#prime-square-campaigns .ps-detailfacts p{display:flex;justify-content:space-between;gap:16px;font-size:12px;color:#74787f;margin:0;padding:10px 0}
+#prime-square-campaigns .ps-detailfacts p{display:flex;justify-content:space-between;gap:16px;font-size:12px;color:var(--ps-muted);margin:0;padding:10px 0}
 #prime-square-campaigns .ps-detailfacts strong{font-weight:500;text-align:right;color:#555960}
 #prime-square-campaigns .ps-detailbody .ps-code{color:#555960;background:#f4f4f5}
 @media(prefers-reduced-motion:reduce){#prime-square-campaigns .ps-poster{transition:none}}
@@ -119,7 +119,7 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-categoryhead{display:flex;align-items:center;gap:13px;margin:4px 0 23px}
 #prime-square-campaigns .ps-categoryart{display:block;width:46px;height:46px;flex:0 0 46px;background-size:400% 300%;background-repeat:no-repeat}
 #prime-square-campaigns .ps-categoryhead h2{font-size:20px;line-height:1.25}
-#prime-square-campaigns .ps-categoryhead p{font-size:12px;color:#74787f;margin:7px 0 0}
+#prime-square-campaigns .ps-categoryhead p{font-size:12px;color:var(--ps-muted);margin:7px 0 0}
 #prime-square-campaigns .ps-brandrounds button{flex-basis:60px;width:60px}
 #prime-square-campaigns .ps-brandrounds b{width:60px;height:60px;padding:6px}
 #prime-square-campaigns .ps-brandrounds img{width:46px;height:46px;max-width:100%;max-height:100%;object-fit:contain}
@@ -135,7 +135,7 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-discounttile .ps-alltitle{font-size:26px;line-height:1.15;letter-spacing:-.7px;font-weight:500}
 @media(max-width:350px){#prime-square-campaigns .ps-discounttile{padding:16px}#prime-square-campaigns .ps-discounttile strong{font-size:37px}}
 #prime-square-campaigns .ps-discounttile{padding:0;display:block;overflow:hidden}#prime-square-campaigns .ps-discounttile img{display:block;width:100%;height:100%;aspect-ratio:1;object-fit:cover}
-#prime-square-campaigns .ps-nav button{flex:1;min-width:0;padding:3px 0;font-size:10px;gap:5px;color:#717581}
+#prime-square-campaigns .ps-nav button{flex:1;min-width:0;padding:3px 0;font-size:10px;gap:5px;color:var(--ps-muted)}
 #prime-square-campaigns .ps-nav button.active{color:#ff3131;font-weight:600}
 #prime-square-campaigns .ps-nav svg{width:23px;height:23px;stroke-width:1.6}
 #prime-square-campaigns .ps-nativepage{padding:0 20px 24px;color:#171a22}
@@ -148,13 +148,13 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-nativelogo{display:grid;place-items:center;width:100%;aspect-ratio:1;padding:26px;border:0;border-radius:14px;background:#fff;box-shadow:0 5px 18px #171a220b}
 #prime-square-campaigns .ps-nativelogo img{width:100%;height:100%;object-fit:contain}
 #prime-square-campaigns .ps-nativefilters{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:14px 0 10px}
-#prime-square-campaigns .ps-nativefilters button{flex-shrink:0;background:#f3f3f5;border:0;border-radius:24px;color:#717581;padding:9px 14px;font-size:12px}
+#prime-square-campaigns .ps-nativefilters button{flex-shrink:0;background:#f3f3f5;border:0;border-radius:24px;color:var(--ps-muted);padding:9px 14px;font-size:12px}
 #prime-square-campaigns .ps-nativefilters button.active{background:#ff3131;color:white;box-shadow:0 3px 9px #ff31311f}
 #prime-square-campaigns .ps-nativegroup{position:relative;width:100%;min-width:0;aspect-ratio:1}
 #prime-square-campaigns .ps-nativerail{display:flex;width:100%;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:14px;box-shadow:0 5px 18px #171a220b}
 #prime-square-campaigns .ps-nativerail button{flex:0 0 100%;height:100%;min-width:100%;padding:0;border:0;background:#fff;scroll-snap-align:start}
 #prime-square-campaigns .ps-nativerail img{display:block;width:100%;height:100%;object-fit:contain}
-#prime-square-campaigns .ps-nativecount{position:absolute;right:8px;top:8px;min-width:24px;height:24px;padding:0 7px;display:grid;place-items:center;border-radius:9px;background:#ffffffa8;color:#717581;font-size:12px;font-weight:600;pointer-events:none}
+#prime-square-campaigns .ps-nativecount{position:absolute;right:8px;top:8px;min-width:24px;height:24px;padding:0 7px;display:grid;place-items:center;border-radius:9px;background:#ffffffa8;color:var(--ps-muted);font-size:12px;font-weight:600;pointer-events:none}
 #prime-square-campaigns .ps-nativedots{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:5px;pointer-events:none}
 #prime-square-campaigns .ps-nativedots span{width:4px;height:4px;border-radius:50%;background:#c8c8d08c}
 #prime-square-campaigns .ps-nativedots span.current{background:#717581b8}
@@ -163,9 +163,9 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-nativelist img{width:112px;height:112px;flex:0 0 112px;object-fit:contain;border-radius:9px;background:#f3f3f5}
 #prime-square-campaigns .ps-nativelist span{flex:1;min-width:0}
 #prime-square-campaigns .ps-nativelist strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em;max-height:2.8em;font-size:15px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}
-#prime-square-campaigns .ps-nativelist small{display:block;margin-top:7px;font-size:12px;color:#717581}
-#prime-square-campaigns .ps-nativelist svg{flex:0 0 16px;width:16px;color:#717581}
-#prime-square-campaigns .ps-nativeempty{padding:70px 10px;text-align:center;color:#717581}
+#prime-square-campaigns .ps-nativelist small{display:block;margin-top:7px;font-size:12px;color:var(--ps-muted)}
+#prime-square-campaigns .ps-nativelist svg{flex:0 0 16px;width:16px;color:var(--ps-muted)}
+#prime-square-campaigns .ps-nativeempty{padding:70px 10px;text-align:center;color:var(--ps-muted)}
 #prime-square-campaigns .ps-nativeempty>svg{width:40px;height:40px;margin:0 auto 18px;color:#ff3131}
 #prime-square-campaigns .ps-nativeempty h2{color:#171a22;margin-bottom:10px}
 #prime-square-campaigns .ps-nativeempty p{font-size:14px;line-height:1.5}
@@ -176,7 +176,7 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-realdetail{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;background:var(--ps-bg);color:#171a22;overflow:hidden}
 #prime-square-campaigns .ps-detailtop{padding:0 12px;height:60px;display:flex;align-items:center;justify-content:space-between;z-index:5;background:#fff;border-bottom:1px solid #e8e8ec}
 #prime-square-campaigns .ps-detailtop strong{font-size:17px;font-weight:700;letter-spacing:-.4px}
-#prime-square-campaigns .ps-detailtop button{background:none;border:0;color:#717581;width:38px;height:42px;display:grid;place-items:center}
+#prime-square-campaigns .ps-detailtop button{background:none;border:0;color:var(--ps-muted);width:38px;height:42px;display:grid;place-items:center}
 #prime-square-campaigns .ps-detailtop .active svg{fill:currentColor;stroke:none}
 #prime-square-campaigns .ps-nativehero{position:absolute;left:20px;right:20px;top:64px;aspect-ratio:3/2;border-radius:14px;overflow:hidden;box-shadow:0 5px 18px #171a220b}
 #prime-square-campaigns .ps-nativehero img{display:block;width:100%;height:100%;object-fit:cover}
@@ -184,11 +184,11 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-detail-scroll .ps-nativehero{position:relative;inset:auto;transform:none;width:100%;max-width:680px;margin:0 auto 12px}
 #prime-square-campaigns .ps-detailsheet{max-width:680px;margin:0 auto;padding:16px 18px 4px;background:#fff;border:1px solid var(--ps-line);border-radius:16px}
 #prime-square-campaigns .ps-sheetpills{display:flex;gap:7px;flex-wrap:wrap}
-#prime-square-campaigns .ps-detail-pill{display:inline-block;padding:5px 11px;border-radius:20px;background:#f3f3f5;color:#717581;font-family:var(--ps-font);font-size:11px;font-weight:400}
+#prime-square-campaigns .ps-detail-pill{display:inline-block;padding:5px 11px;border-radius:20px;background:#f3f3f5;color:var(--ps-muted);font-family:var(--ps-font);font-size:11px;font-weight:400}
 #prime-square-campaigns .ps-detailsheet h1{font-size:24px;line-height:1.25;font-weight:750;letter-spacing:-.8px;margin:10px 0 0}
 #prime-square-campaigns .ps-sheetbody{display:flow-root}
-#prime-square-campaigns .ps-sheetbody p{white-space:pre-wrap;overflow-wrap:anywhere;color:#717581;font-size:15px;line-height:1.6;margin:8px 0 20px}
-#prime-square-campaigns .ps-sheetbody .ps-sheetsource{margin:0 0 14px;font-family:var(--ps-font);font-size:12px;font-weight:400;line-height:22px;color:#717581;overflow-wrap:anywhere}
+#prime-square-campaigns .ps-sheetbody p{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ps-muted);font-size:15px;line-height:1.6;margin:8px 0 20px}
+#prime-square-campaigns .ps-sheetbody .ps-sheetsource{margin:0 0 14px;font-family:var(--ps-font);font-size:12px;font-weight:400;line-height:22px;color:var(--ps-muted);overflow-wrap:anywhere}
 #prime-square-campaigns .ps-sheetsource summary{display:flex;align-items:center;gap:7px;min-height:22px;cursor:pointer;list-style:none}
 #prime-square-campaigns .ps-sheetsource summary::-webkit-details-marker{display:none}
 #prime-square-campaigns .ps-sheetsource summary::after{content:'';width:5px;height:5px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-1px) rotate(45deg)}
@@ -196,9 +196,9 @@ html,body,#prime-square-campaigns,#prime-square-campaigns :where(*){
 #prime-square-campaigns .ps-sourcerows a{display:block;font:inherit;color:inherit;text-decoration:none}
 #prime-square-campaigns .ps-sourcerows time{font-weight:600}
 #prime-square-campaigns .ps-sheetsource summary:focus-visible{outline:2px solid var(--ps-red);outline-offset:2px}
-#prime-square-campaigns .ps-sheetdate{display:flex;gap:10px;align-items:center;border-top:1px solid #e8e8ec;padding:14px 0;color:#717581;font-size:11px}
+#prime-square-campaigns .ps-sheetdate{display:flex;gap:10px;align-items:center;border-top:1px solid #e8e8ec;padding:14px 0;color:var(--ps-muted);font-size:11px}
 #prime-square-campaigns .ps-sheetdate svg{width:26px;height:26px}
-#prime-square-campaigns .ps-sheetdate strong{display:block;color:#717581;font-weight:600;font-size:13px;margin-top:3px}
+#prime-square-campaigns .ps-sheetdate strong{display:block;color:var(--ps-muted);font-weight:600;font-size:13px;margin-top:3px}
 #prime-square-campaigns .ps-slidefooter{padding:12px var(--ps-browse-inset);background:var(--ps-bg);border-top:1px solid var(--ps-line)}
 #prime-square-campaigns .ps-slidefooter>*{max-width:680px;margin-inline:auto}
 #prime-square-campaigns .ps-slidefooter .ps-cta:first-child{margin-top:0}
@@ -483,7 +483,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #prime-square-campaigns .ps-home .ps-categorygrid button{width:100%;min-width:0;max-width:none;flex:none;row-gap:6px}
 #prime-square-campaigns .ps-home .ps-categorygrid button>span.ps-categorylabel{width:100%;color:#686c73;height:auto;min-height:3.9em;line-height:1.3}
 /* One visual language for page headers, titles and back controls. */
-#prime-square-campaigns{--ps-header-bg:#f7f7f8;--ps-title-size:16px;--ps-title-weight:500;--ps-title-color:#74787f}
+#prime-square-campaigns{--ps-header-bg:#f7f7f8;--ps-title-size:16px;--ps-title-weight:500;--ps-title-color:var(--ps-muted)}
 #prime-square-campaigns .ps-header,#prime-square-campaigns .ps-back,#prime-square-campaigns .ps-nativebar,#prime-square-campaigns .ps-detailtop{background:var(--ps-header-bg);color:var(--ps-title-color);border-bottom:0}
 #prime-square-campaigns .ps-back>span:first-of-type,#prime-square-campaigns .ps-nativebar>strong,#prime-square-campaigns .ps-detailtop>strong,#prime-square-campaigns .ps-home .ps-sectionheading h2,#prime-square-campaigns .ps-home .ps-discountheading,#prime-square-campaigns .ps-filterresulthead h2{font-family:var(--ps-font);font-size:var(--ps-title-size);font-weight:var(--ps-title-weight);line-height:1.3;letter-spacing:-.35px;color:var(--ps-title-color)}
 #prime-square-campaigns .ps-back [data-action="back"],#prime-square-campaigns .ps-nativebar [data-action="back"],#prime-square-campaigns .ps-detailtop [data-action="back"],#prime-square-campaigns .ps-header [data-action="back"]{width:44px;min-width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:0;background:transparent;color:var(--ps-title-color)}
@@ -544,7 +544,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #prime-square-campaigns .ps-quickrail button{flex:none;display:flex;align-items:center;justify-content:center;text-align:center;gap:5px;min-height:36px;padding:4px 12px;white-space:nowrap}
 #prime-square-campaigns .ps-filterresulthead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0 20px}
 #prime-square-campaigns .ps-filterresulthead h2{margin:0}
-#prime-square-campaigns .ps-filterresulthead p{font-size:13px;color:#74787f;margin:5px 0 0}
+#prime-square-campaigns .ps-filterresulthead p{font-size:13px;color:var(--ps-muted);margin:5px 0 0}
 #prime-square-campaigns .ps-filterresulthead button{display:flex;align-items:center;justify-content:center;text-align:center;gap:5px;flex:none;min-height:36px;padding:4px 12px}
 #prime-square-campaigns .ps-empty [data-filter-reset]{margin:16px auto 0}
 #prime-square-campaigns .ps-filteroverlay{position:fixed;inset:0;z-index:1000;background:#0003;display:flex;align-items:stretch;isolation:isolate;overscroll-behavior:contain}
@@ -600,7 +600,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #prime-square-campaigns .ps-profileavatar-large>svg{width:36px;height:36px}
 #prime-square-campaigns .ps-profilemenu{overflow:hidden;border:1px solid var(--ps-line)}
 #prime-square-campaigns :is(.ps-profilecard,.ps-profilemenu,.ps-photoeditor,.ps-nameeditor){border-radius:17px;box-shadow:0 4px 14px #1423340b}
-#prime-square-campaigns .ps-profilemenu button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:16px;text-align:left;background:#fff;border:0;border-bottom:1px solid var(--ps-line);font-size:14px}
+#prime-square-campaigns .ps-profilemenu button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:16px;text-align:left;background:#fff;border:0;border-bottom:1px solid var(--ps-line);font-size:14px;font-weight:500;line-height:1.28;color:var(--ps-ink)}
 #prime-square-campaigns .ps-profilemenu button:last-child{border-bottom:0}
 #prime-square-campaigns .ps-profilemenu button>svg{width:18px;height:18px;margin-left:auto;color:var(--ps-muted);stroke-width:1.8}
 #prime-square-campaigns .ps-profileglyph{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;background:#fff0f0;color:var(--ps-red)}
@@ -810,7 +810,7 @@ html.prime-native-edge #prime-square-campaigns .ps-filterdialog-bottom{height:ca
 [aria-checked=true] .ps-push-switch:after{transform:translateX(18px)}
 .ps-push-hint{margin:0 2px;color:var(--ps-muted);font-size:13px;line-height:1.42}
 .ps-push-heading{display:flex;justify-content:space-between;align-items:center;padding:0 2px;gap:8px}
-#prime-square-campaigns .ps-push-heading h2{font-size:16px;letter-spacing:0}
+#prime-square-campaigns .ps-push-heading h2{font-size:var(--ps-title-size);font-weight:600;letter-spacing:0;color:var(--ps-ink)}
 .ps-push-heading small{color:var(--ps-muted);font-size:12px}
 #prime-square-campaigns .ps-push-list .ps-push-row{min-height:46px;padding:7px 13px}
 #prime-square-campaigns .ps-push-list .ps-profileglyph{width:28px;height:28px}
@@ -835,9 +835,9 @@ html.prime-native-edge #prime-square-campaigns .ps-filterdialog-bottom{height:ca
 #prime-square-campaigns .ps-inbox-tabs,#prime-square-campaigns .ps-inbox-day{display:flex;align-items:center;gap:8px}
 #prime-square-campaigns .ps-inbox-tabs button{border:1px solid var(--ps-filter-border);border-radius:11px;padding:9px 13px;min-height:40px;background:white;color:var(--ps-filter-ink);font-size:var(--ps-filter-font-size);font-weight:500}
 #prime-square-campaigns .ps-inbox-tabs [aria-pressed=true]{color:white;background:var(--ps-red);border-color:var(--ps-red)}
-#prime-square-campaigns .ps-inbox-day{justify-content:space-between;min-height:46px;margin-top:6px}
-#prime-square-campaigns .ps-inbox-day h2{font-size:16px;margin:0;font-weight:600}
-#prime-square-campaigns .ps-inbox-day button{padding:0;border:0;min-height:44px;background:none;color:var(--ps-red);font-size:13px;font-weight:500;text-align:right}
+#prime-square-campaigns .ps-inbox-day{flex-wrap:wrap;justify-content:space-between;min-height:46px;margin-top:6px}
+#prime-square-campaigns .ps-inbox-day h2{font-size:var(--ps-title-size);margin:0;font-weight:600;line-height:1.3;color:var(--ps-ink)}
+#prime-square-campaigns .ps-inbox-day button{margin-left:auto;padding:0;border:0;min-height:44px;background:none;color:var(--ps-red);font-size:13px;font-weight:500;text-align:right}
 #prime-square-campaigns .ps-inbox-list{margin:0;grid-template-columns:minmax(0,1fr)}
 #prime-square-campaigns .ps-inbox-list>button{box-shadow:0 4px 14px #1423340b}
 #prime-square-campaigns .ps-inbox-list>button[data-unread=true]{background:#eeeef1}

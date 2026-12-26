@@ -990,3 +990,17 @@ assert.equal(run("website('javascript:alert(1)')"),'');assert.equal(run("website
  const dragEnd=event(button,[],[touch(70)]);handlers.touchend(dragEnd);assert(!dragStart.prevented);assert(!dragEnd.prevented);
  console.log('Filter touch guard: repeated taps, blanks, drag/scroll, pinch, cancellation and disabled interaction passed');
 }
+
+{
+ const css=fs.readFileSync('ios/ui/style.css','utf8');
+ const luminance=hex=>hex.match(/../g).reduce((sum,p,i)=>{
+  const c=parseInt(p,16)/255;
+  return sum+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+ },0);
+ const muted=css.match(/--ps-muted:#([a-f0-9]{6})/)[1];
+ const unread=css.match(/button\[data-unread=true\]\{background:#([a-f0-9]{6})/)[1];
+ for(const bg of ['ffffff','f7f7f8',unread])
+  assert.ok((luminance(bg)+.05)/(luminance(muted)+.05)>=4.5,'Secondary text contrast on #'+bg);
+ for(const selector of ['.ps-nativelist small','.ps-push-copy small','.ps-sheetbody p'])
+  assert.ok(css.split(selector+'{')[1].split('}')[0].includes('color:var(--ps-muted)'),selector);
+}
