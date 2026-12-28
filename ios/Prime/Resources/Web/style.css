@@ -845,3 +845,9 @@ html.prime-native-edge #prime-square-campaigns .ps-filterdialog-bottom{height:ca
 #prime-square-campaigns .ps-inbox-list i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:7px;vertical-align:middle;background:var(--ps-red)}
 #prime-square-campaigns .ps-inbox-list .ps-profileglyph{flex:0 0 30px}
 @media(min-width:760px){#prime-square-campaigns .ps-profilecontent:has(.ps-inbox-tabs){max-width:740px;margin:auto;width:100%}}
+
+#prime-square-campaigns .ps-push-intro[open]{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:20px;border:0;background:#0005;z-index:1100;color:inherit;font:inherit}
+#prime-square-campaigns .ps-push-intro::backdrop{background:transparent}
+#prime-square-campaigns .ps-push-intro section{width:100%;max-width:380px;max-height:100%;overflow:auto;box-sizing:border-box;padding:22px 20px 10px;border-radius:20px;background:white;text-align:center}
+#prime-square-campaigns .ps-push-intro h2{font-size:18px;font-weight:600;margin:0 0 10px}
+#prime-square-campaigns .ps-push-intro [data-intro="later"]{width:100%;min-height:48px;border:0;background:transparent;color:var(--ps-muted);font-size:14px;font-weight:500}

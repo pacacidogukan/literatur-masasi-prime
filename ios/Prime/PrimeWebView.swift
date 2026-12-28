@@ -498,7 +498,8 @@ struct PrimeWebView: UIViewRepresentable {
                     default:
                         #if DEBUG
                         if ProcessInfo.processInfo.arguments.contains("--prime-ui-tests") {
-                            replyHandler(["status": 200, "data": ["permission": "authorized"]], nil)
+                            let initial = path == "push/state" && ProcessInfo.processInfo.arguments.contains("--prime-first-push")
+                            replyHandler(["status": 200, "data": ["permission": initial ? "notDetermined" : "authorized"]], nil)
                             return
                         }
                         #endif
