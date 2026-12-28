@@ -8,6 +8,18 @@ final class PrimeFlowTests: XCTestCase {
         app.launchArguments = ["--prime-ui-tests", "--reset-test-state"]
         app.launch()
     }
+    func testFirstLaunchCampaignChoice() {
+        app.terminate()
+        app.launchArguments.append("--prime-first-push")
+        app.launch()
+        XCTAssertTrue(button("Bildirimleri aç").waitForExistence(timeout: 20))
+        tap("Şimdi değil")
+        home()
+        XCTAssertFalse(button("Şimdi değil").exists)
+        tap("Profili aç")
+        XCTAssertTrue(button("Geri").waitForExistence(timeout: 10))
+    }
+
     func testPrimeProductPhotoFlow() {
         app.terminate()
         app.launchArguments.append("--prime-photo-campaign")

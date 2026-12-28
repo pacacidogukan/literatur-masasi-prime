@@ -274,7 +274,7 @@ async function start(freshSession=false){
   campaignSignature=JSON.stringify(result.campaigns);
   lastCampaignAttempt=Date.now();
   loaded=true;view='home';navigation.length=0;render();
-  void openPushCampaign();void syncPushPreferences();
+  void openPushCampaign().then(offerCampaignNotifications);void syncPushPreferences();
  }catch{
   if(epoch===campaignEpoch){loadError=true;render();}
  }finally{startupPending=false;}
@@ -1155,6 +1155,46 @@ async function syncPushPreferences(){
   }
  })();
  return pushSync;
+}
+const pushIntroKey='lmprime-push-intro-v1';
+let pushIntroBusy=false;
+async function offerCampaignNotifications(){
+ if(pushIntroBusy||root.querySelector('.ps-push-intro')||readLocal(pushIntroKey,false)||readLocal('lmprime-push-v1',null)||pushPreferences.enabled)return;
+ const epoch=campaignEpoch;
+ pushIntroBusy=true;
+ try{
+  const {permission}=await server('push/state');
+  if(permission!=='notDetermined'||epoch!==campaignEpoch||!loaded||deleteBusy||view!=='home'||filterOpen||document.hidden||pushBusy||pushPreferences.enabled)return;
+  const dialog=document.createElement('dialog');
+  dialog.className='ps-push-intro';
+  dialog.setAttribute('aria-labelledby','ps-intro-title');
+  dialog.setAttribute('aria-describedby','ps-intro-copy');
+  dialog.innerHTML=`<section>
+   <h2 id="ps-intro-title">Kampanya bildirimleri</h2>
+   <p class="ps-push-hint" id="ps-intro-copy">Prime’dan kampanya ve indirim bildirimleri almak ister misin? Başlangıçta tüm kategoriler ve %50 ve üzeri seçeneği açık olur. Profil → Bildirimleri Yönet bölümünden tercihlerini değiştirebilir veya bildirimleri kapatabilirsin.</p>
+   <button type="button" class="ps-profilesave" data-intro="enable">Bildirimleri aç</button>
+   <button type="button" data-intro="later">Şimdi değil</button>
+  </section>`;
+  let finished=false;
+  const finish=enable=>{
+   if(finished)return;
+   finished=true;
+   writeLocal(pushIntroKey,true);
+   dialog.close?.();dialog.remove();
+   if(enable&&epoch===campaignEpoch&&!deleteBusy&&!pushPreferences.enabled)void pushAction('enabled');
+  };
+  dialog.onclick=e=>{
+   e.stopPropagation();
+   const choice=e.target.closest('[data-intro]')?.dataset.intro;
+   if(choice)finish(choice==='enable');
+  };
+  dialog.oncancel=()=>finish(false);
+  root.append(dialog);
+  // Older iOS 15 WebViews lack showModal. Keep the same full-screen scrim.
+  if(dialog.showModal){try{dialog.showModal();}catch{dialog.remove();return;}}
+  else{dialog.setAttribute('open','');dialog.querySelector('button')?.focus();}
+ }catch{/* A failed permission lookup must never block the home screen. */}
+ finally{pushIntroBusy=false;}
 }
 async function refreshPushPermission(){
  try{const result=await server('push/state');const previous=pushPermission;pushPermission=result.permission;if(view==='notifications'&&previous!==pushPermission)refreshPushPage();}

@@ -10,6 +10,40 @@ store.set('lmprime-analytics-queue',JSON.stringify([{id:'legacy',created:Date.no
 vm.createContext(box);vm.runInContext(fs.readFileSync('ios/ui/artwork-contract.js','utf8'),box);vm.runInContext(fs.readFileSync('ios/Prime/Resources/Web/icons.js','utf8'),box);let source=fs.readFileSync('ios/Prime/Resources/Web/app.js','utf8');vm.runInContext(source.replace(/^\(\(\)=>\{/,'').replace(/\}\)\(\);\s*$/,''),box);const run=s=>vm.runInContext(s,box);
 (async()=>{await new Promise(r=>setImmediate(r));assert.equal(run('loaded'),true);assert.equal(run('offers.length'),2);
 assert.deepEqual(requests.filter(x=>['me','campaigns','access'].includes(x.path)).map(x=>x.path),['campaigns','access','campaigns']);
+// First home: consent is distinct from OS authorization. Never subscribe on dismissal or denial.
+{
+ const bridge=box.window.webkit.messageHandlers.primeAPI;
+ const original=bridge.postMessage;
+ const make=box.document.createElement;
+ let prompt,permission='notDetermined',answer='denied',enables=0,syncs=0;
+ bridge.postMessage=async message=>{
+  if(message.path==='push/state')return {status:200,data:{permission}};
+  if(message.path==='push/enable'){enables++;return {status:200,data:{permission:answer}};}
+  if(message.path==='push/sync'){syncs++;return {status:200,data:{permission:answer,registered:true}};}
+  return original(message);
+ };
+ box.document.createElement=name=>name==='dialog'?Object.assign(new El(),{showModal(){prompt=this;},remove(){prompt=null;}}):make(name);
+ const offer=()=>run('offerCampaignNotifications()');
+ const choose=async choice=>{
+  const click=prompt.onclick;
+  const event={stopPropagation(){},target:{closest(){return {dataset:{intro:choice}}}}};
+  click(event);click(event);await new Promise(resolve=>setImmediate(resolve));
+ };
+ for(permission of ['authorized','denied']){await offer();assert(!prompt);}
+ permission='notDetermined';
+ run("view='detail'");await offer();assert(!prompt);
+ run("view='home'");await offer();assert.match(prompt.innerHTML,/Kampanya bildirimleri/);
+ await choose('later');await offer();assert(!prompt);assert.equal(enables,0);assert.equal(syncs,0);
+ store.delete('lmprime-push-intro-v1');await offer();await choose('enable');
+ assert.equal(enables,1);assert.equal(syncs,0);assert(!run('pushPreferences.enabled'));
+ store.delete('lmprime-push-intro-v1');answer='authorized';await offer();await choose('enable');
+ assert.equal(enables,2);assert.equal(syncs,1);assert.equal(run('pushPreferences.campaignConsent'),1);
+ await offer();assert(!prompt);
+ for(const key of ['lmprime-push-intro-v1','lmprime-push-v1','lmprime-push-subscribed'])store.delete(key);
+ run("pushPreferences=pushDefaults;pushPermission=''");
+ box.document.createElement=make;bridge.postMessage=original;
+ console.log('PASS: first-home campaign consent, dismissal, denial, opt-in, double tap and existing OS decisions');
+}
 // A publication and a last-day reminder are different receipts for one campaign.
 const receipts=[{id:'first',campaign:'live',at:200,title:'Solgar',body:'test'},{id:'last',campaign:'live',at:300},{id:'gone',campaign:'missing',at:100,title:'<script>'}];
 run("view='home';receiveInbox("+JSON.stringify([...receipts,receipts[0]])+")");
