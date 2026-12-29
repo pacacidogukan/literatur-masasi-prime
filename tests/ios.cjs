@@ -902,6 +902,15 @@ assert.equal(run("identifyPhoto('ESTEELAUDER VICHY', [{brand:'Estée Lauder'}])"
 assert.equal(run("identifyPhoto('Vichy and Clinique',[])"),'');
 const photoFixture={...rows[0],id:'photo-brand',name:'Bioderma',offer:'Bioderma marka kampanyası',expires:0};
 const originalBridge=bridge.postMessage;
+bridge.postMessage=async()=>({status:200,data:{state:'unavailable'}});
+await run("scanAction('camera')");
+assert.match(screen.innerHTML,/Görüntü alınamadı/);
+await run("openWidgetScan()");
+assert.equal(run("scanState"),"intro");
+run("view='home';navigation.length=0;openWidgetScan()");
+assert.equal(run("view"),"scan");
+assert.equal(run("navigation.length"),1);
+bridge.postMessage=originalBridge;
 let completePhoto;
 bridge.postMessage=message=>message.path==='scan/gallery'?new Promise(done=>{completePhoto=done}):originalBridge(message);
 let failFeed=true;

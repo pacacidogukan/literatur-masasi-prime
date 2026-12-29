@@ -281,6 +281,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refre
 document.addEventListener('prime-foreground',()=>void refreshCampaigns(true));
 setInterval(()=>void refreshCampaigns(),campaignRefreshInterval);
 let startupPending=false;
+let widgetScanPending=false;
+function openWidgetScan(){
+ if(!loaded){widgetScanPending=true;return;}
+ widgetScanPending=false;
+ if(deleteBusy||scanBusy)return;
+ if(codeSheetOpen||revealBusy)closeCopySheet();
+ filterOpen=false;
+ if(view==='scan'){void scanAction('again');return;}
+ void scanAction('open');
+}
+window.primeWidgetScan=openWidgetScan;
 async function start(freshSession=false){
  if(startupPending)return;
  startupPending=true;
@@ -296,7 +307,9 @@ async function start(freshSession=false){
   lastCampaignAttempt=Date.now();
   lastDayMembership=timedMembership();
   loaded=true;view='home';navigation.length=0;render();
-  void openPushCampaign().then(offerCampaignNotifications);void syncPushPreferences();
+  if(widgetScanPending)openWidgetScan();
+  else void openPushCampaign().then(offerCampaignNotifications);
+  void syncPushPreferences();
  }catch{
   if(epoch===campaignEpoch){loadError=true;render();}
  }finally{startupPending=false;}
@@ -977,6 +990,7 @@ function nativeCampaignGroup(){
 }
 
 let settingsPhoto=readLocal('lmprime-photo',null);
+let nameSaved=false;
 let settingsName=String(readLocal('lmprime-name','')||'').trim().slice(0,60),profileNameDraft=settingsName;
 let profilePhotoBusy=false,profilePhotoEpoch=0,profileMessage='',profileError='';
 const settingsViews=['settings','personal','notifications','notificationCategories','notificationProducts','inbox','notificationUnavailable','privacy','terms','deleteAccount','feedback','contact'];
@@ -1322,7 +1336,7 @@ document.addEventListener('prime-push-open',()=>{if(loaded)void openPushCampaign
 document.addEventListener('prime-foreground',()=>{if(loaded){void refreshPushPermission();void syncPushPreferences();void openPushCampaign();}});
 
 function settingsSubpage(){let title='',body='';
- if(view==='personal'){title='Profili düzenle';body=`<section class="ps-photoeditor" aria-labelledby="ps-photo-title"><h2 id="ps-photo-title">Profil fotoğrafı</h2><span class="ps-profileavatar ps-profileavatar-large">${settingsAvatar()}</span><div class="ps-photoactions"><button type="button" class="ps-photochoose cursor-interaction" data-profile-pick-photo="1" ${profilePhotoBusy?'disabled':''}>${settingIcon('camera')}${settingsPhoto?'Fotoğrafı değiştir':'Fotoğraf ekle'}</button>${settingsPhoto?`<button type="button" class="ps-photoremove cursor-interaction" data-remove-settings-photo="1" ${profilePhotoBusy?'disabled':''}>${settingIcon('trash-2')}Fotoğrafı kaldır</button>`:''}</div><input id="ps-settings-photo" type="file" accept="image/*" class="ps-profilefile" aria-label="Profil fotoğrafı seç" ${profilePhotoBusy?'disabled':''}><p class="ps-profilehint">En fazla 5 MB. Fotoğrafın yuvarlak alanda ortalanır.</p></section><form class="ps-nameeditor" id="ps-profile-form"><label for="ps-profile-name">İsim</label><input id="ps-profile-name" name="profile-name" type="text" maxlength="60" autocomplete="given-name" enterkeyhint="done" aria-label="Profil adı" placeholder="Adını yaz" value="${esc(profileNameDraft)}"><button type="submit" class="ps-profilesave cursor-interaction" data-profile-save-name="1">İsmi kaydet</button></form>${profileFeedback()}<p class="ps-profilehint">İsim ve fotoğraf isteğe bağlıdır; yalnızca bu cihazda saklanır.</p>`;}
+ if(view==='personal'){title='Profili düzenle';body=`<section class="ps-photoeditor" aria-labelledby="ps-photo-title"><h2 id="ps-photo-title">Profil fotoğrafı</h2><span class="ps-profileavatar ps-profileavatar-large">${settingsAvatar()}</span><div class="ps-photoactions"><button type="button" class="ps-photochoose cursor-interaction" data-profile-pick-photo="1" ${profilePhotoBusy?'disabled':''}>${settingIcon('camera')}${settingsPhoto?'Fotoğrafı değiştir':'Fotoğraf ekle'}</button>${settingsPhoto?`<button type="button" class="ps-photoremove cursor-interaction" data-remove-settings-photo="1" ${profilePhotoBusy?'disabled':''}>${settingIcon('trash-2')}Fotoğrafı kaldır</button>`:''}</div><input id="ps-settings-photo" type="file" accept="image/*" class="ps-profilefile" aria-label="Profil fotoğrafı seç" ${profilePhotoBusy?'disabled':''}><p class="ps-profilehint">En fazla 5 MB. Fotoğrafın yuvarlak alanda ortalanır.</p></section><form class="ps-nameeditor" id="ps-profile-form"><label for="ps-profile-name">İsim</label><span class="ps-namefield"><input id="ps-profile-name" name="profile-name" type="text" maxlength="60" autocomplete="given-name" enterkeyhint="done" aria-label="Profil adı" placeholder="Adını yaz" value="${esc(profileNameDraft)}">${nameSaved?'<span class="ps-namesaved" role="img" aria-label="İsim kaydedildi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span>':''}</span><button type="submit" class="ps-profilesave cursor-interaction" data-profile-save-name="1">Kaydet</button></form>${profileFeedback()}`;}
  if(view==='inbox'){title='Tüm Bildirimler';body=inboxPage();}
  if(pushViews.includes(view)){title={notifications:'Bildirimler',notificationCategories:'Kampanya Kategorileri',notificationProducts:'Ürün Kategorileri'}[view];body=pushPage();}
  if(view==='notificationUnavailable'){title='Prime Ayrıcalıkları';body='<div class="ps-nativeempty"><h2>Kampanya artık aktif değil</h2><p>Güncel kampanyaları Ana Sayfa’dan keşfedebilirsin.</p><button type="button" data-view="home">Ana Sayfaya dön</button></div>';}
@@ -1345,10 +1359,10 @@ function settingsSubpage(){let title='',body='';
 }
 function renderProfile(){if(view==='personal'||view==='settings')render();}
 function saveProfileName(value=profileNameDraft){
- const name=String(value).trim().replace(/\s+/g,' ');profileNameDraft=String(value);profileError='';profileMessage='';
+ nameSaved=false;const name=String(value).trim().replace(/\s+/g,' ');profileNameDraft=String(value);profileError='';profileMessage='';
  if(name.length>60){profileError='İsim en fazla 60 karakter olabilir.';renderProfile();return false;}
  if(!writeLocal('lmprime-name',name)){profileError='İsmin kaydedilemedi. Cihazında boş alan açıp tekrar dene.';renderProfile();return false;}
- settingsName=name;profileNameDraft=name;profileMessage='İsmin kaydedildi.';renderProfile();return true;
+ settingsName=name;profileNameDraft=name;nameSaved=true;renderProfile();return true;
 }
 function removeProfilePhoto(){
  profileError='';profileMessage='';
@@ -1382,7 +1396,7 @@ root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
  if(d.settingsDelete){deleteData();}
 });
 root.addEventListener('submit',async e=>{if(e.target.id==='ps-feedback-form'){e.preventDefault();if(feedbackBusy||!feedbackDraft.message.trim())return;feedbackBusy=true;const controls=e.target.querySelectorAll('input,textarea,button');controls.forEach(control=>control.disabled=true);try{await sendFeedback();}finally{feedbackBusy=false;controls.forEach(control=>control.disabled=false);}return;}if(e.target.id!=='ps-profile-form')return;e.preventDefault();saveProfileName(root.querySelector('#ps-profile-name')?.value??profileNameDraft);});
-root.addEventListener('input',e=>{if(e.target.id==='ps-profile-name')profileNameDraft=e.target.value;else if(e.target.id==='ps-feedback-message')feedbackDraft.message=e.target.value;else if(e.target.id==='ps-feedback-email')feedbackDraft.email=e.target.value;});
+root.addEventListener('input',e=>{if(e.target.id==='ps-profile-name'){profileNameDraft=e.target.value;nameSaved=false;root.querySelector('.ps-namesaved')?.remove();}else if(e.target.id==='ps-feedback-message')feedbackDraft.message=e.target.value;else if(e.target.id==='ps-feedback-email')feedbackDraft.email=e.target.value;});
 root.addEventListener('change',e=>{
  if(e.target.id==='ps-analytics-consent'){
   const saved=setAnalyticsAllowed(e.target.checked);
@@ -1655,7 +1669,7 @@ const route=d.homeProducts||d.newest||d.homeAll||d.view||d.discount||d.campaignG
 const tabSwitch=d.view&&['home','brands','campaigns','favorites'].includes(d.view);
 const previous=route&&!tabSwitch?capturePage():{y:screen.scrollTop};
 if(route){if(tabSwitch)navigation.length=0;else navigation.push(previous);}
-if(d.view){if(d.view==='personal'){profileNameDraft=settingsName;profileMessage='';profileError='';}if(d.view==='home')categoryScroll=0;if(d.view==='filter')returnView=view;view=d.view;query='';type='Tümü';if(view==='notifications')void refreshPushPermission();}
+if(d.view){if(d.view==='personal'){nameSaved=false;profileNameDraft=settingsName;profileMessage='';profileError='';}if(d.view==='home')categoryScroll=0;if(d.view==='filter')returnView=view;view=d.view;query='';type='Tümü';if(view==='notifications')void refreshPushPermission();}
 else if(d.newest){type='Tümü';query='';view='newest';}
 else if(d.homeAll||d.homeProducts){
  type='Tümü';query='';view='campaigns';

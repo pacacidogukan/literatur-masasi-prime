@@ -19,6 +19,12 @@ struct PrimeApp: App {
             // Keep the native view full-height so WebKit can handle keyboard occlusion once.
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .preferredColorScheme(.light)
+            .onOpenURL { url in
+                guard UIDevice.current.userInterfaceIdiom == .phone,
+                      url.absoluteString == "lmprime://photo-search" else { return }
+                PrimePushDelegate.photoRequested = true
+                NotificationCenter.default.post(name: PrimePushDelegate.photoOpened, object: nil)
+            }
         }
     }
 }
@@ -26,6 +32,8 @@ struct PrimeApp: App {
 @MainActor
 final class PrimePushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     static weak var active: PrimePushDelegate?
+    static var photoRequested = false
+    static let photoOpened = Notification.Name("prime-photo-open")
     static let tokenChanged = Notification.Name("prime-push-token")
     static let campaignOpened = Notification.Name("prime-push-open")
 

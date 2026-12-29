@@ -235,8 +235,8 @@ final class PrimeFlowTests: XCTestCase {
             XCTAssertLessThan(name.frame.minY, keyboardFrame.minY, "The focused name field must be above the keyboard.")
             try assertNoProfileKeyboardBackdrop(above: keyboardFrame)
         }
-        tap("İsmi kaydet")
-        XCTAssertTrue(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "İsmin kaydedildi.")).firstMatch.waitForExistence(timeout: 15), app.debugDescription)
+        tap("Kaydet")
+        XCTAssertTrue(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "İsim kaydedildi")).firstMatch.waitForExistence(timeout: 15), app.debugDescription)
         tap("Geri"); tap("Profili düzenle")
         XCTAssertEqual(name.value as? String, expectedName, app.debugDescription)
         relaunch(); home(); tap("Profili aç"); tap("Profili düzenle")

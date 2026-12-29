@@ -560,7 +560,12 @@ async function assertSellerPill(page,market,width){
   await page.getByRole('button',{name:'Profili düzenle',exact:true}).tap();
   await headerStyle('.ps-profilebar>strong',true);
   await page.getByRole('textbox',{name:'Profil adı',exact:true}).fill('Test Kullanıcısı');
-  await page.getByRole('button',{name:'İsmi kaydet',exact:true}).tap();
+  await page.getByRole('button',{name:'Kaydet',exact:true}).tap();
+  await page.getByRole('img',{name:'İsim kaydedildi'}).waitFor();
+  assert.equal(await page.getByText('İsmin kaydedildi.',{exact:true}).count(),0);
+  await page.locator('#ps-profile-name').fill('Değişiklik');
+  assert.equal(await page.locator('.ps-namesaved').count(),0);
+  await page.locator('#ps-profile-name').fill('Test Kullanıcısı');
   const source=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=1800;c.height=900;const x=c.getContext('2d');x.fillStyle='#a51d32';x.fillRect(0,0,1800,900);x.fillStyle='#dedede';x.fillRect(600,100,600,700);return c.toDataURL('image/png').split(',')[1];});
   await page.locator('#ps-settings-photo').setInputFiles({name:'wide-profile.png',mimeType:'image/png',buffer:Buffer.from(source,'base64')});
   await page.getByText('Fotoğraf kaydedildi.',{exact:true}).waitFor();

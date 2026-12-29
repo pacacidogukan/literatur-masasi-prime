@@ -412,6 +412,8 @@ struct PrimeWebView: UIViewRepresentable {
         private weak var foregroundWebView: WKWebView?
         func observeForeground(_ view: WKWebView) {
             foregroundWebView = view
+            NotificationCenter.default.addObserver(self, selector: #selector(openPhotoSearch),
+                name: PrimePushDelegate.photoOpened, object: nil)
             NotificationCenter.default.addObserver(self, selector: #selector(refreshOnForeground),
                 name: UIApplication.didBecomeActiveNotification, object: nil)
             NotificationCenter.default.addObserver(self, selector: #selector(pushTokenChanged),
@@ -419,7 +421,14 @@ struct PrimeWebView: UIViewRepresentable {
             NotificationCenter.default.addObserver(self, selector: #selector(pushCampaignOpened),
                 name: PrimePushDelegate.campaignOpened, object: nil)
         }
+        @MainActor @objc private func openPhotoSearch() {
+            guard PrimePushDelegate.photoRequested, let web = foregroundWebView,
+                  let url = web.url, isLocal(url), !web.isLoading else { return }
+            PrimePushDelegate.photoRequested = false
+            web.evaluateJavaScript("window.primeWidgetScan()", completionHandler: nil)
+        }
         func stopObservingForeground() {
+            NotificationCenter.default.removeObserver(self, name: PrimePushDelegate.photoOpened, object: nil)
             NotificationCenter.default.removeObserver(self, name: UIApplication.didBecomeActiveNotification, object: nil)
             NotificationCenter.default.removeObserver(self, name: PrimePushDelegate.tokenChanged, object: nil)
             NotificationCenter.default.removeObserver(self, name: PrimePushDelegate.campaignOpened, object: nil)
@@ -823,6 +832,7 @@ struct PrimeWebView: UIViewRepresentable {
         }
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             (webView.superview as? PrimeWebContainer)?.syncWebTopInset(force: true)
+            Task { @MainActor in self.openPhotoSearch() }
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
