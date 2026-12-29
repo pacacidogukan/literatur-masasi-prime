@@ -44,6 +44,18 @@ assert.deepEqual(requests.filter(x=>['me','campaigns','access'].includes(x.path)
  box.document.createElement=make;bridge.postMessage=original;
  console.log('PASS: first-home campaign consent, dismissal, denial, opt-in, double tap and existing OS decisions');
 }
+{
+ const visible=rows.slice(0,2);
+ run('applyCampaignRows('+JSON.stringify(visible)+')');
+ const saved=run('offers[0]');
+ run('applyCampaignRows('+JSON.stringify(visible.map(r=>({...r,lastSourceScannedAt:123})))+')');
+ assert.equal(run('offers[0]'),saved);
+ assert.equal(run('offers[0].raw.lastSourceScannedAt'),123);
+ run('applyCampaignRows('+JSON.stringify(visible.slice(1))+')');
+ assert.equal(run('campaignArt.live'),undefined);
+ assert.equal(run('discountRates.live'),undefined);
+ run('applyCampaignRows('+JSON.stringify(rows)+')');
+}
 // A publication and a last-day reminder are different receipts for one campaign.
 const receipts=[{id:'first',campaign:'live',at:200,title:'Solgar',body:'test'},{id:'last',campaign:'live',at:300},{id:'gone',campaign:'missing',at:100,title:'<script>'}];
 run("view='home';receiveInbox("+JSON.stringify([...receipts,receipts[0]])+")");
@@ -648,6 +660,20 @@ assert.equal((screen.innerHTML.match(/data-offer=/g)||[]).length,2);
 assert.match(screen.innerHTML,/data-offer="second-brand-offer"/);
 assert.doesNotMatch(screen.innerHTML,/data-offer="no-code"/);
 clickRoute({action:'back'});assert.equal(run('view'),'favorites');
+run("favoriteQuery='ikinci';render()");
+clickRoute({campaignGroup:'Solgar'});
+assert.match(screen.innerHTML,/data-offer="second-brand-offer"/);
+assert.doesNotMatch(screen.innerHTML,/data-offer="live"/);
+clickRoute({action:'back'});
+run("favoriteQuery='';offers.find(o=>o.id==='second-brand-offer').expires=1");
+assert.equal(run('favoriteOffers().length'),1);
+run("offers.find(o=>o.id==='second-brand-offer').expires=0");
+const keyed=run("(()=>{let n=0;nativeGroups(['Solgar','Other'],offers,v=>{n++;return v});return n})()");
+assert.equal(keyed,run('offers.length')+2,'Group once per campaign plus one lookup per brand');
+assert(run("matchesQuery(offers[0],'Solgar')"));
+run("offers[0].title='Unique refresh term'");
+assert(run("matchesQuery(offers[0],'refresh term')"));
+run("offers[0].title=offers[0].raw.offer");
 run("favorites.clear();query='';selectedCategories=[];campaignFilters=emptyCampaignFilters()");
 const groupedCampaigns=run("campaignFilterResults('campaigns')");
 assert.match(groupedCampaigns,/1\/2<\/span>/);
