@@ -33,6 +33,7 @@ assert.deepEqual(requests.filter(x=>['me','campaigns','access'].includes(x.path)
  permission='notDetermined';
  run("view='detail'");await offer();assert(!prompt);
  run("view='home'");await offer();assert.match(prompt.innerHTML,/Kampanya bildirimleri/);
+ assert.equal(prompt.innerHTML.match(/id="ps-intro-copy">([^<]+)/)[1],"Prime’dan kampanya ve indirim bildirimleri almak ister misin? Bildirimleri hemen aç! İstediğin zaman tercihlerini değiştirebilirsin.");
  await choose('later');await offer();assert(!prompt);assert.equal(enables,0);assert.equal(syncs,0);
  store.delete('lmprime-push-intro-v1');await offer();await choose('enable');
  assert.equal(enables,1);assert.equal(syncs,0);assert(!run('pushPreferences.enabled'));
@@ -43,6 +44,18 @@ assert.deepEqual(requests.filter(x=>['me','campaigns','access'].includes(x.path)
  run("pushPreferences=pushDefaults;pushPermission=''");
  box.document.createElement=make;bridge.postMessage=original;
  console.log('PASS: first-home campaign consent, dismissal, denial, opt-in, double tap and existing OS decisions');
+}
+{
+ const visible=rows.slice(0,2);
+ run('applyCampaignRows('+JSON.stringify(visible)+')');
+ const saved=run('offers[0]');
+ run('applyCampaignRows('+JSON.stringify(visible.map(r=>({...r,lastSourceScannedAt:123})))+')');
+ assert.equal(run('offers[0]'),saved);
+ assert.equal(run('offers[0].raw.lastSourceScannedAt'),123);
+ run('applyCampaignRows('+JSON.stringify(visible.slice(1))+')');
+ assert.equal(run('campaignArt.live'),undefined);
+ assert.equal(run('discountRates.live'),undefined);
+ run('applyCampaignRows('+JSON.stringify(rows)+')');
 }
 // A publication and a last-day reminder are different receipts for one campaign.
 const receipts=[{id:'first',campaign:'live',at:200,title:'Solgar',body:'test'},{id:'last',campaign:'live',at:300},{id:'gone',campaign:'missing',at:100,title:'<script>'}];
@@ -136,6 +149,17 @@ await run("pushSync");
 assert.equal(run("pushMessage"),'');
 assert.equal(run("pushRetryTimer"),null);
 assert.equal(run("pushFailures"),0);
+// After the bounded retry budget is exhausted, reconnect must resume a pending registration.
+pushFixture={pending:true};
+for(let i=0;i<4;i++)await run('syncPushPreferences()');
+assert.equal(run("pushRetryTimer"),null);
+assert.equal(run("pushMessage"),'');
+pushFixture=null;
+const syncCount=requests.filter(m=>m.path==='push/sync').length;
+run('resumePushOnline()');
+await run('pushSync');
+assert.equal(requests.filter(m=>m.path==='push/sync').length,syncCount+1);
+assert.equal(run('pushFailures'),0);
 const savedPreferences=run('JSON.stringify(pushPreferences)');
 permissionFixture='notDetermined';
 await run('refreshPushPermission()');
@@ -648,6 +672,20 @@ assert.equal((screen.innerHTML.match(/data-offer=/g)||[]).length,2);
 assert.match(screen.innerHTML,/data-offer="second-brand-offer"/);
 assert.doesNotMatch(screen.innerHTML,/data-offer="no-code"/);
 clickRoute({action:'back'});assert.equal(run('view'),'favorites');
+run("favoriteQuery='ikinci';render()");
+clickRoute({campaignGroup:'Solgar'});
+assert.match(screen.innerHTML,/data-offer="second-brand-offer"/);
+assert.doesNotMatch(screen.innerHTML,/data-offer="live"/);
+clickRoute({action:'back'});
+run("favoriteQuery='';offers.find(o=>o.id==='second-brand-offer').expires=1");
+assert.equal(run('favoriteOffers().length'),1);
+run("offers.find(o=>o.id==='second-brand-offer').expires=0");
+const keyed=run("(()=>{let n=0;nativeGroups(['Solgar','Other'],offers,v=>{n++;return v});return n})()");
+assert.equal(keyed,run('offers.length')+2,'Group once per campaign plus one lookup per brand');
+assert(run("matchesQuery(offers[0],'Solgar')"));
+run("offers[0].title='Unique refresh term'");
+assert(run("matchesQuery(offers[0],'refresh term')"));
+run("offers[0].title=offers[0].raw.offer");
 run("favorites.clear();query='';selectedCategories=[];campaignFilters=emptyCampaignFilters()");
 const groupedCampaigns=run("campaignFilterResults('campaigns')");
 assert.match(groupedCampaigns,/1\/2<\/span>/);
