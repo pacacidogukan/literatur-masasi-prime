@@ -1141,8 +1141,8 @@ function pushPage(){
  const needsPermission=pushPreferences.enabled&&pushPermission==='notDetermined';
  const request=needsPermission?pushCard('<div class="ps-push-notice"><strong>Bildirim izni gerekiyor</strong><p class="ps-push-hint">Tercihlerin kayıtlı. Bu cihazda bildirim almak için izin ver.</p><button type="button" class="ps-profilesave" data-push="authorize" '+(pushBusy?'disabled':'')+'>İzin iste</button></div>'):'';
  const denied=pushPermission==='denied'?pushCard('<div class="ps-push-notice"><strong>Cihazda bildirim izni kapalı</strong><p class="ps-push-hint">Bildirim alabilmek için Ayarlar’dan Prime’a izin ver.</p><button type="button" class="ps-profilesave" data-push="settings">Ayarları aç</button></div>'):'';
- const criteria=pushCard(pushRow('openCategories','Kampanya kategorileri','tags',{description:'Hangi kampanya türlerinden haberdar olacağını seç.',summary:pushPreferences.categories.length+'/12'})
-  +pushRow('openProducts','Ürün kategorileri','shopping-basket',{description:'Bildirim almak istediğin ürün alanlarını seç.',summary:pushPreferences.products.length+'/3'})
+ const criteria=pushCard(pushRow('openCategories','Kampanya kategorileri','tags',{description:'Hangi kampanya türlerinden haberdar olacağını seç.',summary:pushPreferences.categories.length+'/'+(cats.length-1)})
+  +pushRow('openProducts','Ürün kategorileri','shopping-basket',{description:'Bildirim almak istediğin ürün alanlarını seç.',summary:pushPreferences.products.length+'/'+productCategoryOptions.length})
   +pushRow('rate','%50 ve üzeri','badge-percent',{description:'Seçtiğin ürünlerde, kampanya türünden bağımsız olarak en az %50 indirim.',value:pushPreferences.rate}));
  return pushCard('<button type="button" class="ps-push-row ps-inbox-entry" data-view="inbox">'+settingIcon('bell')+'<span class="ps-push-copy"><strong>Tüm Bildirimler</strong></span>'+inboxBadge()+icon('chevron-right')+'</button>')+master+request+denied+'<div class="ps-push-heading"><h2>Ne zaman bildirim alacağım?</h2></div>'+criteria
   +'<p class="ps-push-hint" role="status" '+(pushMessage?'':'hidden')+'>'+esc(pushMessage)+'</p>'
@@ -1211,7 +1211,7 @@ async function offerCampaignNotifications(){
   dialog.setAttribute('aria-describedby','ps-intro-copy');
   dialog.innerHTML=`<section>
    <h2 id="ps-intro-title">Kampanya bildirimleri</h2>
-   <p class="ps-push-hint" id="ps-intro-copy">Prime’dan kampanya ve indirim bildirimleri almak ister misin? Başlangıçta tüm kategoriler ile “%50 ve üzeri” seçeneği açıktır. Profil → Bildirimleri Yönet bölümünden tercihlerini değiştirebilir veya bildirimleri kapatabilirsin.</p>
+   <p class="ps-push-hint" id="ps-intro-copy">Prime’dan kampanya ve indirim bildirimleri almak ister misin? Bildirimleri hemen aç! İstediğin zaman tercihlerini değiştirebilirsin.</p>
    <button type="button" class="ps-profilesave" data-intro="enable">Bildirimleri aç</button>
    <button type="button" data-intro="later">Şimdi değil</button>
   </section>`;
@@ -1315,7 +1315,8 @@ async function openPushCampaign(){
   // Retain the native pending ID for the next foreground refresh if the catalogue is unavailable.
  }finally{pushOpening=false;if(pushAgain){pushAgain=false;void openPushCampaign();}}
 }
-window.addEventListener?.('online',()=>{if(loaded)void openPushCampaign();if(loaded&&(pushMessage||pushRetryTimer!==null)){pushFailures=0;void syncPushPreferences();}});
+function resumePushOnline(){if(loaded)void openPushCampaign();if(loaded&&(pushMessage||pushRetryTimer!==null||pushFailures>0)){pushFailures=0;void syncPushPreferences();}}
+window.addEventListener?.('online',resumePushOnline);
 document.addEventListener('prime-push-token',()=>{if(loaded){++pushRevision;void syncPushPreferences();}});
 document.addEventListener('prime-push-open',()=>{if(loaded)void openPushCampaign();});
 document.addEventListener('prime-foreground',()=>{if(loaded){void refreshPushPermission();void syncPushPreferences();void openPushCampaign();}});

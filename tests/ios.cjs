@@ -33,6 +33,7 @@ assert.deepEqual(requests.filter(x=>['me','campaigns','access'].includes(x.path)
  permission='notDetermined';
  run("view='detail'");await offer();assert(!prompt);
  run("view='home'");await offer();assert.match(prompt.innerHTML,/Kampanya bildirimleri/);
+ assert.equal(prompt.innerHTML.match(/id="ps-intro-copy">([^<]+)/)[1],"Prime’dan kampanya ve indirim bildirimleri almak ister misin? Bildirimleri hemen aç! İstediğin zaman tercihlerini değiştirebilirsin.");
  await choose('later');await offer();assert(!prompt);assert.equal(enables,0);assert.equal(syncs,0);
  store.delete('lmprime-push-intro-v1');await offer();await choose('enable');
  assert.equal(enables,1);assert.equal(syncs,0);assert(!run('pushPreferences.enabled'));
@@ -148,6 +149,17 @@ await run("pushSync");
 assert.equal(run("pushMessage"),'');
 assert.equal(run("pushRetryTimer"),null);
 assert.equal(run("pushFailures"),0);
+// After the bounded retry budget is exhausted, reconnect must resume a pending registration.
+pushFixture={pending:true};
+for(let i=0;i<4;i++)await run('syncPushPreferences()');
+assert.equal(run("pushRetryTimer"),null);
+assert.equal(run("pushMessage"),'');
+pushFixture=null;
+const syncCount=requests.filter(m=>m.path==='push/sync').length;
+run('resumePushOnline()');
+await run('pushSync');
+assert.equal(requests.filter(m=>m.path==='push/sync').length,syncCount+1);
+assert.equal(run('pushFailures'),0);
 const savedPreferences=run('JSON.stringify(pushPreferences)');
 permissionFixture='notDetermined';
 await run('refreshPushPermission()');
