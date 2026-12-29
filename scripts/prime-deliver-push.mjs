@@ -7,6 +7,12 @@ const gateway='https://prime-campaign-editor.pacacidogukan.chatgpt.site/api/mobi
 const seconds=()=>Math.floor(Date.now()/1000);
 const encode=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
 
+// Last-day IDs use the deadline for deduplication, not the notification time.
+export function eventAge(event,now=seconds()){
+ const [,kind,stamp]=event.split(':');
+ return Math.max(0,now-Number(stamp)+(kind==='last-day'?86400:0));
+}
+
 function authorization(keyId,key){
  const unsigned=encode({alg:'ES256',kid:keyId})+'.'+encode({iss:team,iat:seconds()});
  return 'bearer '+unsigned+'.'+sign('sha256',Buffer.from(unsigned),{key,dsaEncoding:'ieee-p1363'}).toString('base64url');
@@ -64,7 +70,7 @@ async function main(){
  const auth=authorization(keyId,key);
  const {lease,jobs}=await dispatch({operation:'claim'});
  if(!jobs.length){console.log('No eligible campaign pushes.');return;}
- console.log('Eligible pushes: '+jobs.length+'; oldest event age (seconds): '+Math.max(...jobs.map(j=>seconds()-Number(j.event.split(':').at(-1)))));
+ console.log('Eligible pushes: '+jobs.length+'; oldest event age (seconds): '+Math.max(...jobs.map(j=>eventAge(j.event))));
  const client=http2.connect('https://api.push.apple.com');
  client.on('error',()=>{});
  try{

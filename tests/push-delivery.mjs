@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import http2 from 'node:http2';
-import {sendAPNs} from '../scripts/prime-deliver-push.mjs';
+import {sendAPNs,eventAge} from '../scripts/prime-deliver-push.mjs';
 
+assert.equal(eventAge('offer-123:last-day:186400',100034),34);
+assert.equal(eventAge('offer-123:publish:100000',100034),34);
+assert.equal(eventAge('offer-123:test:100035',100034),0);
 const requests=[];
 const provider=http2.createServer();
 provider.on('stream',(stream,headers)=>{
