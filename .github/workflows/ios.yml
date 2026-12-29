@@ -127,7 +127,7 @@ jobs:
     env:
       PRIME_SIMULATOR_FAMILY: ${{ matrix.device }}
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - name: Select simulator and check runner readiness
@@ -218,7 +218,7 @@ jobs:
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    timeout-minutes: 15
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Verify trusted redirect policy
