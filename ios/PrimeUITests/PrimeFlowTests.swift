@@ -20,6 +20,27 @@ final class PrimeFlowTests: XCTestCase {
         XCTAssertTrue(button("Geri").waitForExistence(timeout: 10))
     }
 
+    @MainActor
+    func testPhotoWidgetRoute() throws {
+        guard #available(iOS 17.0, *) else { throw XCTSkip("Widget requires iOS 17") }
+        let route = try XCTUnwrap(URL(string: "lmprime://photo-search"))
+        home()
+        app.terminate()
+        app.open(route)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            home()
+            XCTAssertFalse(button("Galeriden seç").exists)
+            return
+        }
+        XCTAssertTrue(button("Galeriden seç").waitForExistence(timeout: 45), app.debugDescription)
+        tap("Geri")
+        home()
+        XCUIDevice.shared.press(.home)
+        app.open(route)
+        XCTAssertTrue(button("Kamerayı aç").waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(button("Galeriden seç").exists)
+    }
+
     func testPrimeProductPhotoFlow() {
         app.terminate()
         app.launchArguments.append("--prime-photo-campaign")
