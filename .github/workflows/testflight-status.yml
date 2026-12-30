@@ -67,8 +67,8 @@ jobs:
           }
           async function checkUploads(version) {
             try {
-              const res=await api('/v1/apps/6823890365/buildUploads?limit=10&sort=-createdDate');
-              for (const {attributes:a} of res.data.filter(x=>!version||x.attributes.cfBundleVersion===version).slice(0,3)){
+              const res=await api('/v1/apps/6823890365/buildUploads?limit=50');
+              for (const {attributes:a} of res.data.sort((x,y)=>Date.parse(y.attributes.createdDate)-Date.parse(x.attributes.createdDate)).filter(x=>!version||x.attributes.cfBundleVersion===version).slice(0,3)){
                 console.log('UPLOAD_STATE '+JSON.stringify({build:a.cfBundleVersion,state:a.state?.state??a.state,errors:a.state?.errors?.map(x=>[x.code,x.description?.slice(0,300)]),warnings:a.state?.warnings?.map(x=>x.code)}).slice(0,1400));
                 if(version && a.state?.state==='FAILED')return false;
               }
@@ -159,7 +159,7 @@ jobs:
               }
               if(['FAILED','INVALID'].includes(a.processingState))throw new Error('Apple processing failed for build '+a.version+': '+a.processingState);
             }else console.log('Build has not appeared in Apple API yet.');
-            if(attempt%6===5 && !await checkUploads(expected)) throw new Error("Apple rejected this upload.");
+            if(attempt%6===5 && !(await checkUploads(expected))) throw new Error("Apple rejected this upload.");
             if(attempt<41)await new Promise(r=>setTimeout(r,20000));
           }
           if(!finished)throw new Error('Apple build processing is still pending; re-run this read-only status check later.');
