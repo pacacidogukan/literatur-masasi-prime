@@ -24,7 +24,7 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     # This step only calls the Apple API; no Xcode or macOS tools are required.
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,11 +47,7 @@ jobs:
           import { appendFileSync, existsSync, readFileSync } from 'node:fs';
           const notesPath='app-store/testflight-notes.json';
           const {_targetBuild,...notes}=existsSync(notesPath)?JSON.parse(readFileSync(notesPath,'utf8')):{};
-          if(process.env.SOURCE_EVENT==='push'&&_targetBuild==='workflow'){
-            console.log('Notes will be applied to this commit’s processed upload.'); process.exit(0);
-          }
           const expected=process.env.SOURCE_RUN_NUMBER?String(100+Number(process.env.SOURCE_RUN_NUMBER))+'.'+process.env.SOURCE_RUN_ATTEMPT:process.env.SOURCE_EVENT==='push'?_targetBuild:process.env.EXPECTED_BUILD;
-          if(!/^\d+\.\d+$/.test(expected||''))throw new Error('A valid TestFlight build number is required.');
           const key=createPrivateKey(process.env.ASC_KEY.trim());
           const b64=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
           async function api(route, method='GET', body) {
@@ -69,6 +65,21 @@ jobs:
             }
             return response.status===204?null:response.json();
           }
+          async function checkUploads(version) {
+            try {
+              const res=await api('/v1/apps/6823890365/buildUploads?limit=10&sort=-createdDate');
+              for (const {attributes:a} of res.data.filter(x=>!version||x.attributes.cfBundleVersion===version).slice(0,3)){
+                console.log('UPLOAD_STATE '+JSON.stringify({build:a.cfBundleVersion,state:a.state?.state??a.state,errors:a.state?.errors?.map(x=>[x.code,x.description?.slice(0,300)]),warnings:a.state?.warnings?.map(x=>x.code)}).slice(0,1400));
+                if(version && a.state?.state==='FAILED')return false;
+              }
+            } catch(e) { console.log('Upload diagnostics unavailable: '+e.message); }
+            return true;
+          }
+          if(process.env.SOURCE_EVENT==='push'&&_targetBuild==='workflow'){
+            await checkUploads();
+            console.log('Notes will be applied to this commit’s processed upload.'); process.exit(0);
+          }
+          if(!/^\d+\.\d+$/.test(expected||''))throw new Error('A valid TestFlight build number is required.');
           async function updateTestFlightText(build) {
             // Record processing immediately, but never copy a previous build’s notes to a new build.
             if(!(_targetBuild==="workflow"&&process.env.SOURCE_RUN_NUMBER&&expected===build.attributes.version)&&_targetBuild!==build.attributes.version||!Object.keys(notes).length)return;
@@ -129,7 +140,7 @@ jobs:
             appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Build '+build.attributes.version+' is available to existing internal TestFlight groups. No App Store review submission was changed.\n');
           }
           let finished=false;
-          for(let attempt=0;attempt<12;attempt++){
+          for(let attempt=0;attempt<42;attempt++){
             const now=Math.floor(Date.now()/1000);
             const unsigned=b64({alg:'ES256',kid:process.env.ASC_KEY_ID.trim(),typ:'JWT'})+'.'+b64({iss:process.env.ASC_ISSUER.trim(),iat:now-10,exp:now+120,aud:'appstoreconnect-v1'});
             const token=unsigned+'.'+sign('sha256',Buffer.from(unsigned),{key,dsaEncoding:'ieee-p1363'}).toString('base64url');
@@ -148,7 +159,8 @@ jobs:
               }
               if(['FAILED','INVALID'].includes(a.processingState))throw new Error('Apple processing failed for build '+a.version+': '+a.processingState);
             }else console.log('Build has not appeared in Apple API yet.');
-            if(attempt<11)await new Promise(r=>setTimeout(r,20000));
+            if(attempt%6===5 && !await checkUploads(expected)) throw new Error("Apple rejected this upload.");
+            if(attempt<41)await new Promise(r=>setTimeout(r,20000));
           }
           if(!finished)throw new Error('Apple build processing is still pending; re-run this read-only status check later.');
           JS
