@@ -771,6 +771,10 @@ run("view='home';query='solgar';navigation.length=0;render()");clickRoute({offer
 // Main art must survive a missing mobile set, but never borrow a logo or a mismatched ratio.
 const mainRow={...rows[0],id:'main-only',channel:'https://example.com',campaignPage:'https://example.com',asset:'https://example.com/logo.png',squarePhoto:'https://example.com/product.webp',photo:'https://example.com/detail.webp',cardArtwork:undefined};
 run('hydrate('+JSON.stringify([mainRow])+')');
+run('window.primeShareMode=true');
+assert.match(run("campaignPageAction(offers[0])"),/Kampanya sayfasına git/);
+assert.doesNotMatch(run("campaignPageAction(offers[0])"),/bağlantısını kopyala/);
+run('window.primeShareMode=false');
 assert.match(run("campaignImage(offers[0],'square')"),/data-main="1".*product.webp/);
 assert.match(run("campaignImage(offers[0],'detail')"),/data-main="1".*detail.webp/);
 assert.doesNotMatch(run("campaignImage(offers[0],'large')"),/product.webp|logo.png/);

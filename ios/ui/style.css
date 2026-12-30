@@ -907,3 +907,8 @@ html.prime-native-edge #prime-square-campaigns .ps-filterdialog-bottom{height:ca
 #prime-square-campaigns [data-artwork-slot=large]>.ps-offercopy,#prime-square-campaigns [data-artwork-slot=compact]>.ps-offercopy{font-size:9cqw;gap:8cqw}
 #prime-square-campaigns [data-artwork-slot=lastDay]>.ps-offercopy,#prime-square-campaigns [data-artwork-slot=code]>.ps-offercopy{font-size:4.4cqw;gap:1cqw;padding:2cqw}
 #prime-square-campaigns.in-action #ps-screen[hidden]{display:none}
+
+/* The Action web view already starts below the native status bar. */
+#prime-square-campaigns.in-action .ps-realdetail .ps-detailtop,
+#prime-square-campaigns.in-action .prime-action header.ps-detailtop{grid-template-columns:44px minmax(0,1fr) 44px;column-gap:0;height:60px;padding:0 12px;box-sizing:border-box}
+#prime-square-campaigns.in-action .ps-realdetail .ps-detailtop>strong{grid-column:2;text-align:center;white-space:nowrap;font-size:clamp(14px,4.3vw,17px)}

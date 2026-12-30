@@ -1,4 +1,5 @@
 import WebKit
+import SafariServices
 import UniformTypeIdentifiers
 import LinkPresentation
 import Vision
@@ -26,9 +27,17 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         config.userContentController.addUserScript(WKUserScript(source: "window.primeShareMode=true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "primeAPI")
         web = WKWebView(frame: view.bounds, configuration: config)
-        web.autoresizingMask = [.flexibleWidth,.flexibleHeight]
+        view.backgroundColor = UIColor(red: 1, green: 49.0/255, blue: 49.0/255, alpha: 1)
+        web.translatesAutoresizingMaskIntoConstraints = false
+        web.scrollView.contentInsetAdjustmentBehavior = .never
         web.navigationDelegate = self
         view.addSubview(web)
+        NSLayoutConstraint.activate([
+            web.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            web.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            web.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            web.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
         guard let folder = Bundle.main.url(forResource:"Web", withExtension:nil) else { finish(); return }
         web.loadFileURL(folder.appendingPathComponent("index.html"), allowingReadAccessTo:folder)
     }
@@ -129,6 +138,19 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                     let w = Double(image.width), h = Double(image.height)
                     guard let crop = image.cropping(to:CGRect(x:w*box[0],y:h*box[1],width:w*box[2],height:h*box[3]).integral) else { ok([:]);return }
                     ok(["text":await Self.recognize(crop)])
+                case "open-external":
+                    guard !closed, view.window != nil, presentedViewController == nil,
+                          let link = body["url"] as? String, let url = URL(string: link),
+                          url.scheme?.lowercased() == "https", url.host?.isEmpty == false,
+                          url.user == nil, url.password == nil, url.port == nil || url.port == 443 else {
+                        replyHandler(nil, "Kampanya sayfası açılamadı. Lütfen tekrar dene.")
+                        return
+                    }
+                    let browser = SFSafariViewController(url: url)
+                    browser.preferredControlTintColor = view.backgroundColor
+                    browser.dismissButtonStyle = .close
+                    present(browser, animated: true)
+                    ok(["ok": true])
                 case "copy":
                     if let text = body["text"] as? String { UIPasteboard.general.string = text }
                     ok(["ok":true])
