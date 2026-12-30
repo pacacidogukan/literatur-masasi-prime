@@ -18,7 +18,10 @@ function authorization(keyId,key){
  return 'bearer '+unsigned+'.'+sign('sha256',Buffer.from(unsigned),{key,dsaEncoding:'ieee-p1363'}).toString('base64url');
 }
 export async function sendAPNs(client,auth,job,clock=seconds){
- if(!/^[A-Za-z0-9_-]{1,128}$/.test(job.campaignId)||!job.event.startsWith(job.campaignId+':')||!job.title?.trim()||!job.body?.trim())throw Error('Invalid campaign push envelope');
+ // Paired device tests use a random code as event prefix, while routing by campaignId.
+ const pairedTest=/^[0-9a-f]{16}:test:[0-9]{1,12}$/.test(job.event);
+ const campaignEvent=job.event.startsWith(job.campaignId+':') && /^(publish|last-day):[0-9]{1,12}$/.test(job.event.slice(job.campaignId.length+1));
+ if(!/^[A-Za-z0-9_-]{1,128}$/.test(job.campaignId)||!(pairedTest||campaignEvent)||!job.title?.trim()||!job.body?.trim())throw Error('Invalid campaign push envelope');
  if(job.expires<=clock())return 'expired';
  return new Promise((resolve,reject)=>{
   const headers={
