@@ -899,3 +899,11 @@ html.prime-native-edge #prime-square-campaigns .ps-filterdialog-bottom{height:ca
 #prime-square-campaigns .prime-action header.ps-detailtop strong{grid-column:2;white-space:nowrap;font-size:clamp(14px,4vw,17px)}
 #prime-square-campaigns .prime-action header.ps-detailtop button:last-child{grid-column:3}
 #prime-square-campaigns .prime-action img.ps-listthumb{width:92px;height:92px;object-fit:cover;border-radius:12px}
+#prime-square-campaigns .ps-artwork-frame{container-type:inline-size}
+#prime-square-campaigns .ps-artwork-frame>.ps-offercopy{color:#203d32;background:radial-gradient(ellipse at 10% 0,#fffdf5,transparent 72%),linear-gradient(145deg,#dce8d4,#f6eddc);padding:5cqw;gap:3cqw;font:600 6cqw/1.18 Outfit,sans-serif;text-align:center}
+#prime-square-campaigns .ps-artwork-frame>.ps-offercopy b{color:inherit;font:700 6cqw/1.1 Outfit,sans-serif;letter-spacing:.055em}
+#prime-square-campaigns .ps-listthumb>.ps-offercopy{font-size:11cqw;padding:4cqw;gap:4cqw}
+#prime-square-campaigns .ps-listthumb>.ps-offercopy b{font-size:12cqw}
+#prime-square-campaigns [data-artwork-slot=large]>.ps-offercopy,#prime-square-campaigns [data-artwork-slot=compact]>.ps-offercopy{font-size:9cqw;gap:8cqw}
+#prime-square-campaigns [data-artwork-slot=lastDay]>.ps-offercopy,#prime-square-campaigns [data-artwork-slot=code]>.ps-offercopy{font-size:4.4cqw;gap:1cqw;padding:2cqw}
+#prime-square-campaigns.in-action #ps-screen[hidden]{display:none}

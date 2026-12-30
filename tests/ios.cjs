@@ -244,7 +244,8 @@ assert.doesNotMatch(lane,/ps-trendyol-lockup|trendyol-authorized-seller.svg/);
 const sampleSource='https://prime-campaign-editor.pacacidogukan.chatgpt.site/assets/creative-r2-0a01fd81fbae0b9829f5c29de805bb0ee082172c2919e3d14361e7ad1901e36a-v1.webp';
 run('lastDayArt["trendyol-reviewed"]='+JSON.stringify(sampleSource));
 assert.doesNotMatch(run('trendyolFeature(offers)'),/data-validate-artwork="lastDay"/);
-assert.match(run('trendyolFeature(offers)'),/kampanya görseli hazırlanıyor/);
+assert.match(run('trendyolFeature(offers)'),/data-artwork-state="unavailable".*ps-offercopy/);
+assert.match(run('trendyolFeature(offers)'),/Fixture · %25 indirim/);
 run('lastDayArt["trendyol-reviewed"]="https://example.com/revised.png"');
 assert(run('trendyolFeature(offers)').includes('https://example.com/revised.png'));
 
@@ -767,6 +768,16 @@ assert.match(run('favoritesContent()'),/data-campaign-group="Solgar"/);
 run("favorites.clear();favoriteQuery='';query='solgar does-not-exist'");
 assert.equal(run('matchingBrands().length'),0);
 run("view='home';query='solgar';navigation.length=0;render()");clickRoute({offer:'live'});assert.equal(run('view'),'detail');clickRoute({action:'back'});assert.equal(run('view'),'home');assert.equal(run('query'),'solgar');assert.match(screen.innerHTML,/ps-nativelist/);
+// Main art must survive a missing mobile set, but never borrow a logo or a mismatched ratio.
+const mainRow={...rows[0],id:'main-only',channel:'https://example.com',campaignPage:'https://example.com',asset:'https://example.com/logo.png',squarePhoto:'https://example.com/product.webp',photo:'https://example.com/detail.webp',cardArtwork:undefined};
+run('hydrate('+JSON.stringify([mainRow])+')');
+assert.match(run("campaignImage(offers[0],'square')"),/data-main="1".*product.webp/);
+assert.match(run("campaignImage(offers[0],'detail')"),/data-main="1".*detail.webp/);
+assert.doesNotMatch(run("campaignImage(offers[0],'large')"),/product.webp|logo.png/);
+assert.equal(run("(()=>{let frame={dataset:{}};inspectCampaignImage({dataset:{validateArtwork:'square',main:'1'},naturalWidth:800,naturalHeight:800,closest:()=>frame});return frame.dataset.artworkState})()"),'valid');
+assert.equal(run("(()=>{let frame={dataset:{}};inspectCampaignImage({dataset:{validateArtwork:'square',main:'1'},naturalWidth:800,naturalHeight:600,closest:()=>frame});return frame.dataset.artworkState})()"),'invalid');
+assert.equal(run("(()=>{let img={dataset:{secondary:'approved.webp'},closest:()=>({dataset:{}})};failCampaignImage(img,'invalid');return img.src})()"),'approved.webp');
+assert.equal(run("usableArt('https://example.com/'+[...disputedArt][0])"),'');
 run('hydrate('+JSON.stringify([{...rows[0],id:'pending-native',cardArtwork:undefined}])+');query="";type="Tümü"');assert.equal(run('offers[0].artworkReady'),false);assert.match(run('feed(offers)'),/ps-nativelist/);assert.doesNotMatch(run('feed(offers)'),/ps-poster/);assert.equal(run("poster(offers[0],'small')"),'');
 run('hydrate('+JSON.stringify(rows)+');query="";campaignBrand="Tümü"');
 

@@ -196,7 +196,7 @@ function hydrate(rows){
  for(const index of [logos,campaignArt,codeBannerArt,lastDayArt,discountRates]){
   for(const key of Object.keys(index))delete index[key];
  }
- offers=rows.filter(c=>!c.demo&&c.active!==0&&!expired(c)&&!isRetiredMarketplace(c)&&!c.productCategories?.includes('makeup')).map(c=>({id:String(c.id),brand:String(c.name||''),title:String(c.offer||''),sub:String(c.description||''),terms:[c.description,c.conditions].filter(Boolean).join('\n\n'),category:'',productCategories:[...new Set(Array.isArray(c.productCategories)?c.productCategories.filter(id=>productCategoryOptions.some(([value])=>value===id)):[])],hasCode:!!Number(c.hasCode),code:'',source:website(c.campaignPage)||website(c.channel),alternateSource:website(c.channel),sourceReferences:c.sourceReferences,expires:officialEnd(c),publishedAt:Number(c.publishedAt)||0,...campaignEnd(c),benefitCategories:inferBenefits(c),artworkReady:['large','compact','square','detail'].every(slot=>!!asset(c.cardArtwork?.[slot])),raw:c}));brandNames=[...new Set(offers.map(o=>o.brand))];for(const o of offers){const c=o.raw;const art=o.artworkReady?c.cardArtwork:{};if(!Object.hasOwn(logos,o.brand)||!logos[o.brand])logos[o.brand]=asset(c.asset);campaignArt[o.id]={large:asset(art.large),compact:asset(art.compact),square:asset(art.square),detail:asset(art.detail)};codeBannerArt[o.id]=asset(art.code);lastDayArt[o.id]=asset(art.lastDay);const rate=c.discountPercent==null?String(c.offer||'').match(/%\s*(\d+(?:[.,]\d+)?)/)?.[1]:c.discountPercent;discountRates[o.id]=Number(String(rate??'').replace(',','.'))||0;}}
+ offers=rows.filter(c=>!c.demo&&c.active!==0&&!expired(c)&&!isRetiredMarketplace(c)&&!c.productCategories?.includes('makeup')).map(c=>({id:String(c.id),brand:String(c.name||''),title:String(c.offer||''),sub:String(c.description||''),terms:[c.description,c.conditions].filter(Boolean).join('\n\n'),category:'',productCategories:[...new Set(Array.isArray(c.productCategories)?c.productCategories.filter(id=>productCategoryOptions.some(([value])=>value===id)):[])],hasCode:!!Number(c.hasCode),code:'',source:website(c.campaignPage)||website(c.channel),alternateSource:website(c.channel),sourceReferences:c.sourceReferences,expires:officialEnd(c),publishedAt:Number(c.publishedAt)||0,...campaignEnd(c),benefitCategories:inferBenefits(c),artworkReady:['large','compact','square','detail'].every(slot=>!!asset(c.cardArtwork?.[slot])),raw:c}));brandNames=[...new Set(offers.map(o=>o.brand))];for(const o of offers){const c=o.raw;const art=c.cardArtwork||{};if(!Object.hasOwn(logos,o.brand)||!logos[o.brand])logos[o.brand]=asset(c.asset);campaignArt[o.id]={large:asset(art.large),compact:asset(art.compact),square:asset(art.square),detail:asset(art.detail)};codeBannerArt[o.id]=asset(art.code);lastDayArt[o.id]=asset(art.lastDay);const rate=c.discountPercent==null?String(c.offer||'').match(/%\s*(\d+(?:[.,]\d+)?)/)?.[1]:c.discountPercent;discountRates[o.id]=Number(String(rate??'').replace(',','.'))||0;}}
 function offerTicket(o){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400"><rect width="1200" height="400" rx="36" fill="#171719"/><text x="46" y="90" font-family="Arial" font-size="34" fill="#ff7276">KAMPANYA KODU</text><text x="46" y="166" font-family="Arial" font-size="40" fill="white">${esc(o.brand)}</text><text x="46" y="245" font-family="Arial" font-size="46" fill="white">${esc(o.title).slice(0,70)}</text><text x="46" y="340" font-family="Arial" font-size="28" fill="#ff7276">Kodu açmak için dokun</text></svg>`);}
 // Refresh only while visible, deduplicate foreground events and retain the last
 // successful feed on transport errors. Never reset the user's page or filters.
@@ -251,7 +251,7 @@ function applyCampaignRows(rows){
  reconcile(position);
  if(view!=='inbox'&&settingsViews.includes(view)){current=position.current;return true;}
  // A native capture can outlive an automatic feed refresh.
- if(view==='scan'&&scanBusy){current=position.current;return true;}
+ if((view==='scan'&&scanBusy)||(window.primeShareMode&&view==='home')){current=position.current;return true;}
  if(position.view===view&&refreshFocusedSearch())return true;
  const detailScroll=screen.querySelector('.ps-detail-scroll');
  const detailOffset=detailScroll?.scrollTop;
@@ -265,7 +265,7 @@ function applyCampaignRows(rows){
  return true;
 }
 async function refreshCampaigns(foreground=false){
- if(window.primeShareMode||!loaded||deleteBusy||document.hidden||campaignRefreshPending)return;
+ if((window.primeShareMode&&view!=='detail')||!loaded||deleteBusy||document.hidden||campaignRefreshPending)return;
  const now=Date.now(),interval=foreground?5000:campaignRefreshInterval;
  if(now-lastCampaignAttempt<interval)return;
  lastCampaignAttempt=now;const epoch=campaignEpoch;
@@ -310,13 +310,20 @@ async function start(freshSession=false){
   campaignSignature=JSON.stringify(result.campaigns);
   lastCampaignAttempt=Date.now();
   lastDayMembership=timedMembership();
-  loaded=true;view='home';navigation.length=0;render();
-  if(window.primeShareMode){void beginShare();return;}
+  loaded=true;view='home';navigation.length=0;
+  if(window.primeShareMode){screen.innerHTML='';screen.hidden=true;void beginShare();return;}
   if(widgetScanPending)openWidgetScan();
-  else void openPushCampaign().then(introduce);
+  else{render();void openPushCampaign().then(introduce);}
   void syncPushPreferences();
  }catch{
-  if(epoch===campaignEpoch){loadError=true;render();}
+  if(epoch===campaignEpoch){
+   loadError=true;render();
+   if(window.primeShareMode){
+    const cancel=document.createElement('button');cancel.className='ps-bc-alt';
+    cancel.textContent='Vazgeç';cancel.onclick=()=>server('share/close');
+    screen.querySelector('.ps-nativeempty')?.appendChild(cancel);
+   }
+  }
  }finally{startupPending=false;}
 }
 async function deleteData(){if(deleteBusy)return;deleteBusy=true;campaignEpoch++;try{await pushSync?.catch(()=>{});await sessionRenewal?.catch(()=>{});if(pushPreferences.enabled||readLocal('lmprime-push-subscribed',false)){
@@ -326,7 +333,7 @@ async function deleteData(){if(deleteBusy)return;deleteBusy=true;campaignEpoch++
 }
 const result=await server('delete-account',{});if(result.deleted!==true)throw Error('Silme işlemi doğrulanamadı.');inbox=[];inboxOnly=false;scanTranscript=null;++scanRevision;scanBusy=false;writeLocal(inboxReadKey,[]);setAnalyticsAllowed(false);favorites.clear();persistFavorites();profilePhotoEpoch++;profilePhotoBusy=false;settingsPhoto=null;settingsName='';profileNameDraft='';feedbackDraft={type:feedbackTypes[0],message:'',email:''};feedbackRequest=null;feedbackSuccess=false;profileMessage='';profileError='';writeLocal('lmprime-photo',null);writeLocal('lmprime-name','');pushPreferences=pushDefaults;pushPermission='';pushMessage='';writeLocal('lmprime-push-v1',pushDefaults);writeLocal('lmprime-push-subscribed',false);campaignFilters=emptyCampaignFilters();selectedCategories=[];navigation.length=0;await start(true);}catch(e){showError('Veriler silinemedi. Tekrar dene.');}finally{deleteBusy=false;}}
 root.addEventListener('click',async e=>{const a=e.target.closest('a[href]');if(!a)return;e.preventDefault();if(a.closest('.ps-copydialog')&&current&&couponUnavailable(current)){handleCouponUpdate();return;}const url=website(a.getAttribute('href'));if(!url){showError('Mağaza bağlantısı bulunmuyor.');return;}const id=view==='detail'&&current&&a.closest('[data-detail-id]')?current.id:null;if(id)trackAnalytics('store_click',id);try{const fallback=website(a.dataset.homeFallback);await server('open-external',fallback?{url,fallback}:{url});if(id)trackAnalytics('store_open',id);}catch(e){if(id)trackAnalytics('store_error',id);showError(e.message);}},true);
-setInterval(()=>{if(!loaded||document.hidden)return;if(codeSheetOpen){handleCouponUpdate();return;}const active=offers.filter(o=>!expired(o));if(active.length===offers.length)return;applyCampaignRows(active.map(o=>o.raw));},1000);
+setInterval(()=>{if(!loaded||document.hidden)return;if(codeSheetOpen){handleCouponUpdate();return;}if(!offers.some(expired))return;const active=offers.filter(o=>!expired(o));applyCampaignRows(active.map(o=>o.raw));},1000);
 
 let offers=[];
 const campaignArt={};
@@ -505,7 +512,7 @@ let brandNames=[];
 const palettes={"Celenes by Sweden":['#e9f0e7','#294c3d'],"Justin Beauty":['#f8e7ec','#663046'],"The Purest Solutions":['#e8edf6','#273b62'],"L'Occitane":['#fff2c9','#54431b'],"Caudalie":['#e7eee4','#345242'],"Flormar":['#fae3e7','#7d243a'],"Yves Rocher":['#edf0df','#45572c']};
 const shortBrand=n=>n==='Celenes by Sweden'?'Celenes':n==='The Purest Solutions'?'The Purest':n;
 const logos={};
-function brandRounds(){const activeBrands=new Set(offers.filter(o=>!expired(o)).map(o=>o.brand));return `<section class="ps-homemarks"><div class="ps-sectionheading"><h2>Markalar</h2><button type="button" class="ps-seeall cursor-interaction" data-view="brands">Tümü${icon('chevron-right')}</button></div><div class="ps-brandrounds" aria-label="Markalar">${brandNames.filter(n=>activeBrands.has(n)).map(n=>`<button class="cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><b><img src="${logos[n]}" alt="${esc(n)} logosu"></b><span class="ps-brandlabel">${esc(n)}</span></button>`).join('')}</div></section>`}
+function brandRounds(){const activeBrands=new Set(offers.filter(o=>!expired(o)).map(o=>o.brand));return `<section class="ps-homemarks"><div class="ps-sectionheading"><h2>Markalar</h2><button type="button" class="ps-seeall cursor-interaction" data-view="brands">Tümü${icon('chevron-right')}</button></div><div class="ps-brandrounds" aria-label="Markalar">${brandNames.filter(n=>activeBrands.has(n)).map(n=>`<button class="cursor-interaction" data-brand="${esc(n)}" aria-label="${esc(n)} kampanyalarını aç"><b><img loading="lazy" decoding="async" ${nativeImageSource(logos[n],true)} alt="${esc(n)} logosu"></b><span class="ps-brandlabel">${esc(n)}</span></button>`).join('')}</div></section>`}
 const imageCache={};
 const digitalColors={"Celenes by Sweden":['#006d68','#004a49'],"Justin Beauty":['#a92a59','#602c53'],"The Purest Solutions":['#5c56ac','#323c70'],"L'Occitane":['#eabf39','#665020'],"Caudalie":['#476d44','#253e37'],"Flormar":['#f03758','#8e193e'],"Yves Rocher":['#5b791e','#253b26']};
 const brandType={"Celenes by Sweden":"Trebuchet MS,Arial,sans-serif","Justin Beauty":"Georgia,Times New Roman,serif","The Purest Solutions":"Verdana,Arial,sans-serif","L'Occitane":"Palatino Linotype,Book Antiqua,serif","Caudalie":"Baskerville,Times New Roman,serif","Flormar":"Arial Narrow,Helvetica Neue,Arial,sans-serif","Yves Rocher":"Gill Sans,Trebuchet MS,sans-serif"};
@@ -609,15 +616,92 @@ function artworkForDisplay(o,source,slot){
   ||standard==='prime-seller-text-v1'||(standard==='prime-seller-pill-v2'&&slot!=='detail');
  return hasLegacyBadge&&campaignMarket(o)?'':source;
 }
+// These exact files failed the composition review. Replacement files automatically
+// become eligible without pinning a campaign or a brand to the fallback.
+const disputedArt=new Set([
+ "creative-r2-e2b197aca5132ea5d3963214fc8191fa7e79f466f2cd09801541cc305e5c68e9-v1.webp",
+ "creative-r2-2af930faf333f6e099f6318d6528bc23d8ad90b6b1e7e10147aacc7f0feb83be-v1.webp",
+ "creative-r2-2338fa99bce733f334a550157032dd89d82b5db0c3da60d4f96a6a0a0f4c87db-v1.webp",
+ "creative-r2-da32e18182c99927b8860c0ffc869e55737e105713d7bcf4967e34988f035a21-v1.webp",
+ "creative-r2-3f027817ea5c7f93d35185d5b9344c1cc83e6e01baa54189820c14b7f767aae5-v1.webp",
+ "creative-r2-c6f3cffdfc79db3b0905e2ec7096622f4717e69da62f63cfdc9f52db09accc11-v1.webp",
+ "creative-r2-c166e4745e02f5387f84a36c301f94e8d84b8caae1971314369ffc3ef33d3c33-v1.webp",
+ "creative-r2-5e75095a0e4d5ef1f65e370de786d80b9457f22d42a7c538fc90699c1ab7184a-v1.webp",
+ "creative-r2-733b9e5f54182ffd3d06fbf496795d62c2ccab0ef3223c01fa93bd6ef355b184-v1.webp",
+ "creative-r2-9d2e6a913779e362bdc4a9c70c6b8cafd14445fddf04cd709cd8370734bd23de-v1.webp",
+ "creative-r2-bc47b6e687911de36cacd6439910da992e2cce5b9ecd700050352d8463396648-v1.webp",
+ "creative-r2-a2978f4bb719b30dae2697c4c2bebfabde1f38ed2d9c8d10374f780f0ec5d29e-v1.webp",
+ "creative-r2-66852837f2dd8fda1cb03c4095479e74adba399960d63eb4dd4840638b5769d0-v1.webp",
+ "creative-r2-dca6080c95711140cfc487cf4ea0fdebed84676edf82105a6d58e01d06ad9ff6-v1.webp",
+ "creative-r2-9b358558bf8e6d4138fef67395a28d2d15436266c340f3ee67f5a1f3add1d159-v1.webp",
+ "creative-r2-2223e846df9efa046cc4b10821e348c9e89b3559063e2d9d6278c1a859c78518-v1.webp",
+ "creative-origins-skincare-sets-60-detail-v1.webp",
+ "creative-origins-skincare-sets-60-vertical-v1.webp",
+ "creative-origins-skincare-sets-60-mobile-large-v1.webp",
+ "creative-origins-skincare-sets-60-mobile-detail-v1.webp",
+ "creative-r2-33649645ae4740fb029d15cab3efb8aa851d235e516e298f601fdcbef3e5792e-v1.webp",
+ "creative-r2-993d6097581c5b005c8a98d44d5f17ae7ef2395d0fea2cd741dbc224b7f16ca8-v1.webp",
+ "creative-r2-d806ba20b376960f95cf000442bb559a3f3fafad17234bf1c269cb46f8b96549-v1.webp",
+ "creative-r2-1e60b55a2b8a85a45b8d33e6fa238506edfe253ab3120e3dfef3978cc5144a1d-v1.webp",
+ "creative-r2-7551bfc6e732300ee13dbadb5558ede0f6768c0ed7946513872a365a69a061d7-v1.webp",
+ "creative-r2-954362c2042e9389940f032f740ca2ebbcd3a07197ef0027b551ae2312059091-v1.webp",
+ "creative-r2-a162e9698a383c1612bf81520df09360c906905afad0105779eeb42330e44276-v1.webp",
+ "creative-r2-4899cde489908addf334f8260b0b53eb64e061cb8a24b0d5e48aacdd93d94750-v1.webp"
+]);
+// Avoid decoding entire off-screen carousels on every home or search render.
+// Observe the frame, whose spacer reserves the final size even before the request.
+const lazyArtwork=typeof IntersectionObserver==='function'&&typeof MutationObserver==='function'
+ ?new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+   if(!isIntersecting)continue;
+   lazyArtwork.unobserve(target);
+   const img=target.querySelector('img[data-near]');
+   if(!img||!img.isConnected)continue;
+   img.src=img.dataset.near;delete img.dataset.near;
+  }
+ },{rootMargin:'240px 240px'}):null;
+if(lazyArtwork){
+ const observe=(node,add)=>{
+  if(node.nodeType!==1)return;
+  const track=img=>{if(!img.parentElement)return;
+   if(add)lazyArtwork.observe(img.parentElement);
+   else lazyArtwork.unobserve(img.parentElement);
+  };
+  if(node.matches('img[data-near]'))track(node);
+  node.querySelectorAll('img[data-near]').forEach(track);
+ };
+ new MutationObserver(records=>{
+  for(const r of records){
+   for(const node of r.removedNodes)observe(node,false);
+   for(const node of r.addedNodes)observe(node,true);
+  }
+ }).observe(screen,{childList:true,subtree:true});
+}
+function nativeImageSource(url,defer){
+ return (defer&&lazyArtwork&&!window.primeShareMode&&offers.length>20?'data-near':'src')+'="'+esc(url)+'"';
+}
+function usableArt(source){
+ const url=asset(source);
+ return !url||disputedArt.has(url.split(/[?#]/)[0].split('/').pop())?'':url;
+}
+function mainArt(o,slot){
+ // Main campaign photos are separate from the brand logo and the seller badge.
+ // Never repurpose a portrait or square as a code or expiry banner.
+ if(campaignMarket(o)||!['square','detail'].includes(slot))return '';
+ const c=o.raw||{},u=usableArt(slot==='square'?c.squarePhoto:c.photo);
+ return u&&u!==asset(c.asset)&&u!==logos[o.brand]?u:'';
+}
 function campaignImage(o,slot,extra=''){
  const m=artworkContract.slots[slot];
  const source=slot==='code'?codeBannerArt[o.id]:slot==='lastDay'?lastDayArt[o.id]:campaignArt[o.id]?.[slot];
- const url=o.artworkReady?asset(artworkForDisplay(o,source,slot)):'';
+ const primary=usableArt(artworkForDisplay(o,source,slot));
+ const alternate=(slot==='square'||slot==='detail')?mainArt(o,slot):'';
+ const url=primary||alternate;
  const spacer=`<svg class="ps-artwork-spacer" width="${m.width}" height="${m.height}" viewBox="0 0 ${m.width} ${m.height}" aria-hidden="true" focusable="false"></svg>`;
- const fallback=`<span class="ps-artworkfallback" role="img" aria-label="${esc(o.brand+' kampanya görseli hazırlanıyor')}"><b>${esc(o.brand)}</b><span>${esc(o.title)}</span></span>`;
- // A brand logo is a safe list thumbnail while a complete reviewed set is pending.
- if(!url&&slot==='square'&&logos[o.brand])return `<span class="ps-artwork-frame ps-logo-fallback ${extra}" data-artwork-slot="square">${spacer}<img src="${esc(logos[o.brand])}" alt="${esc(o.brand)} logosu" loading="lazy">${fallback}</span>`;
- return `<span class="ps-artwork-frame ${extra}" data-artwork-slot="${slot}" data-artwork-state="${url?'pending':'unavailable'}">${spacer}${url?`<img width="${m.width}" height="${m.height}" loading="${slot==='detail'?'eager':'lazy'}" decoding="async" data-validate-artwork="${slot}" src="${esc(url)}" alt="${esc(o.brand+' · '+o.title)}">`:''}${fallback}</span>`;
+ const label=esc(o.brand+' · '+o.title);
+ const fallback=`<span class="ps-artworkfallback ps-offercopy" role="img" aria-label="${label}"><b>${esc(o.brand)}</b><span>${esc(o.title)}</span></span>`;
+ const backup=primary&&alternate&&alternate!==primary?` data-secondary="${esc(alternate)}"`:'';
+ return `<span class="ps-artwork-frame ${extra}" data-artwork-slot="${slot}" data-artwork-state="${url?'pending':'unavailable'}">${spacer}${url?`<img width="${m.width}" height="${m.height}" loading="${slot==='detail'?'eager':'lazy'}" decoding="async" data-validate-artwork="${slot}"${primary?'':' data-main="1"'}${backup} ${nativeImageSource(url,view==='home'&&slot!=='detail'&&slot!=='square')} alt="${label}">`:''}${fallback}</span>`;
 }
 function poster(o,size){if(!o.artworkReady)return '';const slot=size==='large'?'large':size==='square'?'square':size==='detail'?'detail':'compact';return `<button type="button" class="ps-poster ${size} cursor-interaction" data-offer="${esc(o.id)}" data-card-brand="${esc(o.brand)}" aria-label="${esc(o.brand+': '+o.title)}">${campaignImage(o,slot)}</button>`}
 function carousel(arr,size){return `<div class="ps-carousel ${size}" aria-label="${size==='large'?'Öne çıkan kampanyalar':'Diğer kampanyalar'}">${arr.map(o=>poster(o,size)).join('')}</div>`}
@@ -682,7 +766,7 @@ function nextCardIndex(rail,requested,current){
 }
 const discoveryMotionTimer=setInterval(()=>{
  if(!root.isConnected){clearInterval(discoveryMotionTimer);return;}
- if(!loaded||view!=='home'||document.hidden||Date.now()<cardMotionPauseUntil||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(!loaded||window.primeShareMode||view!=='home'||document.hidden||root.querySelector('.ps-tour,.ps-push-intro')||Date.now()<cardMotionPauseUntil||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  for(const rail of root.querySelectorAll('.ps-carousel.large,.ps-carousel.small')){
   if(rail.children.length<2||rail.matches(':hover')||rail.contains(document.activeElement))continue;
   const r=rail.getBoundingClientRect(),v=screen.getBoundingClientRect();if(r.bottom<=v.top||r.top>=v.bottom)continue;
@@ -698,7 +782,7 @@ function scheduleBanner(kind,delay=7000){clearTimeout(bannerTimers[kind]);if(roo
 function resetBannerTimers(){scheduleBanner('code');scheduleBanner('lastDay',10500);}
 function advanceBanner(kind){
  if(!root.isConnected)return;
- if(loaded&&view==='home'&&!document.hidden&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+ if(loaded&&!window.primeShareMode&&view==='home'&&!document.hidden&&!root.querySelector('.ps-tour,.ps-push-intro')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
   const rail=root.querySelector(kind==='code'?'.ps-coderail':'.ps-lastdayrail');
   if(rail&&rail.children.length>1){const box=rail.getBoundingClientRect(),viewport=screen.getBoundingClientRect();if(box.bottom>viewport.top&&box.top<viewport.bottom){if(kind==='code')moveCodeBanner(codeBannerIndex+1);else moveLastDay(lastDayIndex+1);}}
  }
@@ -856,7 +940,6 @@ function campaignPageAction(o){
  const destination=campaignLink(o,market);
  if(!destination?.url)return `<button type="button" class="ps-cta" disabled>${label}</button>`;
  const fallback=destination.fallback?` data-home-fallback="${esc(destination.fallback)}"`:'';
- 
  return `<a class="ps-cta cursor-interaction" href="${esc(destination.url)}"${fallback} target="_blank" rel="noopener">${window.primeShareMode?"Kampanya bağlantısını kopyala":label}</a>`;
 }
 function detailAction(o){
@@ -1310,19 +1393,20 @@ async function beginShare(){
    const target=offers.find(o=>o.id===e.target.closest('[data-offer]').dataset.offer&&!expired(o));
    e.stopImmediatePropagation();
    if(!target){display('');return;}
-   ++revision;current=target;view='detail';shell.hidden=true;render();screen.scrollTop=0;
+   ++revision;current=target;view='detail';shell.hidden=true;screen.hidden=false;render();screen.scrollTop=0;
   }else if(e.target.closest('.ps-realdetail [data-action="back"]')){
-   e.stopImmediatePropagation();view='home';shell.hidden=false;render();
+   e.stopImmediatePropagation();view='home';shell.hidden=false;screen.hidden=true;screen.innerHTML='';
   }else if(e.target.closest('.ps-realdetail a[href]')){
    const a=e.target.closest('a');e.stopImmediatePropagation();e.preventDefault();
-   void server('copy',{text:a.href}).then(()=>{a.textContent='Bağlantı kopyalandı';});
+   void server('copy',{text:a.href}).then(()=>{a.textContent='Bağlantı kopyalandı';},()=>{a.textContent='Kopyalanamadı, tekrar dene';});
   }
  },true);
  confirm();
 }
 
 function introduce(){
- if(!window.primeTour||view!=='home'||document.hidden||readLocal('prime-tour-v1',false))return offerCampaignNotifications();
+ if(view!=='home')return;
+ if(!window.primeTour||document.hidden||readLocal('prime-tour-v1',false))return offerCampaignNotifications();
  if(root.querySelector('.ps-tour'))return;
  const slides=[
 ['Markanı ara','Marka adını yaz, güncel kampanyaları gör.'],
@@ -1448,7 +1532,7 @@ async function pushAction(action){
 }
 let pendingRetry, pendingAttempts=0;
 async function openPushCampaign(){
- if(!loaded||deleteBusy)return;
+ if(window.primeShareMode||!loaded||deleteBusy)return;
  if(pushOpening){pushAgain=true;return;}
  const epoch=campaignEpoch;
  pushOpening=true;
@@ -1484,7 +1568,7 @@ async function openPushCampaign(){
   // Retain the native pending ID for the next foreground refresh if the catalogue is unavailable.
  }finally{pushOpening=false;if(pushAgain){pushAgain=false;void openPushCampaign();}}
 }
-function resumePushOnline(){if(loaded)void openPushCampaign();if(loaded&&(pushMessage||pushRetryTimer!==null||pushFailures>0)){pushFailures=0;void syncPushPreferences();}}
+function resumePushOnline(){if(window.primeShareMode)return;if(loaded)void openPushCampaign();if(loaded&&(pushMessage||pushRetryTimer!==null||pushFailures>0)){pushFailures=0;void syncPushPreferences();}}
 window.addEventListener?.('online',resumePushOnline);
 document.addEventListener('prime-push-token',()=>{if(loaded){++pushRevision;void syncPushPreferences();}});
 document.addEventListener('prime-push-open',()=>{if(loaded)void openPushCampaign();});
@@ -1759,6 +1843,7 @@ root.addEventListener('pointercancel',()=>{filterDragStart=null;const sheet=root
 
 let lastLaunchSurface;
 function syncLaunchSurface(){
+ if(window.primeShareMode)return;
  const visible=!loaded;
  const redHeader=loaded&&(view==='home'
   ? screen.scrollTop<(screen.querySelector('.ps-homeheader')?.offsetHeight??Infinity)
@@ -1952,7 +2037,7 @@ function timedMembership(){
 }
 let lastDayMembership=timedMembership();
 function refreshTimedCampaigns(){
- if(document.hidden||!loaded||codeSheetOpen)return;
+ if(document.hidden||!loaded||codeSheetOpen||(window.primeShareMode&&view==='home'))return;
  const scope=view==='campaignGroup'?campaignOrigin:view;
  const timeSensitiveList=['brands','brand','campaigns','discount','favorites','inbox'].includes(scope);
  if(view==='detail'&&current&&expired(current)){
@@ -1980,6 +2065,10 @@ root.addEventListener('scroll',e=>{
 root.addEventListener('keydown',e=>{const rail=e.target.closest('.ps-nativerail');if(!codeSheetOpen&&rail&&e.target===rail&&['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();rail.scrollBy({left:(e.key==='ArrowRight'?1:-1)*rail.clientWidth,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;}if(!codeSheetOpen)return;if(e.key==='Escape'){e.preventDefault();closeCopySheet();return;}if(e.key==='Tab'){const all=[...screen.querySelectorAll('.ps-copydialog button:not([hidden]):not(:disabled),.ps-copydialog a[href]')];const first=all[0],last=all[all.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
 function failCampaignImage(img,reason){
  const frame=img.closest('.ps-artwork-frame');
+ if(frame&&img.dataset.secondary){
+  const next=img.dataset.secondary;
+  delete img.dataset.secondary;img.dataset.main='1';img.src=next;return;
+ }
  if(frame){frame.dataset.artworkState=reason;img.hidden=true;return;}
  // Non-campaign image failures remain inside their own thumbnail/button.
  img.hidden=true;const parent=img.parentElement;if(!parent||parent.querySelector('.ps-imageerror'))return;
@@ -1987,11 +2076,14 @@ function failCampaignImage(img,reason){
 }
 function inspectCampaignImage(img){
  const slot=img.dataset.validateArtwork;if(!slot)return;
- if(!artworkContract.dimensionsValid(slot,img.naturalWidth,img.naturalHeight)){failCampaignImage(img,'invalid');return;}
+ const w=img.naturalWidth,h=img.naturalHeight;
+ const main=img.dataset.main==='1'&&((slot==='square'&&w===h&&w>=768)||(slot==='detail'&&w*2===h*3&&w>=1200));
+ if(!main&&!artworkContract.dimensionsValid(slot,w,h)){failCampaignImage(img,'invalid');return;}
  const frame=img.closest('.ps-artwork-frame');if(frame)frame.dataset.artworkState='valid';
 }
-screen.addEventListener('load',e=>{if(e.target.tagName==='IMG')inspectCampaignImage(e.target);},true);
-screen.addEventListener('error',e=>{if(e.target.tagName==='IMG')failCampaignImage(e.target,'unavailable');},true);
+// Shared search results live next to #ps-screen, not inside it.
+root.addEventListener('load',e=>{if(e.target.tagName==='IMG')inspectCampaignImage(e.target);},true);
+root.addEventListener('error',e=>{if(e.target.tagName==='IMG')failCampaignImage(e.target,'unavailable');},true);
 // Optional product analytics. Only an explicit opt-in permits event collection.
 const analyticsUUID=()=>globalThis.crypto?.randomUUID?.()||'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{
  const r=Math.floor(Math.random()*16);return(c==='x'?r:(r&3|8)).toString(16);
@@ -2077,6 +2169,6 @@ render=function(){renderWithoutAnalytics();observeAnalyticsScreen();};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){flushAnalyticsTime();void flushAnalytics();}else observeAnalyticsScreen();});
 setInterval(()=>{if(!document.hidden){flushAnalyticsTime();observeAnalyticsScreen();void flushAnalytics();}},15000);
 
-root.addEventListener('change',e=>{if(e.target.id==='ps-type')type=e.target.value;});start();void loadAppInfo();if(typeof ResizeObserver!=='undefined'){new ResizeObserver(syncArtworkFrames).observe(screen);}
+root.addEventListener('change',e=>{if(e.target.id==='ps-type')type=e.target.value;});start();if(!window.primeShareMode)void loadAppInfo();if(typeof ResizeObserver!=='undefined'){new ResizeObserver(syncArtworkFrames).observe(screen);}
 })();
 
