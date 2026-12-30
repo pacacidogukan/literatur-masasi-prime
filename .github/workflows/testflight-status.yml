@@ -47,6 +47,9 @@ jobs:
           import { appendFileSync, existsSync, readFileSync } from 'node:fs';
           const notesPath='app-store/testflight-notes.json';
           const {_targetBuild,...notes}=existsSync(notesPath)?JSON.parse(readFileSync(notesPath,'utf8')):{};
+          if(process.env.SOURCE_EVENT==='push'&&_targetBuild==='workflow'){
+            console.log('Notes will be applied to this commit’s processed upload.'); process.exit(0);
+          }
           const expected=process.env.SOURCE_RUN_NUMBER?String(100+Number(process.env.SOURCE_RUN_NUMBER))+'.'+process.env.SOURCE_RUN_ATTEMPT:process.env.SOURCE_EVENT==='push'?_targetBuild:process.env.EXPECTED_BUILD;
           if(!/^\d+\.\d+$/.test(expected||''))throw new Error('A valid TestFlight build number is required.');
           const key=createPrivateKey(process.env.ASC_KEY.trim());
@@ -68,7 +71,7 @@ jobs:
           }
           async function updateTestFlightText(build) {
             // Record processing immediately, but never copy a previous build’s notes to a new build.
-            if(_targetBuild!==build.attributes.version||!Object.keys(notes).length)return;
+            if(!(_targetBuild==="workflow"&&process.env.SOURCE_RUN_NUMBER&&expected===build.attributes.version)&&_targetBuild!==build.attributes.version||!Object.keys(notes).length)return;
             const appLocalizations=(await api('/v1/apps/6823890365/betaAppLocalizations?limit=200')).data;
             const buildLocalizations=(await api('/v1/builds/'+build.id+'/betaBuildLocalizations?limit=200')).data;
             for(const [locale,note] of Object.entries(notes)){

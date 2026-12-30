@@ -18,6 +18,7 @@ function authorization(keyId,key){
  return 'bearer '+unsigned+'.'+sign('sha256',Buffer.from(unsigned),{key,dsaEncoding:'ieee-p1363'}).toString('base64url');
 }
 export async function sendAPNs(client,auth,job,clock=seconds){
+ if(!/^[A-Za-z0-9_-]{1,128}$/.test(job.campaignId)||!job.event.startsWith(job.campaignId+':')||!job.title?.trim()||!job.body?.trim())throw Error('Invalid campaign push envelope');
  if(job.expires<=clock())return 'expired';
  return new Promise((resolve,reject)=>{
   const headers={
@@ -78,12 +79,25 @@ async function main(){
   for(let i=0;i<jobs.length;i+=10){
    const batch=await Promise.all(jobs.slice(i,i+10).map(async job=>{
     let status;
-    try{status=await sendAPNs(client,auth,job);}catch{status='retry';}
+    try{
+     status=await sendAPNs(client,auth,job);
+     // Retry only an explicit refusal, never a lost response after possible acceptance.
+     if(status==='retry'){
+      await new Promise(resolve=>setTimeout(resolve,5000));
+      status=await sendAPNs(client,auth,job);
+     }
+    }catch{status='retry';}
     return {installation:job.installation,event:job.event,status,...(status==='invalid'?{token:job.token}:{})};
    }));
    results.push(...batch);
   }
   await dispatch({operation:'ack',lease,results});
+  for(const event of new Set(results.map(r=>r.event))){
+   const batch=results.filter(r=>r.event===event);
+   const accepted=batch.filter(r=>r.status==='sent').length;
+   console.log('APNs '+createHash('sha256').update(event).digest('hex').slice(0,12)+' accepted '+accepted+'/'+batch.length);
+   if(accepted!==batch.length)console.warn('::warning::Campaign push batch not fully accepted. Check invalid tokens, expiry and retries.');
+  }
   console.log(JSON.stringify(Object.fromEntries(['sent','invalid','retry','expired']
    .map(status=>[status,results.filter(item=>item.status===status).length]))));
   if(results.some(item=>item.status==='retry'))throw Error('APNs delivery requires retry.');

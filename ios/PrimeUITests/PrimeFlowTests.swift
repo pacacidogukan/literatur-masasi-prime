@@ -8,6 +8,18 @@ final class PrimeFlowTests: XCTestCase {
         app.launchArguments = ["--prime-ui-tests", "--reset-test-state"]
         app.launch()
     }
+    func testFirstLaunchNinePages() {
+        app.terminate()
+        app.launchArguments.append("--prime-tour")
+        app.launch()
+        XCTAssertTrue(button("Atla").waitForExistence(timeout: 20))
+        for _ in 0..<8 { tap("Devam") }
+        tap("Başla")
+        home()
+        relaunch()
+        home()
+        XCTAssertFalse(button("Atla").exists)
+    }
     func testFirstLaunchCampaignChoice() {
         app.terminate()
         app.launchArguments.append("--prime-first-push")

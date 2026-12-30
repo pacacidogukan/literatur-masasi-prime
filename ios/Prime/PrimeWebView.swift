@@ -334,6 +334,15 @@ struct PrimeWebView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(isLaunching: $isLaunching, usesRedHeader: $usesRedHeader, headerDimOpacity: $headerDimOpacity, couponSheetVisible: $couponSheetVisible) }
     func makeUIView(context: Context) -> PrimeWebContainer {
         let configuration = WKWebViewConfiguration()
+        var showTour = true
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--prime-ui-tests") {
+            showTour = ProcessInfo.processInfo.arguments.contains("--prime-tour")
+        }
+        #endif
+        if showTour {
+            configuration.userContentController.addUserScript(WKUserScript(source: "window.primeTour=true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         configuration.ignoresViewportScaleLimits = false
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--prime-ui-tests") {
@@ -425,7 +434,8 @@ struct PrimeWebView: UIViewRepresentable {
             guard PrimePushDelegate.photoRequested, let web = foregroundWebView,
                   let url = web.url, isLocal(url), !web.isLoading else { return }
             PrimePushDelegate.photoRequested = false
-            web.evaluateJavaScript("window.primeWidgetScan()", completionHandler: nil)
+            let allowed = AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+            web.evaluateJavaScript("window.primeWidgetScan(\(allowed))", completionHandler: nil)
         }
         func stopObservingForeground() {
             NotificationCenter.default.removeObserver(self, name: PrimePushDelegate.photoOpened, object: nil)

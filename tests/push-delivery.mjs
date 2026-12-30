@@ -26,6 +26,7 @@ try{
  assert.equal(await sendAPNs(client,'bearer test',{...job,token:'b'.repeat(64)},()=>100),'invalid');
  assert.equal(await sendAPNs(client,'bearer test',{...job,token:'c'.repeat(64)},()=>100),'retry');
  assert.equal(await sendAPNs(client,'bearer test',job,()=>500),'expired');
+ await assert.rejects(sendAPNs(client,'bearer test',{...job,campaignId:'wrong'},()=>100),/Invalid campaign/);
  assert.equal(requests.length,3);
  const [{headers,body}]=requests;
  assert.equal(headers['apns-topic'],'com.literaturmasasi.prime');

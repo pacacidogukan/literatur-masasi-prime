@@ -122,6 +122,12 @@ jobs:
             await api('/v1/bundleIds','POST',{data:{type:'bundleIds',attributes:{
               identifier: widgetID, name:'Prime Photo Widget', platform:'IOS'
             }}});
+          const actionID = bundle + '.PrimeAction';
+          const actionMatches = await api('/v1/bundleIds?filter[identifier]=' + actionID);
+          const action = actionMatches.find(b => b.attributes.identifier === actionID) ||
+            await api('/v1/bundleIds','POST',{data:{type:'bundleIds',attributes:{
+              identifier: actionID, name:'Prime Campaign Action', platform:'IOS'
+            }}});
           async function installProfile(bundleRecord, profileName, envKey) {
             const profiles = await api('/v1/profiles?filter[profileType]=IOS_APP_STORE&filter[name]=' + encodeURIComponent(profileName) + '&include=bundleId,certificates&limit=200');
             let profile = profiles.find(x => x.attributes.profileState === 'ACTIVE' && Date.parse(x.attributes.expirationDate) > Date.now() &&
@@ -144,6 +150,7 @@ jobs:
             appendFileSync(process.env.GITHUB_ENV,envKey+'='+id+'\n');
             return file;
           }
+          await installProfile(action, 'Prime Campaign Action ' + registeredCert.id, 'PRIME_ACTION_UUID');
           await installProfile(widget, 'Prime Photo Widget ' + registeredCert.id, 'PRIME_WIDGET_UUID');
           const profilePath = await installProfile(bundleRecord, 'Prime App Store Push ' + registeredCert.id, 'PRIME_PROFILE_UUID');
           const plist = command('/usr/bin/security', ['cms', '-D', '-i', profilePath]);
@@ -156,10 +163,12 @@ jobs:
       - name: Archive signed iPhone Release
         run: |
           set -euo pipefail
-          xcodebuild -project ios/Prime.xcodeproj -scheme Prime -configuration Release             -destination 'generic/platform=iOS' -archivePath build-signed/Prime.xcarchive             -derivedDataPath build-signed/DerivedData             DEVELOPMENT_TEAM=X4U9PDJ3X7 CODE_SIGN_STYLE=Manual             CODE_SIGN_IDENTITY="$PRIME_SIGNING_IDENTITY"             PRIME_APP_PROFILE="$PRIME_PROFILE_UUID" PRIME_WIDGET_PROFILE="$PRIME_WIDGET_UUID" CURRENT_PROJECT_VERSION="$((100 + GITHUB_RUN_NUMBER)).$GITHUB_RUN_ATTEMPT" PRIME_RELEASE_DATE="$(TZ=Europe/Istanbul date +%d.%m.%Y)" archive
+          xcodebuild -project ios/Prime.xcodeproj -scheme Prime -configuration Release             -destination 'generic/platform=iOS' -archivePath build-signed/Prime.xcarchive             -derivedDataPath build-signed/DerivedData             DEVELOPMENT_TEAM=X4U9PDJ3X7 CODE_SIGN_STYLE=Manual             CODE_SIGN_IDENTITY="$PRIME_SIGNING_IDENTITY"             PRIME_APP_PROFILE="$PRIME_PROFILE_UUID" PRIME_ACTION_PROFILE="$PRIME_ACTION_UUID" PRIME_WIDGET_PROFILE="$PRIME_WIDGET_UUID" CURRENT_PROJECT_VERSION="$((100 + GITHUB_RUN_NUMBER)).$GITHUB_RUN_ATTEMPT" PRIME_RELEASE_DATE="$(TZ=Europe/Istanbul date +%d.%m.%Y)" archive
       - name: Verify archived app signature
         run: |
           set -euo pipefail
+          test -f build-signed/Prime.xcarchive/Products/Applications/Prime.app/PlugIns/PrimeAction.appex/PrimeAction
+          test -f build-signed/Prime.xcarchive/Products/Applications/Prime.app/PlugIns/PrimeAction.appex/Web/app.js
           test -f build-signed/Prime.xcarchive/Products/Applications/Prime.app/PlugIns/PhotoWidget.appex/PhotoWidget
           codesign --verify --deep --strict build-signed/Prime.xcarchive/Products/Applications/Prime.app
           echo "PASS: signed iPhone Release archive verified. Preparing TestFlight package." >> "$GITHUB_STEP_SUMMARY"
@@ -172,7 +181,7 @@ jobs:
             'method':'app-store-connect','destination':'export',
             'teamID':'X4U9PDJ3X7','signingStyle':'manual',
             'signingCertificate':os.environ['PRIME_SIGNING_IDENTITY'],
-            'provisioningProfiles':{'com.literaturmasasi.prime':os.environ['PRIME_PROFILE_UUID'],'com.literaturmasasi.prime.PhotoWidget':os.environ['PRIME_WIDGET_UUID']},
+            'provisioningProfiles':{'com.literaturmasasi.prime':os.environ['PRIME_PROFILE_UUID'],'com.literaturmasasi.prime.PrimeAction':os.environ['PRIME_ACTION_UUID'],'com.literaturmasasi.prime.PhotoWidget':os.environ['PRIME_WIDGET_UUID']},
             'manageAppVersionAndBuildNumber':False,'stripSwiftSymbols':True,
           }
           with open(os.environ['RUNNER_TEMP']+'/prime-export.plist','wb') as f: plistlib.dump(options,f)
@@ -211,6 +220,9 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/prime-signing.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/prime-distribution.p12" "$RUNNER_TEMP/prime-profile.plist" "$RUNNER_TEMP/prime-export.plist"
           rm -rf "$HOME/.appstoreconnect/private_keys"
+          if [ -n "${PRIME_ACTION_UUID:-}" ]; then
+            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PRIME_ACTION_UUID.mobileprovision"
+          fi
           if [ -n "${PRIME_WIDGET_UUID:-}" ]; then
             rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PRIME_WIDGET_UUID.mobileprovision"
           fi

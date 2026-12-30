@@ -265,7 +265,7 @@ function applyCampaignRows(rows){
  return true;
 }
 async function refreshCampaigns(foreground=false){
- if(!loaded||deleteBusy||document.hidden||campaignRefreshPending)return;
+ if(window.primeShareMode||!loaded||deleteBusy||document.hidden||campaignRefreshPending)return;
  const now=Date.now(),interval=foreground?5000:campaignRefreshInterval;
  if(now-lastCampaignAttempt<interval)return;
  lastCampaignAttempt=now;const epoch=campaignEpoch;
@@ -282,14 +282,18 @@ document.addEventListener('prime-foreground',()=>void refreshCampaigns(true));
 setInterval(()=>void refreshCampaigns(),campaignRefreshInterval);
 let startupPending=false;
 let widgetScanPending=false;
-function openWidgetScan(){
+let widgetCamera=false;
+function openWidgetScan(camera=widgetCamera){
+ widgetCamera=camera;
  if(!loaded){widgetScanPending=true;return;}
  widgetScanPending=false;
  if(deleteBusy||scanBusy)return;
  if(codeSheetOpen||revealBusy)closeCopySheet();
  filterOpen=false;
- if(view==='scan'){void scanAction('again');return;}
- void scanAction('open');
+ clearLaunchDialogs();
+ void scanAction(view==='scan'?'again':'open');
+ widgetCamera=false;
+ if(camera)void scanAction('camera');
 }
 window.primeWidgetScan=openWidgetScan;
 async function start(freshSession=false){
@@ -307,8 +311,9 @@ async function start(freshSession=false){
   lastCampaignAttempt=Date.now();
   lastDayMembership=timedMembership();
   loaded=true;view='home';navigation.length=0;render();
+  if(window.primeShareMode){void beginShare();return;}
   if(widgetScanPending)openWidgetScan();
-  else void openPushCampaign().then(offerCampaignNotifications);
+  else void openPushCampaign().then(introduce);
   void syncPushPreferences();
  }catch{
   if(epoch===campaignEpoch){loadError=true;render();}
@@ -851,7 +856,8 @@ function campaignPageAction(o){
  const destination=campaignLink(o,market);
  if(!destination?.url)return `<button type="button" class="ps-cta" disabled>${label}</button>`;
  const fallback=destination.fallback?` data-home-fallback="${esc(destination.fallback)}"`:'';
- return `<a class="ps-cta cursor-interaction" href="${esc(destination.url)}"${fallback} target="_blank" rel="noopener">${label}</a>`;
+ 
+ return `<a class="ps-cta cursor-interaction" href="${esc(destination.url)}"${fallback} target="_blank" rel="noopener">${window.primeShareMode?"Kampanya bağlantısını kopyala":label}</a>`;
 }
 function detailAction(o){
  if(!o.hasCode)return campaignPageAction(o);
@@ -1212,6 +1218,148 @@ async function syncPushPreferences(){
 }
 const pushIntroKey='lmprime-push-intro-v1';
 let pushIntroBusy=false;
+function clearLaunchDialogs(){
+ for(const dialog of root.querySelectorAll('.ps-tour,.ps-push-intro')){dialog.close();dialog.remove();}
+}
+async function beginShare(){
+ const shell=document.createElement('div');
+ shell.className='prime-action';
+ root.classList.add('in-action');
+ root.appendChild(shell);
+ const close=()=>server('share/close');
+ function layout(title,html,back=close){
+  shell.innerHTML=`<header class="ps-detailtop"><button aria-label="Geri">${icon('chevron-left')}</button><strong>${title}</strong><button aria-label="Kapat">×</button></header><main>${html}</main>`;
+  shell.querySelector('button').onclick=back;
+  shell.querySelector('[aria-label="Kapat"]').onclick=close;
+ }
+ layout('Prime’da kampanya bul','<p role="status">Paylaşım hazırlanıyor…</p>');
+ const input=await server('share/input').catch(()=>({}));
+ const hint=identifyPhoto(input.text||'',offers);
+ const photo=/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(input.image)?input.image:'';
+ let revision=0,box=[.07,.09,.86,.82],busy=false;
+ const find=name=>offers.filter(o=>name&&scanKey(o.brand)===scanKey(name)&&!expired(o));
+ function display(name,manual=false){
+  const tray=shell.querySelector('.action-tray'),list=find(name);
+  if(!tray)return;
+  tray.innerHTML=`<div class="action-grip"></div><div class="action-title"><b>${esc(name||'Marka bulunamadı')}</b><small>Marka kampanyaları</small></div>
+  ${list.length?campaignRows(list):'<p>Kampanya bulunamadı</p>'}
+  ${manual?'':'<button class="ps-bc-alt" data-manual>Marka adıyla ara</button>'}`;
+  if(!manual)tray.querySelector('[data-manual]').onclick=()=>typeBrand(name);
+  let startY;
+  tray.ontouchstart=e=>{startY=e.touches[0].clientY;};
+  tray.ontouchend=e=>{if(list.length&&e.changedTouches[0].clientY<startY-60&&tray.scrollTop===0&&list.length===1)tray.querySelector('[data-offer]')?.click();};
+ }
+ function typeBrand(name){
+  ++revision;
+  layout('Prime’da kampanya bul',`<div class="action-form"><h2>Marka adıyla ara</h2><p>${photo?'Aradığın markayı yaz.':'Paylaşımdaki marka adını kontrol et veya yaz.'}</p><form><input aria-label="Marka adı" placeholder="Marka adı" maxlength="100" value="${esc(name||'')}"><button class="ps-cta">Prime’da kampanya bul</button></form></div><div class="action-tray"></div>`,photo?confirm:close);
+  const form=shell.querySelector('form');
+  form.onsubmit=e=>{e.preventDefault();const field=form.querySelector('input');field.blur();display(identifyPhoto(field.value,offers)||field.value.trim(),true);};
+  if(name)display(name,true);
+ }
+ function confirm(){
+  ++revision;
+  if(!photo)return typeBrand(hint);
+  layout('Prime’da kampanya bul',`<div class="action-confirm"><img alt="Paylaşılan görsel" src="${photo}"><h2>Bu markanın kampanyalarını görmek ister misin?</h2><p>Paylaşımdaki marka adını arayacağız.</p><button class="ps-cta">Prime’da kampanya bul</button><button class="ps-bc-alt">Vazgeç</button></div>`);
+  shell.querySelector('.ps-cta').onclick=focusPhoto;
+  shell.querySelector('.ps-bc-alt').onclick=close;
+ }
+ function focusPhoto(){
+  layout('Fotoğrafla Ara',`<div class="action-photo"><img alt="Ürünü çerçeveye al" src="${photo}"><div class="action-box"><i></i><i></i><i></i><i></i></div></div>
+   <div class="action-tray" aria-live="polite"><p>Marka adını çerçevenin içinde tut.</p></div>`,confirm);
+  const frame=shell.querySelector('.action-box'),img=shell.querySelector('img');
+  let drag,timer;
+  const draw=()=>{const [x,y,w,h]=box;
+   Object.assign(frame.style,{left:img.offsetLeft+x*img.width+'px',top:img.offsetTop+y*img.height+'px',width:w*img.width+'px',height:h*img.height+'px'});};
+  const observer=new ResizeObserver(()=>frame.isConnected?draw():observer.disconnect());observer.observe(img);img.onload=draw;
+  async function scan(){
+   const id=++revision;
+   if(busy){timer=setTimeout(()=>{if(id===revision)scan();},250);return;}
+   busy=true;
+   const result=await server('share/scan',{box:[...box]}).catch(()=>({}));
+   busy=false;
+   if(id===revision)display(identifyPhoto(result.text||'',offers)||((box[2]>.8&&box[3]>.8)?hint:''));
+  }
+  const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
+  frame.onpointerdown=e=>{
+   ++revision;clearTimeout(timer);frame.setPointerCapture(e.pointerId);
+   drag={x:e.clientX,y:e.clientY,b:[...box],corner:[...frame.children].indexOf(e.target)};
+  };
+  frame.onpointermove=e=>{
+   if(!drag)return;
+   let [x,y,w,h]=drag.b,r=x+w,b=y+h;
+   const dx=(e.clientX-drag.x)/img.width,dy=(e.clientY-drag.y)/img.height,k=drag.corner;
+   if(k<0)box=[limit(x+dx,0,1-w),limit(y+dy,0,1-h),w,h];
+   else{
+    if(k%2)r=limit(r+dx,x+.12,1);else x=limit(x+dx,0,r-.12);
+    if(k>=2)b=limit(b+dy,y+.10,1);else y=limit(y+dy,0,b-.10);
+    box=[x,y,r-x,b-y];
+   }
+   draw();
+  };
+  frame.onpointercancel=frame.onpointerup=()=>{drag=null;timer=setTimeout(scan,250);};
+  if(readLocal('prime-focus-help',false))void scan();
+  else{
+   const tip=document.createElement('section');tip.className='action-tip';
+   tip.innerHTML='<h2>Ürünü çerçeveye al</h2><p>Çerçevenin köşelerini sürükle. Marka adı net görünsün.</p><button class="ps-cta">Anladım</button>';
+   frame.parentNode.appendChild(tip);
+   tip.querySelector('button').onclick=()=>{writeLocal('prime-focus-help',true);tip.remove();void scan();};
+  }
+ }
+ root.addEventListener('click',e=>{
+  if(e.target.closest('.prime-action [data-offer]')){
+   const target=offers.find(o=>o.id===e.target.closest('[data-offer]').dataset.offer&&!expired(o));
+   e.stopImmediatePropagation();
+   if(!target){display('');return;}
+   ++revision;current=target;view='detail';shell.hidden=true;render();screen.scrollTop=0;
+  }else if(e.target.closest('.ps-realdetail [data-action="back"]')){
+   e.stopImmediatePropagation();view='home';shell.hidden=false;render();
+  }else if(e.target.closest('.ps-realdetail a[href]')){
+   const a=e.target.closest('a');e.stopImmediatePropagation();e.preventDefault();
+   void server('copy',{text:a.href}).then(()=>{a.textContent='Bağlantı kopyalandı';});
+  }
+ },true);
+ confirm();
+}
+
+function introduce(){
+ if(!window.primeTour||view!=='home'||document.hidden||readLocal('prime-tour-v1',false))return offerCampaignNotifications();
+ if(root.querySelector('.ps-tour'))return;
+ const slides=[
+['Markanı ara','Marka adını yaz, güncel kampanyaları gör.'],
+['Fotoğrafla ara','Ürünün fotoğrafını çek, markanın kampanyalarını gör.'],
+['Kampanya kategorileri','İndirim, hediye veya ücretsiz kargo fırsatlarını keşfet.'],
+['Ürün kategorileri','İlgilendiğin ürün grubunu seç, kampanyaları gör.'],
+['Marka kampanyalarını filtrele','İndirim oranını ve alışveriş platformunu seç.'],
+['Kodu kopyala','Kampanya kodunu kopyala, alışverişinde kullan.'],
+['Favorilerine ekle','Beğendiğin kampanyaları tek dokunuşla kaydet.'],
+['Bildirimleri aç','Yeni kampanyalardan haberdar ol.'],
+['Widget’ı ekle','iPhone ana ekranından Fotoğrafla Ara’ya tek dokunuşla ulaş.']]
+;
+ let i=0,x=0,y=0;
+ const dialog=document.createElement('dialog');
+ dialog.className='ps-tour';
+ dialog.setAttribute('aria-label','Prime tanıtımı');
+ function finish(){
+  writeLocal('prime-tour-v1',true);dialog.close();dialog.remove();void offerCampaignNotifications();
+ }
+ function show(n){
+  if(n===slides.length)return finish();
+  i=Math.max(0,n);
+  const [title,body]=slides[i];
+  const cx=[224,626,1024][i%3],cy=[231,635,1035][Math.floor(i/3)];
+  dialog.innerHTML=`<section><header><span class="ps-wordmark">Prime</span><button data-skip>Atla</button></header>
+   <div class="tour-art" style="background-position:${(cx-199)/8.56}% ${(cy-199)/8.56}%"></div>
+   <div aria-live="polite"><h2>${title}</h2><p>${body}</p></div>
+   <div class="tour-dots" aria-label="${i+1} / 9">${slides.map((_,j)=>'<i class="'+(j===i?'active':'')+'"></i>').join('')}</div>
+   <button class="tour-next">${i===8?'Başla':'Devam'}</button></section>`;
+  dialog.querySelector('[data-skip]').onclick=finish;
+  dialog.querySelector('.tour-next').onclick=()=>show(i+1);
+ }
+ dialog.addEventListener('cancel',e=>{e.preventDefault();finish();});
+ dialog.ontouchstart=e=>{x=e.touches[0].clientX;y=e.touches[0].clientY;};
+ dialog.ontouchend=e=>{const p=e.changedTouches[0],dx=p.clientX-x;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(p.clientY-y)*1.5){e.preventDefault();show(i+(dx<0?1:-1));}};
+ show(0);root.appendChild(dialog);dialog.showModal();
+}
 async function offerCampaignNotifications(){
  if(pushIntroBusy||root.querySelector('.ps-push-intro')||readLocal(pushIntroKey,false)||readLocal('lmprime-push-v1',null)||pushPreferences.enabled)return;
  const epoch=campaignEpoch;
@@ -1298,6 +1446,7 @@ async function pushAction(action){
  }
  pushFailures=0;++pushRevision;writeLocal('lmprime-push-v1',pushPreferences);refreshPushPage();void syncPushPreferences();
 }
+let pendingRetry, pendingAttempts=0;
 async function openPushCampaign(){
  if(!loaded||deleteBusy)return;
  if(pushOpening){pushAgain=true;return;}
@@ -1308,6 +1457,7 @@ async function openPushCampaign(){
   if(epoch!==campaignEpoch)return;
   receiveInbox(receipts);
   if(!campaignId)return;
+  clearLaunchDialogs();
   if(campaignRefreshPending)await campaignRefreshPending;
   if(epoch!==campaignEpoch)return;
   const fresh=!codeSheetOpen&&Date.now()-scanFeedAt<5000&&offers.some(o=>o.id===campaignId&&!expired(o));
@@ -1325,7 +1475,12 @@ async function openPushCampaign(){
   render();screen.scrollTop=0;
   if(event)markInbox(event);
   await server('push/consumed',{campaignId,event});
+  clearTimeout(pendingRetry);pendingAttempts=0;
  }catch{
+  if(epoch===campaignEpoch&&pendingAttempts<4){
+   clearTimeout(pendingRetry);
+   pendingRetry=setTimeout(()=>{if(epoch===campaignEpoch)void openPushCampaign();},2000*2**pendingAttempts++);
+  }
   // Retain the native pending ID for the next foreground refresh if the catalogue is unavailable.
  }finally{pushOpening=false;if(pushAgain){pushAgain=false;void openPushCampaign();}}
 }
