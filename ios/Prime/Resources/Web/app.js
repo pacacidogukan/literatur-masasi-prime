@@ -689,6 +689,7 @@ function mainArt(o,slot){
  // Never repurpose a portrait or square as a code or expiry banner.
  if(campaignMarket(o)||!['square','detail'].includes(slot))return '';
  const c=o.raw||{},u=usableArt(slot==='square'?c.squarePhoto:c.photo);
+ if(slot==="detail"&&(!usableArt(c.squarePhoto)||u===asset(c.squarePhoto)||u===asset(c.verticalPhoto)))return "";
  return u&&u!==asset(c.asset)&&u!==logos[o.brand]?u:'';
 }
 function campaignImage(o,slot,extra=''){
