@@ -477,7 +477,7 @@ final class PrimeFlowTests: XCTestCase {
         tap("Ana Sayfa")
         tap("Profili aç")
         tap("Gizlilik")
-        XCTAssertTrue(app.webViews.staticTexts["Prime Gizlilik Bilgilendirmesi"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.webViews.staticTexts["Prime Gizlilik ve KVKK Aydınlatma Metni"].waitForExistence(timeout: 15))
         tap("Geri")
         tap("Kullanıcı Sözleşmesi")
         XCTAssertTrue(app.webViews.staticTexts["Prime Kullanıcı Sözleşmesi"].waitForExistence(timeout: 15))
