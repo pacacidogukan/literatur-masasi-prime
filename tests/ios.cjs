@@ -1116,3 +1116,12 @@ assert.equal(run("website('javascript:alert(1)')"),'');assert.equal(run("website
  for(const selector of ['.ps-nativelist small','.ps-push-copy small','.ps-sheetbody p'])
   assert.ok(css.split(selector+'{')[1].split('}')[0].includes('color:var(--ps-muted)'),selector);
 }
+
+// Replay uses the same locally bundled, high-density artwork as first launch.
+assert.match(run('settingsPage()'),/İletişim[\s\S]*?data-replay-tour[\s\S]*?Nasıl Çalışır\?[\s\S]*?Verilerimi sil/);
+for(let n=1;n<=9;n++){
+ const file='tour-'+n+'.webp',bytes=fs.readFileSync('ios/ui/'+file);
+ assert.deepEqual(bytes,fs.readFileSync('ios/Prime/Resources/Web/'+file));
+ assert.equal(bytes.toString('ascii',12,16),'VP8 ');
+ assert.ok((bytes.readUInt16LE(26)&16383)>=1200&&(bytes.readUInt16LE(28)&16383)>=1200,file);
+}

@@ -1085,7 +1085,7 @@ let settingsName=String(readLocal('lmprime-name','')||'').trim().slice(0,60),pro
 let profilePhotoBusy=false,profilePhotoEpoch=0,profileMessage='',profileError='';
 const settingsViews=['settings','personal','notifications','notificationCategories','notificationProducts','inbox','notificationUnavailable','privacy','terms','deleteAccount','feedback','contact'];
 function settingIcon(name){
- const paths={bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-9 12a2.5 2.5 0 0 0 6 0"/>',star:'<path d="m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7-6.3-3.3-6.3 3.3 1.2-7-5.1-5 7.1-1Z"/>',camera:'<path d="M14 4h-4L8 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-4z"/><circle cx="12" cy="13" r="4"/>','trash-2':'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>','shield-check':'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11zM9 12l2 2 4-4"/>','file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6"/>'};
+ const paths={help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14M12 17h.01"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-9 12a2.5 2.5 0 0 0 6 0"/>',star:'<path d="m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7-6.3-3.3-6.3 3.3 1.2-7-5.1-5 7.1-1Z"/>',camera:'<path d="M14 4h-4L8 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-4z"/><circle cx="12" cy="13" r="4"/>','trash-2':'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>','shield-check':'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11zM9 12l2 2 4-4"/>','file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6"/>'};
  const glyph=paths[name]?`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`:icon(name);
  return `<span class="ps-profileglyph" aria-hidden="true">${glyph}</span>`;
 }
@@ -1109,7 +1109,7 @@ const contactLinks=[
 ];
 const feedbackTypes=['Geri bildirim','Öneri','Şikâyet','Prime’da görmek istiyorum'];
 let feedbackDraft={type:feedbackTypes[0],message:'',email:''},feedbackBusy=false,feedbackSuccess=false,feedbackRequest=null;
-function settingsPage(){const version=appInfo.version?'Versiyon '+appInfo.version+(appInfo.build?' ('+appInfo.build+')':'')+(/^\d{2}\.\d{2}\.\d{4}$/.test(appInfo.date)?' · '+appInfo.date:''):'';return `<div class="ps-profilepage ps-profilehome">${settingsHeader('Profil')}<main class="ps-profilecontent"><button type="button" class="ps-profilecard cursor-interaction" data-view="personal" aria-label="Profili düzenle"><span class="ps-profileavatar">${settingsAvatar()}</span><span class="ps-profilecopy"><strong>${esc(profileDisplayName())}</strong><small>Profili düzenle</small></span>${icon('chevron-right')}</button><div class="ps-profilemenu">${settingsMenu('Bildirimleri Yönet','bell','notifications')}${settingsMenu('Geri Bildirim ve Öneriler','message-circle','feedback')}<button type="button" class="cursor-interaction" data-review-app="1">${settingIcon('star')}<span>Bizi App Store’da Değerlendir</span>${icon('chevron-right')}</button>${settingsMenu('İletişim','mail','contact')}${settingsMenu('Verilerimi sil','trash-2','deleteAccount')}</div><p id="ps-review-status" class="ps-profilefeedback" role="status"></p><footer class="ps-profilelegal"><div><button type="button" data-view="privacy">Gizlilik</button><span aria-hidden="true">·</span><button type="button" data-view="terms">Kullanıcı Sözleşmesi</button></div><p>${esc(version)}</p></footer></main></div>`;}
+function settingsPage(){const version=appInfo.version?'Versiyon '+appInfo.version+(appInfo.build?' ('+appInfo.build+')':'')+(/^\d{2}\.\d{2}\.\d{4}$/.test(appInfo.date)?' · '+appInfo.date:''):'';return `<div class="ps-profilepage ps-profilehome">${settingsHeader('Profil')}<main class="ps-profilecontent"><button type="button" class="ps-profilecard cursor-interaction" data-view="personal" aria-label="Profili düzenle"><span class="ps-profileavatar">${settingsAvatar()}</span><span class="ps-profilecopy"><strong>${esc(profileDisplayName())}</strong><small>Profili düzenle</small></span>${icon('chevron-right')}</button><div class="ps-profilemenu">${settingsMenu('Bildirimleri Yönet','bell','notifications')}${settingsMenu('Geri Bildirim ve Öneriler','message-circle','feedback')}<button type="button" class="cursor-interaction" data-review-app="1">${settingIcon('star')}<span>Bizi App Store’da Değerlendir</span>${icon('chevron-right')}</button>${settingsMenu('İletişim','mail','contact')}<button type="button" class="cursor-interaction" data-replay-tour="1" aria-haspopup="dialog">${settingIcon("help")}<span>Nasıl Çalışır?</span>${icon("chevron-right")}</button>${settingsMenu('Verilerimi sil','trash-2','deleteAccount')}</div><p id="ps-review-status" class="ps-profilefeedback" role="status"></p><footer class="ps-profilelegal"><div><button type="button" data-view="privacy">Gizlilik</button><span aria-hidden="true">·</span><button type="button" data-view="terms">Kullanıcı Sözleşmesi</button></div><p>${esc(version)}</p></footer></main></div>`;}
 function contactPage(){return `<div class="ps-contactcards"><button type="button" data-contact-mail="1">${settingIcon('mail')}<span>E-posta<small>marka@literaturmasasi.com</small></span>${icon('chevron-right')}</button>${contactLinks.map(([name,glyph,url])=>`<button type="button" data-contact-url="${esc(url)}" ${url?'':'disabled'}>${settingIcon(glyph)}<span>${esc(name)}${url?'':'<small>Bağlantı henüz doğrulanmadı</small>'}</span>${icon('chevron-right')}</button>`).join('')}</div><p id="ps-contact-status" role="status" class="ps-profilefeedback"></p>`;}
 function feedbackPage(){return `<form id="ps-feedback-form" class="ps-nameeditor ps-feedbackform" ${feedbackSuccess?'inert':''}><fieldset><legend class="ps-visually-hidden">Konu</legend>${feedbackTypes.map(type=>`<label class="ps-feedbackchoice"><span>${type}</span><input type="radio" name="feedbackType" value="${type}" ${feedbackDraft.type===type?'checked':''}></label>`).join('')}</fieldset><label for="ps-feedback-message">Mesajın</label><textarea id="ps-feedback-message" required maxlength="2000" placeholder="Düşüncelerini bizimle paylaş…">${esc(feedbackDraft.message)}</textarea><input id="ps-feedback-email" type="email" maxlength="254" autocomplete="email" aria-label="E-posta (isteğe bağlı)" placeholder="E-posta (isteğe bağlı)" value="${esc(feedbackDraft.email)}"><button class="ps-profilesave" type="submit" ${feedbackBusy?'disabled':''}>Gönder</button><p id="ps-feedback-status" class="ps-profilefeedback" role="status"></p></form>${feedbackSuccess?`<div class="ps-feedbackoverlay"><section role="dialog" aria-modal="true" aria-label="Mesajın başarıyla gönderildi" class="ps-feedbackdialog"><h2>Mesajın başarıyla gönderildi.</h2><p>Teşekkür ederiz!</p><button type="button" class="ps-profilesave" data-feedback-close="1">Tamam</button></section></div>`:''}`;}
 async function sendFeedback(){
@@ -1402,9 +1402,10 @@ async function beginShare(){
  confirm();
 }
 
-function introduce(){
- if(view!=='home')return;
- if(!window.primeTour||document.hidden||readLocal('prime-tour-v1',false))return offerCampaignNotifications();
+function introduce(replay=false){
+ replay=replay===true;
+ if(view!==(replay?'settings':'home')||window.primeShareMode)return;
+ if(!replay&&(!window.primeTour||document.hidden||readLocal('prime-tour-v1',false)))return offerCampaignNotifications();
  if(root.querySelector('.ps-tour'))return;
  const slides=[
 ['Markanı ara','Marka adını yaz, güncel kampanyaları gör.'],
@@ -1422,18 +1423,21 @@ function introduce(){
  dialog.className='ps-tour';
  dialog.setAttribute('aria-label','Prime tanıtımı');
  function finish(){
-  writeLocal('prime-tour-v1',true);dialog.close();dialog.remove();void offerCampaignNotifications();
+  dialog.close();dialog.remove();
+  if(replay){root.querySelector('[data-replay-tour]')?.focus({preventScroll:true});return;}
+  writeLocal('prime-tour-v1',true);void offerCampaignNotifications();
  }
  function show(n){
   if(n===slides.length)return finish();
   i=Math.max(0,n);
   const [title,body]=slides[i];
-  const cx=[224,626,1024][i%3],cy=[231,635,1035][Math.floor(i/3)];
-  dialog.innerHTML=`<section><header><span class="ps-wordmark">Prime</span><button data-skip>Atla</button></header>
-   <div class="tour-art" style="background-position:${(cx-199)/8.56}% ${(cy-199)/8.56}%"></div>
+  dialog.innerHTML=`<section><header><span class="ps-wordmark">Prime</span><button data-skip>${replay?"Kapat":"Atla"}</button></header>
+   <img class="tour-art" src="tour-${i+1}.webp" alt="">
    <div aria-live="polite"><h2>${title}</h2><p>${body}</p></div>
    <div class="tour-dots" aria-label="${i+1} / 9">${slides.map((_,j)=>'<i class="'+(j===i?'active':'')+'"></i>').join('')}</div>
-   <button class="tour-next">${i===8?'Başla':'Devam'}</button></section>`;
+   <button class="tour-next">${i===slides.length-1?(replay?'Profile dön':'Başla'):'Devam'}</button></section>`;
+  dialog.scrollTop=0;
+  if(dialog.open)dialog.querySelector('.tour-next').focus({preventScroll:true});
   dialog.querySelector('[data-skip]').onclick=finish;
   dialog.querySelector('.tour-next').onclick=()=>show(i+1);
  }
@@ -1898,6 +1902,7 @@ if(d.revealCode){
 }
 if(d.copyPreview){copyCurrentCode();return;}
 if(d.shareCampaign){shareCampaign();return;}
+if(d.replayTour){introduce(true);return;}
 if(d.reviewApp){void openContact('open-external',{url:'https://apps.apple.com/tr/app/id6823890365?action=write-review'},'#ps-review-status');return;}
 if(d.feedbackClose){closeFeedbackDialog();return;}
 if(d.contactMail){void openContact('contact-email',{},'#ps-contact-status');return;}
