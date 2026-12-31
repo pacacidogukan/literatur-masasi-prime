@@ -20,10 +20,15 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     private let network = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
     private var image: CGImage?
     private var metadata: LPMetadataProvider?
+    private var previewURL: URL?
+    private let accessID = UUID().uuidString
     private var closed = false
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Retire the previous persistent key on first use after upgrade.
+        UserDefaults.standard.removeObject(forKey:"installation")
         let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
         config.userContentController.addUserScript(WKUserScript(source: "window.primeShareMode=true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "primeAPI")
         web = WKWebView(frame: view.bounds, configuration: config)
@@ -49,7 +54,16 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         guard !closed else { return }
         closed = true
         metadata?.cancel()
-        network.invalidateAndCancel()
+        previewURL = nil
+        image = nil
+        if let token, let url = URL(string:"https://prime-campaign-editor.pacacidogukan.chatgpt.site/api/mobile/logout") {
+            var request = URLRequest(url:url, timeoutInterval:2)
+            request.httpMethod = "POST"
+            request.setValue(token, forHTTPHeaderField:"X-Prime-Mobile-Session")
+            network.dataTask(with:request).resume()
+            network.finishTasksAndInvalidate()
+        } else { network.invalidateAndCancel() }
+        token = nil
         web.configuration.userContentController.removeScriptMessageHandler(forName:"primeAPI", contentWorld:.page)
         extensionContext?.completeRequest(returningItems:nil)
     }
@@ -97,16 +111,34 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         }
         if let url = link, ["https","http"].contains(url.scheme?.lowercased() ?? ""),url.host != nil,url.user == nil,url.password == nil {
             text += " " + (url.host ?? "") + " " + url.path
-            if image == nil {
-                let loader = LPMetadataProvider()
-                metadata = loader
-                loader.timeout = 8
-                if let info = try? await loader.startFetchingMetadata(for:url) {
-                    text = (info.title ?? "") + " " + text
-                    if let provider = info.imageProvider { image = await picture(provider,.image) }
-                }
+            if image == nil, url.scheme?.lowercased() == "https", url.port == nil || url.port == 443,
+               let host = url.host?.lowercased(), host.contains("."),
+               host.range(of:"^[a-z0-9.-]+[.][a-z]{2,}$", options:.regularExpression) != nil,
+               ![".local",".internal",".localhost",".lan",".home"].contains(where:{host.hasSuffix($0)}),
+               var clean = URLComponents(url:url,resolvingAgainstBaseURL:false) {
+                clean.query = nil
+                clean.fragment = nil
+                previewURL = clean.url
             }
         }
+        var result = output(text)
+        if let url = previewURL { result["preview"] = url.absoluteString }
+        return result
+    }
+
+    // Only the explicit preview button can consume the original, sanitized destination.
+    private func fetchPreview() async -> [String:String] {
+        guard !closed, let url = previewURL, image == nil else { return [:] }
+        previewURL = nil
+        let loader = LPMetadataProvider()
+        metadata = loader
+        loader.timeout = 8
+        defer { metadata = nil }
+        guard let info = try? await loader.startFetchingMetadata(for:url), !closed else { return [:] }
+        if let provider = info.imageProvider { image = await picture(provider,.image) }
+        return output(info.title ?? "")
+    }
+    private func output(_ text:String) -> [String:String] {
         var result = ["text":String(text.prefix(4096))]
         if let image, let bytes = UIImage(cgImage:image).jpegData(compressionQuality:0.86) {
             result["image"] = "data:image/jpeg;base64," + bytes.base64EncodedString()
@@ -131,6 +163,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             do {
                 switch path {
                 case "share/input": ok(await readInput())
+                case "share/preview": ok(await fetchPreview())
                 case "share/close": ok([:]);finish()
                 case "share/scan":
                     guard let image,let box = body["box"] as? [Double],box.count == 4,
@@ -162,10 +195,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                     if path != "campaigns" {
                         request.httpMethod = "POST"
                         request.setValue("application/json",forHTTPHeaderField:"Content-Type")
-                        let defaults = UserDefaults.standard
-                        let id = defaults.string(forKey:"installation") ?? UUID().uuidString
-                        defaults.set(id,forKey:"installation")
-                        let fields = path == "access" ? ["installationId":id] : ["id":body["id"] as? String ?? ""]
+                        let fields = path == "access" ? ["installationId":accessID] : ["id":body["id"] as? String ?? ""]
                         request.httpBody = try JSONSerialization.data(withJSONObject:fields)
                     }
                     if path != "access" { request.setValue(token,forHTTPHeaderField:"X-Prime-Mobile-Session") }

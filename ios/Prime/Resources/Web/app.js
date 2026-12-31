@@ -1318,6 +1318,19 @@ async function beginShare(){
  }
  layout('Prime’da kampanya bul','<p role="status">Paylaşım hazırlanıyor…</p>');
  const input=await server('share/input').catch(()=>({}));
+ if(input.preview&&!input.image){
+  const approved=await new Promise(resolve=>{
+   layout('Prime’da kampanya bul',`<div class="action-form"><h2>Bağlantı ön izlemesi açılsın mı?</h2><p class="preview-address">${esc(input.preview)}</p><p>Görseli almak için iOS bu adrese ve bağlı kaynaklara bağlanabilir. Bu siteler IP adresini görebilir. Yalnızca herkese açık bağlantıları aç.</p><button class="ps-cta" data-load-preview>Ön izlemeyi yükle</button><button class="ps-bc-alt" data-local-only>Bağlantıyı açmadan ara</button></div>`);
+   shell.querySelector('[data-load-preview]').onclick=()=>resolve(true);
+   shell.querySelector('[data-local-only]').onclick=()=>resolve(false);
+  });
+  if(approved){
+   layout('Prime’da kampanya bul','<p role="status">Ön izleme yükleniyor…</p>');
+   const preview=await server('share/preview').catch(()=>({}));
+   input.image=preview.image;
+   input.text=[preview.text,input.text].filter(Boolean).join(' ');
+  }
+ }
  const hint=identifyPhoto(input.text||'',offers);
  const photo=/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(input.image)?input.image:'';
  let revision=0,box=[.07,.09,.86,.82],busy=false;
@@ -1595,7 +1608,7 @@ function settingsSubpage(){let title='',body='';
   </div>`;
  }
  if(view==='terms'){title='Kullanıcı Sözleşmesi';body=`<div class="document">${settingsTerms}</div>`;}
- if(view==='deleteAccount'){title='Verileri sil';body=`<div class="document"><h1>Verilerimi sil</h1><p>Teknik oturumun ve varsa bildirim kayıtların silinir. Bu cihazdaki favorilerin, profil ismin, fotoğrafın ve kaydedilen kampanya kodların da kaldırılır.</p><p>Bu işlem geri alınamaz. Sonrasında uygulama bilgi istemeden yeniden açılır. Takma adlı kullanım istatistikleri, güvenlik sayaçları ve ayrı iletilen geri bildirimler bu işlemle silinmez.</p><button class="primary cursor-interaction" data-settings-delete="1">Verileri sil</button><button class="text-link cursor-interaction" data-view="settings">Vazgeç</button></div>`;}
+ if(view==='deleteAccount'){title='Verileri sil';body=`<div class="document"><h1>Verilerimi sil</h1><p>Ana uygulamanın teknik oturumu ve varsa bağlı bildirim kayıtların silinir. Paylaşım uzantısının ayrı oturumu bu işleme dahil değildir. Bu cihazdaki favorilerin, profil ismin, fotoğrafın ve kaydedilen kampanya kodların da kaldırılır.</p><p>Bu işlem geri alınamaz. Sonrasında uygulama bilgi istemeden yeniden açılır. Takma adlı kullanım istatistikleri, güvenlik sayaçları ve ayrı iletilen geri bildirimler bu işlemle silinmez.</p><button class="primary cursor-interaction" data-settings-delete="1">Verileri sil</button><button class="text-link cursor-interaction" data-view="settings">Vazgeç</button></div>`;}
  return `<div class="ps-profilepage">${settingsHeader(title)}<main class="ps-profilecontent${pushViews.includes(view)?' ps-push-content':''}">${body}</main></div>`;
 }
 function renderProfile(){if(view==='personal'||view==='settings')render();}
@@ -1651,12 +1664,16 @@ root.addEventListener('change',e=>{
  if(e.target.id==='ps-settings-photo')return saveProfilePhoto(e.target.files?.[0]);if(e.target.name==='feedbackType'&&feedbackTypes.includes(e.target.value))feedbackDraft.type=e.target.value;});
 
 const settingsTerms = `<h1>Prime Kullanıcı Sözleşmesi</h1>
-<p>Son güncelleme: 17.12.2026</p>
+<p>Son güncelleme: 31.12.2026</p>
 <p>Hizmeti sunan: Doğukan Paçacı · İletişim: marka@literaturmasasi.com</p>
 <h2>Uygulama lisansı</h2>
 <p>App Store’dan edinilen Prime uygulamasının lisansı <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Apple’ın Standart Son Kullanıcı Lisans Sözleşmesi</a> kapsamında verilir.</p>
 <h2>Kapsam ve kullanım</h2>
-<p>Kampanyaları görmek için hesap açman veya kişisel bilgi vermen gerekmez. Kampanyaları inceleyebilir, favorilerine ekleyebilir ve kampanya kodlarını görüntüleyebilirsin.</p>
+<p>Kampanyaları görmek için hesap açman, isim veya iletişim bilgisi girmen gerekmez. Teknik oturum ve bağlantı bilgileri Gizlilik bölümünde açıklanır. Kampanyaları inceleyebilir, favorilerine ekleyebilir ve kampanya kodlarını görüntüleyebilirsin.</p>
+<h2>Arama, paylaşım ve bildirimler</h2>
+<p>Fotoğrafla Ara ve “Prime’da kampanya bul” markayı eşleştirir. Sonuçlar benzer adlı başka bir markaya ait olabilir. Görseldeki ürünün kampanyaya dahil olduğunu satıcının güncel sayfasından kontrol et. Tanıtımdaki kod ve oranlar örnektir.</p>
+<p>Yalnızca paylaşma hakkın olan içerikleri kullan. Kişiye özel bağlantıları, oturum bilgilerini ve hassas verileri paylaşma. Ön izleme sunulduğunda bağlantıyı açmadan da marka adıyla arayabilirsin. Ön izleme ve satıcı sitelerindeki içerik değişebilir.</p>
+<p>iPhone widget’ı Fotoğrafla Ara ekranını açar. Kamera izni varsa kamera doğrudan açılabilir. Bildirimler isteğe bağlıdır. Teslim süresi bağlantıya ve cihaz ayarlarına göre değişebilir.</p>
 <h2>Kampanyalar</h2>
 <p>Her teklif ilgili markanın koşulları, stokları ve geçerlilik süresiyle sınırlıdır. Uygulama içinde satış, ödeme veya sipariş yapılmaz. Alışveriş ve teslimat ilgili satıcının sorumluluğundadır.</p>
 <h2>Markalar, Kampanya İçerikleri ve Görsel Kullanımı</h2>
@@ -1667,21 +1684,30 @@ const settingsTerms = `<h1>Prime Kullanıcı Sözleşmesi</h1>
 <p>İçerikler tıbbi tavsiye değildir. Ürün kullanımı hakkında sağlık uzmanına danış. Hizmeti hukuka uygun kullan; otomatik kötüye kullanım ve yetkisiz yönetim işlemleri yasaktır.</p>
 <h2>İletişim</h2>
 <p>Destek ve talepler için marka@literaturmasasi.com adresine yazabilirsin.</p>`;
-const settingsPrivacy = `<h1>Prime Gizlilik Bilgilendirmesi</h1>
-<p>Son güncelleme: 29.12.2026</p>
+const settingsPrivacy = `<h1>Prime Gizlilik ve KVKK Aydınlatma Metni</h1>
+<p>Son güncelleme: 31.12.2026</p>
 <p>Veri sorumlusu Doğukan Paçacı’dır. İletişim adresi marka@literaturmasasi.com.</p>
 <p><a href="https://literaturmasasi.com/prime/gizlilik">Gizlilik politikasını web sitesinde aç</a></p>
 <h2>Hizmet ve güvenlik</h2>
 <p>Kurulum kimliği ve teknik oturum anahtarı, talep ettiğin hizmeti sunmak için otomatik oluşturulur (KVKK m. 5/2-c). Oturum anahtarı iOS Keychain’de, özeti sunucuda tutulur. Oturum en fazla 30 gün geçerlidir ve gerekirse yenilenir. Ağ adresi, kötüye kullanımı önlemek için KVKK m. 5/2-f kapsamındaki meşru menfaat uyarınca otomatik işlenir. Güvenlik sayaçları özet anahtarlarla tutulur.</p>
 <h2>Fotoğrafla Ara</h2>
 <p>İstersen kamerayla fotoğraf çekebilir veya galerinden bir görsel seçebilirsin. Prime, Apple Vision ile ambalajdaki yazıyı cihazında okur ve markayı eşleştirir. Bu aramada görsel ve okunan metin Prime sunucusuna gönderilmez. Kampanya listesini yenilemek için internet kullanılır. Sonuçlar markaya aittir. Ürünün kampanyaya dahil olup olmadığını koşullardan kontrol edebilirsin.</p>
+<p>iPhone widget’ı kamera iznin varsa Fotoğrafla Ara ekranında kamerayı açar. Widget fotoğraf çekmez. Görselden marka eşleştirme, talep ettiğin arama hizmeti için yapılır (KVKK m. 5/2-c).</p>
+<h2>Paylaş menüsünden kampanya arama</h2>
+<p>“Prime’da kampanya bul” seçildiğinde paylaşılan metin, bağlantı, görsel veya videodan alınan kare cihazda otomatik olarak incelenir. Görsel, okunan yazı, bağlantı ve elle girilen marka adı arama için Prime sunucusuna gönderilmez. Kampanyaları almak için teknik oturum açılır. Kod istendiğinde ilgili kampanyanın kimliği sunucuya iletilir. Bu işlemler talep edilen hizmetin sunulması içindir (KVKK m. 5/2-c).</p>
+<p>Görsel yoksa uygun HTTPS bağlantılarında ön izleme seçeneği sunulabilir. “Ön izlemeyi yükle” seçildiğinde iOS, sorgu ve sayfa içi işaret bölümleri çıkarılmış adrese istek yapar. Adreste kalan bilgiler ve IP adresi ilgili siteye ulaşabilir. Yönlendirmeler ve görsel sunucuları da bağlantı bilgilerini alabilir. “Bağlantıyı açmadan ara” ile bu istek yapılmaz. Kampanya verilerini almak için yine internet kullanılır.</p>
+<p>Uzantı her açılışta geçici bir kimlik kullanır. Oturum anahtarı yalnızca bellekte tutulur. Normal kapanışta sunucuya oturumu kapatma isteği gönderilir. İşlem yarıda kalırsa oturum en fazla 30 gün geçerlidir. Ana uygulamadaki “Verilerimi sil” ayrı uzantı oturumlarını kapsamaz. Önceki kalıcı uzantı kimliği güncellemeden sonra uzantı ilk açıldığında cihazdan kaldırılır.</p>
 <h2>Kampanya bildirimleri</h2>
-<p>Bildirimler isteğe bağlıdır. İlk açılışta “Şimdi değil” seçeneğiyle devam edebilir, daha sonra Profil → Bildirimleri Yönet bölümünden bildirimleri açabilirsin. İzin verdiğinde Prime, Apple’ın bildirim belirtecini (APNs), kurulum kimliğini ve kategori ve indirim tercihlerini teknik oturumunla birlikte Prime sunucusuna iletir. Prime, seçimine uygun kampanyaları Apple’ın bildirim hizmeti üzerinden gönderir ve yinelenen gönderimleri önlemek için teslim kayıtları tutar.</p>
+<p>Bildirim tercihleri uygulamada elektronik olarak alınır. İsteğe bağlı kampanya bildirimleri için belirteç ve seçimler onayına dayanarak işlenir (KVKK m. 5/1). Onayını Profil → Bildirimleri Yönet bölümünden geri çekebilirsin. Yalnızca iOS ayarından bildirimleri sessize almak Prime’daki aboneliği silmez.</p>
+<p>Bildirimler isteğe bağlıdır. İlk açılışta “Şimdi değil” seçeneğiyle devam edebilir, daha sonra Profil → Bildirimleri Yönet bölümünden bildirimleri açabilirsin. İzin verdiğinde Prime, Apple’ın bildirim belirtecini (APNs), kurulum kimliğini ve kampanya ve ürün kategorileri ile indirim tercihlerini teknik oturumunla birlikte Prime sunucusuna iletir. Prime, seçimine uygun kampanyaları Apple’ın bildirim hizmeti üzerinden gönderir ve yinelenen gönderimleri önlemek için teslim kayıtları tutar.</p>
 <p>Profil → Bildirimleri Yönet bölümünde kapattığında, sunucuyla eşitleme tamamlanınca bu kurulumun bildirim kaydı, tercihleri ve ilgili teslim kayıtları silinir. Bağlantı hatasında tekrar dene. Verilerimi sil işlemi de oturumuna bağlı bildirim kayıtlarını kaldırır. Son 500 bildirim ve okunma bilgileri bu cihazda tutulur. Verilerimi sil ile bu geçmişi de silebilirsin. Bildirim izni olmadan kampanyaları inceleyebilirsin.</p>
+<h2>Hizmet sağlayıcıları ve yurt dışı aktarım</h2>
+<p>Prime, teknik oturum, kampanya hizmeti, bildirim kaydı, izinli analitik ve destek formu için OpenAI ChatGPT Sites ve Cloudflare altyapısını, e-posta için Zoho Mail’i, bildirim iletimi için Apple APNs’i kullanır. Kampanya görseli yüklenirken görsel sunucusu, satıcı sayfası açıldığında ilgili site IP adresini alabilir. Bu hizmetlerde veriler Türkiye dışında işlenebilir. KVKK m. 9 kapsamındaki aktarım koşulları ayrıdır. Uygulamayı kullanman yurt dışına aktarım için açık rıza anlamına gelmez.</p>
 <h2>Geri bildirim ve hak talepleri</h2>
-<p>Elektronik formdan gönderdiğin mesaj, konu ve varsa e-posta adresi talebini incelemek ve yanıtlamak için işlenir (KVKK m. 5/2-f). KVKK kapsamındaki başvuruların kaydı ve yanıtlanması hukuki yükümlülüğe dayanır (KVKK m. 5/2-ç). Bilgi, düzeltme ve silme taleplerini marka@literaturmasasi.com adresine iletebilirsin.</p>
+<p>KVKK m. 11 uyarınca işleme, amaç, amaca uygun kullanım ve yurt içi veya dışındaki alıcılar hakkında bilgi isteyebilir, düzeltme, silme veya yok etme ve bunların alıcılara bildirilmesini talep edebilirsin. Yalnız otomatik analizle aleyhine çıkan sonuca itiraz edebilir, hukuka aykırı işlemeden doğan zararın giderilmesini isteyebilirsin.</p>
+<p>Elektronik formdan gönderdiğin mesaj, konu, uygulama sürümü ve varsa e-posta adresi talebini incelemek ve yanıtlamak için işlenir (KVKK m. 5/2-f). KVKK kapsamındaki başvuruların kaydı ve yanıtlanması hukuki yükümlülüğe dayanır (KVKK m. 5/2-ç). Bilgi, düzeltme ve silme taleplerini marka@literaturmasasi.com adresine iletebilirsin.</p>
 <h2>Cihazdaki bilgiler ve silme</h2>
-<p>Favoriler, isteğe bağlı profil ismi ve fotoğrafı cihazda saklanır. Profil → Verilerimi sil, cihazdaki Prime verilerini, sunucudaki teknik oturumu ve bağlı bildirim kayıtlarını siler. Ayrı gönderilmiş destek mesajları, güvenlik sayaçları ve daha önce gönderilmiş takma adlı istatistikler bu işlemle silinmez.</p>
+<p>Favoriler, isteğe bağlı profil ismi ve fotoğrafı cihazda saklanır. Profil → Verilerimi sil, ana uygulamanın bu cihazdaki yerel verilerini, sunucudaki teknik oturumu ve bağlı bildirim kayıtlarını siler. Ayrı gönderilmiş destek mesajları, güvenlik sayaçları ve daha önce gönderilmiş takma adlı istatistikler bu işlemle silinmez.</p>
 <p>Kullanım analitiği ayrı açık rızana dayanır (KVKK m. 5/1). İzni kapattığında yeni olay gönderimi durur ve gönderilmeyi bekleyen olaylar cihazdan kaldırılır. Saklama süreleri, hizmet sağlayıcılar ve diğer hakların için web sitesindeki politikaya bakabilirsin.</p>`;
 
 // iOS WKWebView can collapse percentage-sized media inside a flex button.

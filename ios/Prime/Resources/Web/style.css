@@ -895,7 +895,11 @@ html.prime-native-edge #prime-square-campaigns .ps-filterdialog-bottom{height:ca
 .action-form input{width:100%;border-radius:12px;padding:14px;box-sizing:border-box;border:1px solid #ddd;font:16px Outfit,sans-serif;margin-bottom:12px}
 #prime-square-campaigns .ps-tour button.tour-next,#prime-square-campaigns .prime-action header.ps-detailtop :is(button,strong),#prime-square-campaigns .prime-action .ps-cta{color:#fff}
 #prime-square-campaigns .ps-tour button[data-skip]{color:#626770;outline:none}
-#prime-square-campaigns .ps-tour button:focus-visible{outline:2px solid #626770;outline-offset:2px}
+#prime-square-campaigns .ps-tour button.tour-next:focus-visible{outline:2px solid #626770;outline-offset:2px}
+#prime-square-campaigns :is(button[data-skip],button[aria-label="Kapat"]):is(:focus,:focus-visible,:active){outline:none;border:0;box-shadow:none}
+#prime-square-campaigns :is(button[data-skip],button[aria-label="Kapat"]):focus-visible{background-color:rgba(128,128,128,.14);border-radius:12px}
+#prime-square-campaigns .ps-tour button[data-skip]:focus-visible{background:transparent;color:#c51d24}
+.prime-action .preview-address{overflow-wrap:anywhere;font-size:14px}
 #prime-square-campaigns .prime-action header.ps-detailtop strong{grid-column:2;white-space:nowrap;font-size:clamp(14px,4vw,17px)}
 #prime-square-campaigns .prime-action header.ps-detailtop button:last-child{grid-column:3}
 #prime-square-campaigns .prime-action img.ps-listthumb{width:92px;height:92px;object-fit:cover;border-radius:12px}

@@ -124,6 +124,17 @@ assert.doesNotMatch(screen.innerHTML,/Değişiklikler otomatik kaydedilir|Bildir
 assert.match(screen.innerHTML,/Ne zaman bildirim alacağım\?/);
 assert.match(screen.innerHTML,/aria-describedby="push-consent"/);
 assert.match(screen.innerHTML,/kampanya ve promosyon bildirimleri almayı kabul edersin/);
+assert.match(run('settingsPrivacy'),/Paylaş menüsünden kampanya arama[\s\S]*ayrı uzantı oturumlarını kapsamaz/);
+assert.match(run('settingsTerms'),/bağlantıyı açmadan/);
+{
+ const ext=fs.readFileSync('ios/PrimeAction/PrimeAction.swift','utf8');
+ assert.doesNotMatch(ext.slice(ext.indexOf('private func readInput'),ext.indexOf('private func fetchPreview')),/startFetchingMetadata/);
+ assert.match(ext,/clean.query = nil[\s\S]*clean.fragment = nil/);
+ assert.match(ext,/case "share\/preview": ok\(await fetchPreview/);
+ assert.doesNotMatch(ext,/defaults.set\(id|UserDefaults.standard.set/);
+ assert.match(ext,/nonPersistent\(\)/);
+ assert.match(source,/if\(approved\)\{[\s\S]*server\('share\/preview'\)/);
+}
 assert.match(run('settingsPrivacy'),/Apple Vision[\s\S]*APNs[\s\S]*teslim kayıtları silinir/);
 await run("pushAction('enabled')");
 await run('pushSync');
