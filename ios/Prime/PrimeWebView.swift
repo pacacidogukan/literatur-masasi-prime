@@ -681,6 +681,11 @@ struct PrimeWebView: UIViewRepresentable {
                 #endif
                 Task { @MainActor in
                     var target = url
+                    if value == "https://apps.apple.com/tr/app/id6823890365?action=write-review",
+                       await Self.destinationUnavailable(url) {
+                        replyHandler(["status":404, "data":["error":"App Store değerlendirme sayfası henüz açık değil. Görüşünü Geri Bildirim ve Öneriler bölümünden iletebilirsin."]], nil)
+                        return
+                    }
                     if let fallback, await Self.destinationUnavailable(url) {
                         target = fallback
                     }

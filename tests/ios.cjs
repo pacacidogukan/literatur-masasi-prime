@@ -133,6 +133,8 @@ assert.match(run('settingsTerms'),/bağlantıyı açmadan/);
  assert.match(ext,/case "share\/preview": ok\(await fetchPreview/);
  assert.doesNotMatch(ext,/defaults.set\(id|UserDefaults.standard.set/);
  assert.match(ext,/nonPersistent\(\)/);
+ const nativeUI=fs.readFileSync('ios/Prime/PrimeWebView.swift','utf8');
+ assert.match(nativeUI,/action=write-review",[\s\S]*?await Self.destinationUnavailable\(url\)[\s\S]*?Geri Bildirim ve Öneriler/);
  const close=ext.slice(ext.indexOf('private func finish()'),ext.indexOf('private nonisolated static func thumbnail'));
  assert.match(close,/mobile\/logout[\s\S]*application\/json[\s\S]*Content-Type[\s\S]*request.httpBody[\s\S]*await self.network.data[\s\S]*self.completeClose/);
  assert.match(close,/guard !completedClose/);
