@@ -17,7 +17,11 @@ assert.equal((await req('me',{user:null})).status,401);assert.equal((await req('
 assert.equal((await req('admin/codes',{body:{days:30,maxUses:1},origin:'https://evil.test'})).status,403);
 const user={user:'visitor',email:'visitor@test.local'};assert.equal((await req('me',user)).data.authorized,true);assert.equal((await req('access',{...user,body:{}})).status,200);
 assert.equal((await req('admin/seed',{body:{}})).status,200);assert.equal((await req('admin/seed',{body:{}})).status,409);
-query('UPDATE campaigns SET verticalPhoto=photo,squarePhoto=photo,heroPhoto=photo,latestPhoto=photo');
+// The historical demo offers expired in 2026. Only date the isolated SQLite fixtures.
+const fixtureNow=Math.floor(testNow/1000);
+query('UPDATE campaigns SET verticalPhoto=photo,squarePhoto=photo,heroPhoto=photo,latestPhoto=photo,expires=? WHERE demo=1',[fixtureNow-1]);
+assert.equal((await req('campaigns',user)).data.campaigns.length,0,'Expired fixtures must stay hidden');
+query('UPDATE campaigns SET expires=? WHERE demo=1',[fixtureNow+86400]);
 const c=await req('campaigns',user);assert.equal(c.status,200);assert.equal(c.data.campaigns.length,9);assert.ok(c.data.campaigns.every(x=>!('code'in x)));
 assert.equal((await req('reveal',{...user,body:{id:'solgar'}})).data.code,'LMPRIME25');
 assert.equal(query('SELECT reveal_count FROM campaigns WHERE id=?',['solgar']).results[0].reveal_count,1);
