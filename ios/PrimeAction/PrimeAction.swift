@@ -60,11 +60,27 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             var request = URLRequest(url:url, timeoutInterval:2)
             request.httpMethod = "POST"
             request.setValue(token, forHTTPHeaderField:"X-Prime-Mobile-Session")
-            network.dataTask(with:request).resume()
-            network.finishTasksAndInvalidate()
-        } else { network.invalidateAndCancel() }
+            request.setValue("application/json", forHTTPHeaderField:"Content-Type")
+            request.httpBody = Data("{}".utf8)
+            self.token = nil
+            // iOS may suspend the extension as soon as completeRequest returns.
+            Task { @MainActor in
+                _ = try? await self.network.data(for:request)
+                self.completeClose()
+            }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                self.completeClose()
+            }
+        } else { completeClose() }
+    }
+    private var completedClose = false
+    private func completeClose() {
+        guard !completedClose else { return }
+        completedClose = true
+        network.invalidateAndCancel()
         token = nil
-        web.configuration.userContentController.removeScriptMessageHandler(forName:"primeAPI", contentWorld:.page)
+        web?.configuration.userContentController.removeScriptMessageHandler(forName:"primeAPI", contentWorld:.page)
         extensionContext?.completeRequest(returningItems:nil)
     }
     private nonisolated static func thumbnail(_ url: URL, movie: Bool) -> CGImage? {
@@ -161,6 +177,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         Task { @MainActor in
             func ok(_ result:[String:Any]) { replyHandler(["status":200,"data":result],nil) }
             do {
+                guard !closed else { ok([:]); return }
                 switch path {
                 case "share/input": ok(await readInput())
                 case "share/preview": ok(await fetchPreview())

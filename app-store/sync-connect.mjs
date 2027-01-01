@@ -108,6 +108,15 @@ async function saveProduct(version, localization, app) {
   for (const [k, value] of Object.entries(infoAttributes)) assert.equal(shared.data.attributes[k], value, 'App information readback: ' + k);
   assert.equal(reviewed.data.attributes.notes, draft.reviewNotes);
   assert.equal(reviewed.data.attributes.demoAccountRequired, false);
+  const sets = await list('/v1/appStoreVersionLocalizations/'+localization.id+'/appScreenshotSets');
+  for (const display of ['APP_IPHONE_67','APP_IPAD_PRO_3GEN_129']) {
+    const set = sets.find(x=>x.attributes.screenshotDisplayType===display);
+    assert(set, 'Missing screenshot set '+display);
+    const shots = await list('/v1/appScreenshotSets/'+set.id+'/appScreenshots');
+    const ready = shots.filter(x=>x.attributes.assetDeliveryState?.state==='COMPLETE');
+    console.log('SCREENSHOT_AUDIT',display,ready.length,shots.length);
+    assert(ready.length>=6 && ready.length===shots.length,'Check screenshot processing for '+display);
+  }
   console.log('STORE_DRAFT_VERIFIED ' + JSON.stringify({
     version: draft.version, locale: draft.locale, build: build.attributes.version,
     state: version.attributes.appStoreState ?? version.attributes.state,

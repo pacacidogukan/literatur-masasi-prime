@@ -133,6 +133,9 @@ assert.match(run('settingsTerms'),/bağlantıyı açmadan/);
  assert.match(ext,/case "share\/preview": ok\(await fetchPreview/);
  assert.doesNotMatch(ext,/defaults.set\(id|UserDefaults.standard.set/);
  assert.match(ext,/nonPersistent\(\)/);
+ const close=ext.slice(ext.indexOf('private func finish()'),ext.indexOf('private nonisolated static func thumbnail'));
+ assert.match(close,/mobile\/logout[\s\S]*application\/json[\s\S]*Content-Type[\s\S]*request.httpBody[\s\S]*await self.network.data[\s\S]*self.completeClose/);
+ assert.match(close,/guard !completedClose/);
  assert.match(source,/if\(approved\)\{[\s\S]*server\('share\/preview'\)/);
 }
 assert.match(run('settingsPrivacy'),/Apple Vision[\s\S]*APNs[\s\S]*teslim kayıtları silinir/);

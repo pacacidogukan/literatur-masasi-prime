@@ -34,6 +34,13 @@ try{
  assert.equal(deletion.deleted,true,'The synthetic installation must be deleted');
  assert.equal((await request('me')).authorized,false,'Deleted session must no longer be authorized');
  token=undefined;
+ const share=await request('access',{installationId:crypto.randomUUID()});
+ token=share.sessionToken;
+ assert.equal((await request('me')).authorized,true);
+ assert.equal((await request('logout',{})).ok,true);
+ assert.equal((await request('me')).authorized,false,'Share session still authorized after logout');
+ token=undefined;
+ console.log('PASS: isolated mobile logout and delete-account both revoke access');
  const marketplaces=['Trendyol','Hepsiburada'];
  console.log('Marketplace active feed counts: '+JSON.stringify(Object.fromEntries(marketplaces.map(name=>[name,active.filter(c=>String(c.channel||'').trim().toLocaleLowerCase('tr')===(name+' · Yetkili Satıcı').toLocaleLowerCase('tr')).length]))));
  console.log('PASS: live mobile access, authenticated session, '+active.length+' active campaigns, codes excluded.');
