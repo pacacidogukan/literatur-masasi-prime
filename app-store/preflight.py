@@ -59,6 +59,20 @@ def main():
     for data_type in ("ProductInteraction", "DeviceID"):
         require(source["collectedData"].get(data_type, {}).get("linked") is True,
                 f"{data_type} must be declared as linked while events keep a stable installation ID")
+    # Reconcile this snapshot with App Store Connect when data use changes.
+    expected = {
+        "ProductInteraction": ["Analytics", "AppFunctionality"],
+        "DeviceID": ["Analytics", "AppFunctionality", "DeveloperAdvertising", "ProductPersonalization"],
+        "UserID": ["AppFunctionality"],
+        "OtherDataTypes": ["AppFunctionality", "DeveloperAdvertising", "ProductPersonalization"],
+        "CustomerSupport": ["AppFunctionality"],
+        "EmailAddress": ["AppFunctionality"],
+    }
+    require(set(source["collectedData"]) == set(expected), "Recheck App Privacy data types")
+    for name, purposes in expected.items():
+        record = source["collectedData"][name]
+        require(record["linked"] is True and record["purposes"] == sorted(purposes),
+                f"Recheck App Privacy linkage and purposes for {name}")
     if args.app:
         bundled = args.app / "PrivacyInfo.xcprivacy"
         manifests = sorted(args.app.rglob("PrivacyInfo.xcprivacy"))
